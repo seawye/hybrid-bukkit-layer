@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup toolchain install --profile minimal
       - name: Update Cargo.lock for vendored hybrid-abi
         run: cargo update --workspace
@@ -50,12 +50,12 @@ jobs:
     env:
       RUSTFLAGS: ${{ matrix.rustflags }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
       - run: rustup toolchain install --profile minimal
       - run: cargo build --release --locked -p openbukkit-jvm --lib
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: library-${{ matrix.target }}
           path: target/release/${{ matrix.library }}
@@ -67,15 +67,15 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
       - run: rustup toolchain install --profile minimal
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: native-libs
       - name: Build Java jars and package archives
@@ -97,7 +97,7 @@ jobs:
           done
           (cd out && sha256sum openbukkit-*.tar.gz > SHA256SUMS)
           cat out/SHA256SUMS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: hybrid-bukkit-packages
           path: out/
