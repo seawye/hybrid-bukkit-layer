@@ -668,15 +668,6 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     /** The hand ({@code HybridCore.hand}) whose item this entity uses, -1 while it uses none. */
     private int itemUseHand() {
-        // Concurrent packet listeners have no world context and cannot wait for the owner.
-        if (this instanceof VPlayer player && !Ctx.mine() && HybridPlayers.hostMinor() >= 20) {
-            player.requireSession();
-            var s = Native.scratch();
-            MemorySegment out = s.alloc(JAVA_INT.byteSize());
-            Ctx.check(HybridPlayers.item_use_hand(Native.plugin, s.uuid(uuid), out), "Player item use hand");
-            player.requireSession();
-            return out.get(JAVA_INT, 0);
-        }
         return (int) prop(HybridEntities.prop.ITEM_USE_HAND, -1);
     }
 

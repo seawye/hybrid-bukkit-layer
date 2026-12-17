@@ -214,8 +214,8 @@ final class ProtectionEvents {
             case "minecraft:sweet_berry_bush" -> java.util.Set.of(Material.SWEET_BERRY_BUSH);
             case "minecraft:hot_floor" -> java.util.Set.of(Material.MAGMA_BLOCK);
             case "minecraft:lava" -> java.util.Set.of(Material.LAVA);
-            case "minecraft:in_fire" -> java.util.Set.of(Material.FIRE, Material.HYBRID_FIRE);
-            case "minecraft:campfire" -> java.util.Set.of(Material.CAMPFIRE, Material.HYBRID_CAMPFIRE);
+            case "minecraft:in_fire" -> java.util.Set.of(Material.FIRE, Material.SOUL_FIRE);
+            case "minecraft:campfire" -> java.util.Set.of(Material.CAMPFIRE, Material.SOUL_CAMPFIRE);
             case "minecraft:stalagmite" -> java.util.Set.of(Material.POINTED_DRIPSTONE);
             default -> null;
         };

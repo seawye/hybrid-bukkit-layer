@@ -36,17 +36,36 @@ jobs:
             git push origin HEAD:main
           fi
 
-  build:
-    name: Build ${{ matrix.name }}
+  library:
+    name: Native lib (${{ matrix.target }})
     needs: [sync-bindings]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: linux-x86_64, runner: ubuntu-latest, target: x86_64-unknown-linux-gnu }
-          - { name: windows-x86_64, runner: windows-latest, target: x86_64-pc-windows-msvc }
+          - { runner: ubuntu-22.04, target: x86_64-unknown-linux-gnu, library: libopenbukkit_jvm.so }
+          - { runner: windows-latest, target: x86_64-pc-windows-msvc, library: openbukkit_jvm.dll, rustflags: "-C target-feature=+crt-static" }
+    env:
+      RUSTFLAGS: ${{ matrix.rustflags }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: rustup toolchain install --profile minimal
+      - run: cargo build --release --locked -p openbukkit-jvm --lib
+      - uses: actions/upload-artifact@v4
+        with:
+          name: library-${{ matrix.target }}
+          path: target/release/${{ matrix.library }}
+          if-no-files-found: error
+
+  package:
+    name: Package Hybrid Bukkit Layer (Linux & Windows)
+    needs: [library]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -56,13 +75,29 @@ jobs:
           distribution: temurin
           java-version: "25"
       - run: rustup toolchain install --profile minimal
-      - name: Build Hybrid Bukkit Layer
+      - uses: actions/download-artifact@v4
+        with:
+          path: native-libs
+      - name: Build Java jars and package archives
         shell: bash
         run: |
           bash scripts/build.sh
+          VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' package/plugin.toml)"
           mkdir -p out
-          tar -C build/dist/plugins -czf "out/openbukkit-${{ matrix.target }}.tar.gz" openbukkit
+          for pair in "x86_64-unknown-linux-gnu:libopenbukkit_jvm.so" "x86_64-pc-windows-msvc:openbukkit_jvm.dll"; do
+            target="${pair%%:*}"
+            lib="${pair##*:}"
+            stage="stage/$target/openbukkit"
+            rm -rf "$stage"
+            mkdir -p "$stage"
+            cp -r build/dist/plugins/openbukkit/. "$stage/"
+            rm -f "$stage"/libopenbukkit_jvm.* "$stage"/openbukkit_jvm.dll
+            cp "native-libs/library-$target/$lib" "$stage/"
+            tar -C "stage/$target" -czf "out/openbukkit-$VERSION-$target.tar.gz" openbukkit
+          done
+          (cd out && sha256sum openbukkit-*.tar.gz > SHA256SUMS)
+          cat out/SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
-          name: hybrid-bukkit-${{ matrix.name }}
-          path: out/openbukkit-${{ matrix.target }}.tar.gz
+          name: hybrid-bukkit-packages
+          path: out/
