@@ -4,7 +4,7 @@ package org.spigotmc;
 /**
  * Spigot's settings of one world, present in NMS mode as {@code Level.spigotConfig} of the
  * world's shadow level for plugins that read or change them by reflection. The view and
- * simulation distances and the TNT limit are the world's on Soulshale, the rest are spigot.yml's
+ * simulation distances and the TNT limit are the world's on Hybrid, the rest are spigot.yml's
  * defaults. Of the changes only {@link #maxTntTicksPerTick} takes effect: the server takes it
  * over as the world's {@code max-tnt-per-tick} from its next tick.
  */

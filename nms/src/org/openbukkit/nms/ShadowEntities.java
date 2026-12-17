@@ -16,7 +16,7 @@ import net.minecraft.world.phys.AABB;
 /**
  * The entities of a shadow level as plugins and Mojang's code list them
  * ({@code level.entityManager.getEntityGetter()}, {@code ServerLevel.getEntities()}): the mirrors
- * of Soulshale's entities in that world.
+ * of Hybrid's entities in that world.
  */
 final class ShadowEntities implements LevelEntityGetter<Entity> {
     private final ShadowLevel level;
@@ -54,7 +54,7 @@ final class ShadowEntities implements LevelEntityGetter<Entity> {
         return list(null);
     }
 
-    /** The world's entities, or those near a box (Soulshale finds them: no mirror is made for the others). */
+    /** The world's entities, or those near a box (Hybrid finds them: no mirror is made for the others). */
     private List<Entity> list(AABB bb) {
         String dimension = level.dimensionName();
         List<Object> all = Nms.host()

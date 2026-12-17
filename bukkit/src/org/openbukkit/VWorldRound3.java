@@ -16,12 +16,12 @@ import java.util.function.Supplier;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulWorlds;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridWorlds;
 import org.openbukkit.jvm.Native;
 
 /**
- * The world calls of {@code soulshale.worlds} 1.10 (#739): world clocks, points of interest,
+ * The world calls of {@code hybrid.worlds} 1.10 (#739): world clocks, points of interest,
  * structure checks and the hardcore flag. A server without worlds 1.10 answers them with an
  * {@link UnsupportedOperationException}.
  */
@@ -33,7 +33,7 @@ interface VWorldRound3 extends World {
         private On() {}
 
         static final boolean ON =
-                !Native.table(SoulWorlds.NAME, SoulWorlds.MAJOR, 10).equals(MemorySegment.NULL);
+                !Native.table(HybridWorlds.NAME, HybridWorlds.MAJOR, 10).equals(MemorySegment.NULL);
     }
 
     private static void need(String what) {
@@ -67,21 +67,21 @@ interface VWorldRound3 extends World {
         VEntityKinds.notNull(clock, "Clock");
         return onWorld(() -> {
             var s = Native.scratch();
-            MemorySegment out = s.alloc(SoulWorlds.ClockInfo.SIZE);
+            MemorySegment out = s.alloc(HybridWorlds.ClockInfo.SIZE);
             out.fill((byte) 0);
-            out.set(JAVA_INT, SoulWorlds.ClockInfo.size, (int) SoulWorlds.ClockInfo.SIZE);
+            out.set(JAVA_INT, HybridWorlds.ClockInfo.size, (int) HybridWorlds.ClockInfo.SIZE);
             int key = Api.key(clock.getKey().toString());
             int status = key == 0
-                    ? SoulCore.status.NOT_FOUND
-                    : SoulWorlds.clock(Ctx.current(), s.world(Api.handle(worldId())), key, out);
-            if (status == SoulCore.status.NOT_FOUND) {
+                    ? HybridCore.status.NOT_FOUND
+                    : HybridWorlds.clock(Ctx.current(), s.world(Api.handle(worldId())), key, out);
+            if (status == HybridCore.status.NOT_FOUND) {
                 throw new IllegalArgumentException("This world has no clock " + clock.getKey());
             }
             Ctx.check(status, what);
             return new Object[] {
-                out.get(JAVA_LONG, SoulWorlds.ClockInfo.total_ticks),
-                out.get(JAVA_FLOAT, SoulWorlds.ClockInfo.rate),
-                out.get(JAVA_INT, SoulWorlds.ClockInfo.paused) != 0
+                out.get(JAVA_LONG, HybridWorlds.ClockInfo.total_ticks),
+                out.get(JAVA_FLOAT, HybridWorlds.ClockInfo.rate),
+                out.get(JAVA_INT, HybridWorlds.ClockInfo.paused) != 0
             };
         });
     }
@@ -89,14 +89,14 @@ interface VWorldRound3 extends World {
     private void setClock(WorldClock clock, long ticks, float rate, boolean paused, String what) {
         onWorld(() -> {
             var s = Native.scratch();
-            MemorySegment info = s.alloc(SoulWorlds.ClockInfo.SIZE);
+            MemorySegment info = s.alloc(HybridWorlds.ClockInfo.SIZE);
             info.fill((byte) 0);
-            info.set(JAVA_INT, SoulWorlds.ClockInfo.size, (int) SoulWorlds.ClockInfo.SIZE);
-            info.set(JAVA_LONG, SoulWorlds.ClockInfo.total_ticks, ticks);
-            info.set(JAVA_FLOAT, SoulWorlds.ClockInfo.rate, rate);
-            info.set(JAVA_INT, SoulWorlds.ClockInfo.paused, paused ? 1 : 0);
+            info.set(JAVA_INT, HybridWorlds.ClockInfo.size, (int) HybridWorlds.ClockInfo.SIZE);
+            info.set(JAVA_LONG, HybridWorlds.ClockInfo.total_ticks, ticks);
+            info.set(JAVA_FLOAT, HybridWorlds.ClockInfo.rate, rate);
+            info.set(JAVA_INT, HybridWorlds.ClockInfo.paused, paused ? 1 : 0);
             int key = Api.key(clock.getKey().toString());
-            Ctx.check(SoulWorlds.set_clock(Ctx.current(), s.world(Api.handle(worldId())), key, info), what);
+            Ctx.check(HybridWorlds.set_clock(Ctx.current(), s.world(Api.handle(worldId())), key, info), what);
             return null;
         });
     }
@@ -157,13 +157,13 @@ interface VWorldRound3 extends World {
         return onWorld(() -> {
             var s = Native.scratch();
             MemorySegment out = s.alloc(4);
-            int status = SoulWorlds.structure_at(
+            int status = HybridWorlds.structure_at(
                     Ctx.current(),
                     s.world(Api.handle(worldId())),
                     s.pos(position.blockX(), position.blockY(), position.blockZ()),
                     s.str(structure.getKey().toString()),
                     out);
-            if (status == SoulCore.status.NOT_FOUND) {
+            if (status == HybridCore.status.NOT_FOUND) {
                 return false;
             }
             Ctx.check(status, "World.hasStructureAt");
@@ -195,10 +195,10 @@ interface VWorldRound3 extends World {
             var s = Native.scratch();
             List<PoiSearchResult> out = new ArrayList<>();
             int status = Native.forEach(
-                    sink -> SoulWorlds.poi(
+                    sink -> HybridWorlds.poi(
                             Ctx.current(), s.world(Api.handle(worldId())), pos(s, origin), radius, occ, sink),
                     item -> {
-                        String key = Api.keyName(item.get(JAVA_INT, SoulWorlds.PoiHit.kind));
+                        String key = Api.keyName(item.get(JAVA_INT, HybridWorlds.PoiHit.kind));
                         NamespacedKey k = key == null ? null : NamespacedKey.fromString(key);
                         PoiType type = k == null
                                 ? null
@@ -210,9 +210,9 @@ interface VWorldRound3 extends World {
                                     type,
                                     new Location(
                                             this,
-                                            item.get(JAVA_INT, SoulWorlds.PoiHit.pos + SoulCore.BlockPos.x),
-                                            item.get(JAVA_INT, SoulWorlds.PoiHit.pos + SoulCore.BlockPos.y),
-                                            item.get(JAVA_INT, SoulWorlds.PoiHit.pos + SoulCore.BlockPos.z))));
+                                            item.get(JAVA_INT, HybridWorlds.PoiHit.pos + HybridCore.BlockPos.x),
+                                            item.get(JAVA_INT, HybridWorlds.PoiHit.pos + HybridCore.BlockPos.y),
+                                            item.get(JAVA_INT, HybridWorlds.PoiHit.pos + HybridCore.BlockPos.z))));
                         }
                     });
             Ctx.check(status, what);

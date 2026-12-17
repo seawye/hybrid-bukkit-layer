@@ -56,7 +56,7 @@ public final class Materials {
 
     private static synchronized Material slow(int state) {
         Native.scratch();
-        String name = Native.readString(buf -> SoulBlocks.state_text(Native.plugin, state, buf));
+        String name = Native.readString(buf -> HybridBlocks.state_text(Native.plugin, state, buf));
         if (name == null) {
             return Material.AIR;
         }
@@ -83,12 +83,12 @@ public final class Materials {
         Material block = m.isLegacy() ? LegacyMaterials.modern(m, 0, false) : m;
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        int status = SoulBlocks.parse_state(Native.plugin, s.str(block.getKey().toString()), out);
-        if (status != SoulCore.status.OK && !block.isBlock()) {
+        int status = HybridBlocks.parse_state(Native.plugin, s.str(block.getKey().toString()), out);
+        if (status != HybridCore.status.OK && !block.isBlock()) {
             // Paper's answer for a material that is no block; on an older server also new blocks.
             String message = block + " is not a block on this server (Minecraft " + VServer.MINECRAFT + ")";
             if (NO_BLOCK.add(block)) {
-                Native.log(SoulCore.log_level.WARN, message);
+                Native.log(HybridCore.log_level.WARN, message);
             }
             throw new IllegalArgumentException(message);
         }

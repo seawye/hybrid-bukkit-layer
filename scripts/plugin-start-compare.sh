@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
 # Plugin start comparison: every plugin of the pinned top list (scripts/internals-plugins.lock.json)
 # that is new or got a new version since the last comparison starts once on Paper (nms/paper.txt)
-# and once on Soulshale with the layer, one server at a time, with the plugins it needs from the
+# and once on Hybrid with the layer, one server at a time, with the plugins it needs from the
 # jar cache; plugins enabled or not, errors, exceptions and warnings are compared
 # (scripts/plugin_start_compare.py). Report in build/plugin-start/report.md, report.json and
-# signals.tsv (the differences only Soulshale has, for soulshale-signal). Runs weekly on the test
-# server after scripts/plugin-index-update.sh (soulshale-plugin-index.timer, installed by the core
+# signals.tsv (the differences only Hybrid has, for hybrid-signal). Runs weekly on the test
+# server after scripts/plugin-index-update.sh (hybrid-plugin-index.timer, installed by the core
 # repository's scripts/testserver/provision.sh).
-#   EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/plugin-start-compare.sh [options]
-# Options: --layer <dir> (a built plugins/openbukkit, e.g. the release a Soulshale build pins;
-# default: built here), --state <file> (default ~/.cache/soulshale/plugin-index/started.json),
+#   EULA=true HYBRID_BIN=<hybrid> LOADBOT_BIN=<loadbot> scripts/plugin-start-compare.sh [options]
+# Options: --layer <dir> (a built plugins/openbukkit, e.g. the release a Hybrid build pins;
+# default: built here), --state <file> (default ~/.cache/hybrid/plugin-index/started.json),
 # --previous <lock> (the first run compares what changed against it; default the last index run's
 # build/plugin-index/previous-lock.json), --deadline <unix seconds>, --max <n>, --only <name,...>,
 # --port <first of three ports> (default 30960), --watch <seconds> (default 30).
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
 host_server
-: "${LOADBOT_BIN:?set LOADBOT_BIN to the loadbot binary of the Soulshale repository}"
+: "${LOADBOT_BIN:?set LOADBOT_BIN to the loadbot binary of the Hybrid repository}"
 LAYER=""
-STATE="${PLUGIN_INDEX_STATE:-$HOME/.cache/soulshale/plugin-index}/started.json"
+STATE="${PLUGIN_INDEX_STATE:-$HOME/.cache/hybrid/plugin-index}/started.json"
 PREVIOUS="$BUILD/plugin-index/previous-lock.json"
 ARGS=()
 while (($# > 0)); do

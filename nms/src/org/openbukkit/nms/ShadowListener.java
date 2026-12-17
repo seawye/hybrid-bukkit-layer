@@ -12,7 +12,7 @@ import net.minecraft.world.entity.Relative;
 /**
  * A player mirror's {@code connection} ({@code ServerGamePacketListenerImpl}), created without
  * its constructor: {@code send} is Mojang's own and ends in the mirror's {@link ShadowConnection};
- * a disconnect is Soulshale's kick. It handles only the packets of menus that plugins run
+ * a disconnect is Hybrid's kick. It handles only the packets of menus that plugins run
  * ({@link ShadowMenus}), and tells those menus which screens it opens.
  */
 final class ShadowListener extends ServerGamePacketListenerImpl {
@@ -36,7 +36,7 @@ final class ShadowListener extends ServerGamePacketListenerImpl {
     public void tick() {}
 
     /**
-     * Soulshale moves the player and sends the position with its own teleport id (a mirror's id
+     * Hybrid moves the player and sends the position with its own teleport id (a mirror's id
      * would not match what the client confirms); the mirror takes the new position at once.
      */
     @Override

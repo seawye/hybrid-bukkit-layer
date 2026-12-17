@@ -19,7 +19,7 @@ public abstract class VServerSystems extends VServerExtra {
         return new VPlayerBorders.Virtual();
     }
 
-    /** Paper's mob goals: plugin goals and the mobs' Vanilla goals through {@code soulshale.ai}. */
+    /** Paper's mob goals: plugin goals and the mobs' Vanilla goals through {@code hybrid.ai}. */
     @Override
     public com.destroystokyo.paper.entity.ai.MobGoals getMobGoals() {
         return VMobGoals.INSTANCE;

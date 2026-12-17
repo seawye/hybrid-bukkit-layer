@@ -23,7 +23,7 @@ final class Registries {
         static Table load(String registry) {
             var s = Native.scratch();
             List<String> names =
-                    Native.strings(sink -> SoulData.registry_entries(Native.plugin, s.str(registry), sink));
+                    Native.strings(sink -> HybridData.registry_entries(Native.plugin, s.str(registry), sink));
             if (names == null) {
                 names = List.of();
             }

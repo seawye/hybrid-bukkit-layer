@@ -737,7 +737,7 @@ final class VStructures implements StructureManager {
     }
 
     /**
-     * Registers in the layer and, with {@code soulshale.structures}, in the server: structure
+     * Registers in the layer and, with {@code hybrid.structures}, in the server: structure
      * blocks, {@code /place template} and jigsaws find it as on Paper.
      */
     @Override

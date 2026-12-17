@@ -15,9 +15,9 @@ import net.minecraft.world.level.storage.TagValueOutput;
  * {@code ServerLevel.entityManager} of a shadow level, created without its constructor (its
  * entity getter is {@link ShadowEntities}): an entity
  * a plugin adds ({@code addFreshEntity}, or {@code entityManager.addNewEntity} directly like a sit
- * plugin's seat) is spawned in Soulshale's world with its data and riders, and the plugin's object
+ * plugin's seat) is spawned in Hybrid's world with its data and riders, and the plugin's object
  * becomes the mirror of the new entity (and its Bukkit object, {@link NmsHost#adopted}, the new
- * entity's); removing it removes Soulshale's. Players are not added.
+ * entity's); removing it removes Hybrid's. Players are not added.
  */
 final class ShadowEntityManager extends PersistentEntitySectionManager<Entity> {
     private ShadowEntityManager() {
@@ -70,7 +70,7 @@ final class ShadowEntityManager extends PersistentEntitySectionManager<Entity> {
         return level.getEntity(uuid) != null;
     }
 
-    /** The plugin removed the entity: Soulshale's goes too. */
+    /** The plugin removed the entity: Hybrid's goes too. */
     private record Callback(Entity entity, UUID uuid) implements EntityInLevelCallback {
         @Override
         public void onMove() {}

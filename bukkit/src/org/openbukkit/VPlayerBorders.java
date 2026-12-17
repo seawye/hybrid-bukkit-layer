@@ -13,14 +13,14 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.WorldBorder;
 import org.bukkit.entity.Player;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulNetwork;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridNetwork;
 import org.openbukkit.jvm.Native;
 
 /**
  * Borders of single players ({@link Player#setWorldBorder}): a border of no world, made by
  * {@link org.bukkit.Server#createWorldBorder}, that only its players' clients see. It stays across
- * world changes and respawns until it is removed or the player leaves: with {@code soulshale.client}
+ * world changes and respawns until it is removed or the player leaves: with {@code hybrid.client}
  * the host keeps it and its world's border changes skip the player; otherwise the server's own
  * border packets to that player are dropped here.
  */
@@ -47,7 +47,7 @@ public interface VPlayerBorders extends Player {
                 ClientPackets.send(
                         id,
                         ((VWorldBorder) getWorld().getWorldBorder()).initializePacket(),
-                        SoulNetwork.packet_send.SKIP_LISTENERS);
+                        HybridNetwork.packet_send.SKIP_LISTENERS);
             }
             return;
         }
@@ -96,47 +96,47 @@ public interface VPlayerBorders extends Player {
                 return;
             }
             started = true;
-            MemorySegment run = Native.upcall(Listener.class, "packet", SoulNetwork.Fn.PacketFn);
+            MemorySegment run = Native.upcall(Listener.class, "packet", HybridNetwork.Fn.PacketFn);
             var s = Native.scratch();
-            MemorySegment spec = s.alloc(SoulNetwork.PacketSpec.SIZE);
+            MemorySegment spec = s.alloc(HybridNetwork.PacketSpec.SIZE);
             MemorySegment handle = s.alloc(8);
             MemorySegment id = s.alloc(4);
             for (String name : PACKETS) {
-                if (SoulNetwork.packet_id(
+                if (HybridNetwork.packet_id(
                                 Native.plugin,
-                                SoulNetwork.packet_state.PLAY,
-                                SoulNetwork.packet_direction.CLIENTBOUND,
+                                HybridNetwork.packet_state.PLAY,
+                                HybridNetwork.packet_direction.CLIENTBOUND,
                                 s.str(name),
                                 id)
-                        != SoulCore.status.OK) {
+                        != HybridCore.status.OK) {
                     continue;
                 }
                 spec.fill((byte) 0);
-                spec.set(JAVA_INT, SoulNetwork.PacketSpec.size, (int) SoulNetwork.PacketSpec.SIZE);
-                spec.set(JAVA_INT, SoulNetwork.PacketSpec.state, SoulNetwork.packet_state.PLAY);
-                spec.set(JAVA_INT, SoulNetwork.PacketSpec.direction, SoulNetwork.packet_direction.CLIENTBOUND);
-                spec.set(JAVA_INT, SoulNetwork.PacketSpec.id, id.get(JAVA_INT, 0));
-                spec.set(JAVA_INT, SoulNetwork.PacketSpec.priority, SoulCore.priority.NORMAL);
+                spec.set(JAVA_INT, HybridNetwork.PacketSpec.size, (int) HybridNetwork.PacketSpec.SIZE);
+                spec.set(JAVA_INT, HybridNetwork.PacketSpec.state, HybridNetwork.packet_state.PLAY);
+                spec.set(JAVA_INT, HybridNetwork.PacketSpec.direction, HybridNetwork.packet_direction.CLIENTBOUND);
+                spec.set(JAVA_INT, HybridNetwork.PacketSpec.id, id.get(JAVA_INT, 0));
+                spec.set(JAVA_INT, HybridNetwork.PacketSpec.priority, HybridCore.priority.NORMAL);
                 // Runs on the network threads; it only reads a concurrent map.
                 spec.set(
                         JAVA_INT,
-                        SoulNetwork.PacketSpec.flags,
-                        SoulNetwork.packet_listen.IGNORE_CANCELLED | SoulNetwork.packet_listen.CONCURRENT);
-                spec.set(ADDRESS, SoulNetwork.PacketSpec.run, run);
-                SoulNetwork.subscribe(Native.plugin, spec, handle);
+                        HybridNetwork.PacketSpec.flags,
+                        HybridNetwork.packet_listen.IGNORE_CANCELLED | HybridNetwork.packet_listen.CONCURRENT);
+                spec.set(ADDRESS, HybridNetwork.PacketSpec.run, run);
+                HybridNetwork.subscribe(Native.plugin, spec, handle);
             }
         }
 
         @SuppressWarnings("unused")
         private static int packet(MemorySegment user, MemorySegment ctx, MemorySegment event) {
-            MemorySegment ev = event.reinterpret(SoulNetwork.PacketEvent.SIZE);
-            if (ev.get(JAVA_INT, SoulNetwork.PacketEvent.size) >= SoulNetwork.PacketEvent.SIZE && !BORDERS.isEmpty()) {
-                UUID player = Native.uuid(ev.asSlice(SoulNetwork.PacketEvent.player, SoulCore.Uuid.SIZE));
+            MemorySegment ev = event.reinterpret(HybridNetwork.PacketEvent.SIZE);
+            if (ev.get(JAVA_INT, HybridNetwork.PacketEvent.size) >= HybridNetwork.PacketEvent.SIZE && !BORDERS.isEmpty()) {
+                UUID player = Native.uuid(ev.asSlice(HybridNetwork.PacketEvent.player, HybridCore.Uuid.SIZE));
                 if (BORDERS.containsKey(player)) {
-                    ev.set(JAVA_INT, SoulNetwork.PacketEvent.cancelled, 1);
+                    ev.set(JAVA_INT, HybridNetwork.PacketEvent.cancelled, 1);
                 }
             }
-            return SoulCore.status.OK;
+            return HybridCore.status.OK;
         }
     }
 
@@ -189,7 +189,7 @@ public interface VPlayerBorders extends Player {
                                     .varInt(Layer.server.getMaxWorldSize())
                                     .varInt(warningBlocks)
                                     .varInt(warningTicks)),
-                    SoulNetwork.packet_send.SKIP_LISTENERS);
+                    HybridNetwork.packet_send.SKIP_LISTENERS);
         }
 
         private void changed() {

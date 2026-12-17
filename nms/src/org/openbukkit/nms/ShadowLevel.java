@@ -23,10 +23,10 @@ import net.minecraft.world.level.chunk.PalettedContainerFactory;
 import net.minecraft.world.level.dimension.DimensionType;
 
 /**
- * The {@code ServerLevel} of one Soulshale world, created without its constructor: dimension,
+ * The {@code ServerLevel} of one Hybrid world, created without its constructor: dimension,
  * registries and the mirrors of its players are filled in; block reads and writes, entity
- * lookups and new entity ids go to Soulshale. Entities plugins create in it (holograms, NPCs)
- * never enter Soulshale's world: plugins only turn them into packets.
+ * lookups and new entity ids go to Hybrid. Entities plugins create in it (holograms, NPCs)
+ * never enter Hybrid's world: plugins only turn them into packets.
  */
 final class ShadowLevel extends ServerLevel {
     private ShadowLevel() {
@@ -88,7 +88,7 @@ final class ShadowLevel extends ServerLevel {
                 ServerLevel.class,
                 "waypointManager",
                 new net.minecraft.server.waypoints.ServerWaypointManager());
-        // Mojang's custom spawners (phantoms, patrols, cats); Soulshale spawns those itself, plugins may set them
+        // Mojang's custom spawners (phantoms, patrols, cats); Hybrid spawns those itself, plugins may set them
         // (Iris)
         Fields.set(level, ServerLevel.class, "customSpawners", new java.util.ArrayList<>());
         // Paper's worldGenSettings (NMS mode adds the field): the world's seed with the default
@@ -155,7 +155,7 @@ final class ShadowLevel extends ServerLevel {
     }
 
     /**
-     * No vibrations: the shadow level's entities are not in Soulshale's world (a sit plugin's seat
+     * No vibrations: the shadow level's entities are not in Hybrid's world (a sit plugin's seat
      * that a player mounts posts {@code entity_mount} here).
      */
     @Override
@@ -165,7 +165,7 @@ final class ShadowLevel extends ServerLevel {
             net.minecraft.world.level.gameevent.GameEvent.Context context) {}
 
     /**
-     * Paper's {@code getChunkIfLoaded}: Soulshale's chunk when it is loaded ({@link ShadowChunk}),
+     * Paper's {@code getChunkIfLoaded}: Hybrid's chunk when it is loaded ({@link ShadowChunk}),
      * else null. On a Netty event loop it is null: reading the chunk there would wait for the
      * world, and a network thread never waits (Geyser reads blocks for every move there).
      */
@@ -249,7 +249,7 @@ final class ShadowLevel extends ServerLevel {
     }
 
     /**
-     * A copy of the block entity at a position, made from Soulshale's data (NBT-API, map plugins);
+     * A copy of the block entity at a position, made from Hybrid's data (NBT-API, map plugins);
      * {@code loadWithComponents} on it writes its data back ({@link PaperBridge#blockEntityLoaded}).
      */
     @Override
@@ -284,8 +284,8 @@ final class ShadowLevel extends ServerLevel {
     }
 
     /**
-     * Writes a block entity's data to Soulshale's block entity at its position; without persistent
-     * data it sends an empty {@code PublicBukkitValues}, which removes Soulshale's.
+     * Writes a block entity's data to Hybrid's block entity at its position; without persistent
+     * data it sends an empty {@code PublicBukkitValues}, which removes Hybrid's.
      */
     void saveBlockEntity(net.minecraft.world.level.block.entity.BlockEntity entity) {
         BlockPos pos = entity.getBlockPos();
@@ -301,7 +301,7 @@ final class ShadowLevel extends ServerLevel {
     private volatile net.minecraft.world.level.border.WorldBorder border;
 
     /**
-     * Soulshale's border of this world, as it is now (the shadow level has no saved data): one
+     * Hybrid's border of this world, as it is now (the shadow level has no saved data): one
      * object per level as on Paper, brought up to date on each call (map renderers ask for every
      * block, Pl3xMap).
      */

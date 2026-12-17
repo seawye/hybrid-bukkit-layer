@@ -8,21 +8,21 @@
 # dropped plugins, new versions, new references, new and closed gaps.
 #
 # Output in build/plugin-index/: summary.md, previous-lock.json (the last run's list), signals.tsv (one line "<severity>\t<key>\t<title>\t<text>"
-# when something changed, for soulshale-signal), progress.json (downloaded, cached, paid, manual,
+# when something changed, for hybrid-signal), progress.json (downloaded, cached, paid, manual,
 # failed, remaining while the pinning runs). After a successful run the last run's state
-# (--state, default ~/.cache/soulshale/plugin-index) is replaced by this one, and cached jars that
+# (--state, default ~/.cache/hybrid/plugin-index) is replaced by this one, and cached jars that
 # are no longer pinned are deleted (old versions, plugins that dropped out; <cache>/manual/ stays).
 # Fails (exit 3, with an error line in signals.tsv) when the cache is larger than --max-mb.
 #
 # It never commits or pushes: the renewed lock and scan stay in the working tree; a maintainer
 # lands them (scripts/internals-scan.sh --write, gaps in scripts/internals-gaps.txt). Runs weekly
-# on the test server (soulshale-plugin-index.timer, installed by the core repository's
+# on the test server (hybrid-plugin-index.timer, installed by the core repository's
 # scripts/testserver/provision.sh), which sends signals.tsv to the signal inbox.
 # Usage: scripts/plugin-index-update.sh [--top N] [--state DIR] [--max-mb N]
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
 TOP=1000
-STATE="${PLUGIN_INDEX_STATE:-$HOME/.cache/soulshale/plugin-index}"
+STATE="${PLUGIN_INDEX_STATE:-$HOME/.cache/hybrid/plugin-index}"
 MAX_MB=4096
 while (($# > 0)); do
     case "$1" in
@@ -68,6 +68,6 @@ cp "$BUILD/internals/api-gaps.tsv" "$STATE/api-gaps.tsv"
 cp "$BUILD/internals/api-calls.tsv" "$BUILD/internals/api-gaps.tsv" "$OUT/"
 if ! python3 scripts/internals_scan.py --cache "$CACHE" --out "$OUT" --clean --max-mb "$MAX_MB"; then
     printf 'error\tplugin-index:cache-cap\tPlugin index: the plugin cache is over its cap of %s MiB\tSee the log of the weekly run; raise --max-mb or delete %s/manual.\n' \
-        "$MAX_MB" "${SOULSHALE_PLUGIN_CACHE:-$HOME/.cache/soulshale/plugins}" >>"$OUT/signals.tsv"
+        "$MAX_MB" "${HYBRID_PLUGIN_CACHE:-$HOME/.cache/hybrid/plugins}" >>"$OUT/signals.tsv"
     exit 3
 fi

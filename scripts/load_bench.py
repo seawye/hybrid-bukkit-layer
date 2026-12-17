@@ -161,7 +161,7 @@ def ratio(a, b):
     return f"{a / b:.2f}×" if a and b else "–"
 
 
-# Gates of one side's VBench calls against each other, checked whenever Soulshale ran: (call,
+# Gates of one side's VBench calls against each other, checked whenever Hybrid ran: (call,
 # reference call, largest ratio). A cancellable server event with one trivial listener
 # (EntityDamageEvent through Damageable.damage), which on this layer crosses from the native
 # server into the JVM, against the same call without a listener: about 1.4 since the event's
@@ -170,9 +170,9 @@ SELF_GATES = [("Damageable.damage (1 damage listener)", "Damageable.damage (no d
 
 
 def self_gate_failures(results):
-    """The SELF_GATES whose call costs Soulshale more than the limit times its reference call."""
+    """The SELF_GATES whose call costs Hybrid more than the limit times its reference call."""
     failures = []
-    soul = results.get("soulshale", {}).get("vbench", {})
+    soul = results.get("hybrid", {}).get("vbench", {})
     for name, ref, limit in SELF_GATES:
         a, b = soul.get(ref), soul.get(name)
         if not a or not b:
@@ -183,17 +183,17 @@ def self_gate_failures(results):
 
 
 def gate_failures(gates, results):
-    """The gates (``CALL=MAX``) whose VBench call costs Soulshale more than MAX times Paper's."""
+    """The gates (``CALL=MAX``) whose VBench call costs Hybrid more than MAX times Paper's."""
     failures = []
     paper = results.get("paper", {}).get("vbench", {})
-    soul = results.get("soulshale", {}).get("vbench", {})
+    soul = results.get("hybrid", {}).get("vbench", {})
     for gate in gates:
         name, _, limit = gate.rpartition("=")
         a, b = paper.get(name), soul.get(name)
         if not a or not b:
             failures.append(f"gate {name}: not measured on both sides")
         elif b / a > float(limit):
-            failures.append(f"gate {name}: Soulshale / Paper {b / a:.2f}× is above {limit}×")
+            failures.append(f"gate {name}: Hybrid / Paper {b / a:.2f}× is above {limit}×")
     return failures
 
 
@@ -220,9 +220,9 @@ def main():
     ap.add_argument("--vbench-timeout", type=int, default=300)
     ap.add_argument("--port", type=int, default=30900)
     ap.add_argument("--start-timeout", type=int, default=300)
-    ap.add_argument("--sides", default="paper,soulshale")
+    ap.add_argument("--sides", default="paper,hybrid")
     ap.add_argument("--gate", action="append", default=[], metavar="CALL=MAX",
-                    help="fail when the Soulshale / Paper ratio of a VBench call is above MAX (repeatable)")
+                    help="fail when the Hybrid / Paper ratio of a VBench call is above MAX (repeatable)")
     args = ap.parse_args()
     pt.CACHE_DIR = args.cache
     os.makedirs(args.out, exist_ok=True)
@@ -236,7 +236,7 @@ def main():
         jars.append(plugin_lock.jar(name, entry, args.cache, args.java_home))
     jars.append(args.vbench_jar)
     args.paper_template = st.paper_template(args)
-    args.soulshale_template = st.soulshale_template(args)
+    args.hybrid_template = st.hybrid_template(args)
 
     results, failures = {}, []
     for kind in args.sides.split(","):
@@ -247,21 +247,21 @@ def main():
             failures.append(f"{kind}: {e}")
             pt.log(f"FAILED {kind}: {e} (see {os.path.join(args.out, 'run', 'load', kind)})")
     failures += gate_failures(args.gate, results)
-    if "soulshale" in results:
+    if "hybrid" in results:
         failures += self_gate_failures(results)
     report = {"plugins": args.plugins.split(","), "bots": args.bots, "hold_s": args.hold,
               "paper_version": args.paper_version, "results": results, "failures": failures}
     with open(os.path.join(args.out, "report.json"), "w") as fh:
         json.dump(report, fh, indent=2)
-    paper, soul = results.get("paper", {}), results.get("soulshale", {})
+    paper, soul = results.get("paper", {}), results.get("hybrid", {})
     lines = [f"## Plugin load: {', '.join(report['plugins'])}, {args.bots} bots", "",
-             f"Paper {args.paper_version} and Soulshale with this layer, one after the other; "
+             f"Paper {args.paper_version} and Hybrid with this layer, one after the other; "
              f"{args.hold} s measured after {args.settle} s.", "",
-             "| | Paper | Soulshale | Soulshale / Paper |", "|---|---|---|---|"]
+             "| | Paper | Hybrid | Hybrid / Paper |", "|---|---|---|---|"]
     for key in ("mspt_mean", "mspt_p50", "mspt_p95", "mspt_p99", "cpu_cores", "rss_mib", "peak_rss_mib"):
         lines.append(f"| {key} | {paper.get(key, '–')} | {soul.get(key, '–')} | {ratio(soul.get(key), paper.get(key))} |")
     lines += ["", "VBench on the loaded servers (ns per call):", "",
-              "| call | Paper | Soulshale | Soulshale / Paper |", "|---|---|---|---|"]
+              "| call | Paper | Hybrid | Hybrid / Paper |", "|---|---|---|---|"]
     names = list(dict.fromkeys(list(paper.get("vbench", {})) + list(soul.get("vbench", {}))))
     for name in names:
         a, b = paper.get("vbench", {}).get(name), soul.get("vbench", {}).get(name)

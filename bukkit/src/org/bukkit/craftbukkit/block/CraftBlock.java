@@ -9,7 +9,7 @@ import org.openbukkit.NmsMode;
 /**
  * Compatibility name of blocks: plugins cast a {@link Block} to it and read its position and
  * Mojang's block state ({@link #getNMS()}) from the world's shadow level (NMS mode), whose block
- * reads and writes go to Soulshale. Without NMS mode the members that name Mojang's types are left
+ * reads and writes go to Hybrid. Without NMS mode the members that name Mojang's types are left
  * out of the class ({@code LayerLoader}).
  */
 public abstract class CraftBlock implements Block {

@@ -18,8 +18,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.generator.BiomeProvider;
 import org.bukkit.generator.WorldInfo;
 import org.bukkit.plugin.Plugin;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulWorlds;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridWorlds;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -37,26 +37,26 @@ interface VWorldPaper extends World {
 
     @Override
     default boolean isVoidDamageEnabled() {
-        return NativeProps.worldNumber(this, SoulWorlds.world_prop.VOID_DAMAGE, "World.isVoidDamageEnabled") != 0;
+        return NativeProps.worldNumber(this, HybridWorlds.world_prop.VOID_DAMAGE, "World.isVoidDamageEnabled") != 0;
     }
 
     @Override
     default void setVoidDamageEnabled(boolean enabled) {
         NativeProps.setWorld(
-                this, SoulWorlds.world_prop.VOID_DAMAGE, () -> NativeProps.flag(enabled), "World.setVoidDamageEnabled");
+                this, HybridWorlds.world_prop.VOID_DAMAGE, () -> NativeProps.flag(enabled), "World.setVoidDamageEnabled");
     }
 
     @Override
     default float getVoidDamageAmount() {
         return (float)
-                NativeProps.worldNumber(this, SoulWorlds.world_prop.VOID_DAMAGE_AMOUNT, "World.getVoidDamageAmount");
+                NativeProps.worldNumber(this, HybridWorlds.world_prop.VOID_DAMAGE_AMOUNT, "World.getVoidDamageAmount");
     }
 
     @Override
     default void setVoidDamageAmount(float amount) {
         NativeProps.setWorld(
                 this,
-                SoulWorlds.world_prop.VOID_DAMAGE_AMOUNT,
+                HybridWorlds.world_prop.VOID_DAMAGE_AMOUNT,
                 () -> Api.floatValue(amount),
                 "World.setVoidDamageAmount");
     }
@@ -64,14 +64,14 @@ interface VWorldPaper extends World {
     @Override
     default double getVoidDamageMinBuildHeightOffset() {
         return NativeProps.worldNumber(
-                this, SoulWorlds.world_prop.VOID_DAMAGE_OFFSET, "World.getVoidDamageMinBuildHeightOffset");
+                this, HybridWorlds.world_prop.VOID_DAMAGE_OFFSET, "World.getVoidDamageMinBuildHeightOffset");
     }
 
     @Override
     default void setVoidDamageMinBuildHeightOffset(double offset) {
         NativeProps.setWorld(
                 this,
-                SoulWorlds.world_prop.VOID_DAMAGE_OFFSET,
+                HybridWorlds.world_prop.VOID_DAMAGE_OFFSET,
                 () -> Api.floatValue(offset),
                 "World.setVoidDamageMinBuildHeightOffset");
     }
@@ -80,13 +80,13 @@ interface VWorldPaper extends World {
 
     @Override
     default int getTileEntityCount() {
-        return (int) NativeProps.worldNumber(this, SoulWorlds.world_prop.BLOCK_ENTITIES, "World.getTileEntityCount");
+        return (int) NativeProps.worldNumber(this, HybridWorlds.world_prop.BLOCK_ENTITIES, "World.getTileEntityCount");
     }
 
     @Override
     default int getTickableTileEntityCount() {
         return (int) NativeProps.worldNumber(
-                this, SoulWorlds.world_prop.TICKING_BLOCK_ENTITIES, "World.getTickableTileEntityCount");
+                this, HybridWorlds.world_prop.TICKING_BLOCK_ENTITIES, "World.getTickableTileEntityCount");
     }
 
     // ----- Lightning
@@ -99,23 +99,23 @@ interface VWorldPaper extends World {
             return Layer.server.scheduler.onWorldAndWait(self().id, () -> lightning(at, rodOnly, what));
         }
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SoulCore.Value.SIZE);
+        MemorySegment out = s.alloc(HybridCore.Value.SIZE);
         Ctx.check(
-                SoulWorlds.lightning_target(
+                HybridWorlds.lightning_target(
                         Ctx.current(),
                         s.world(Api.handle(self().id)),
                         s.pos(at.getBlockX(), at.getBlockY(), at.getBlockZ()),
                         rodOnly ? 1 : 0,
                         out),
                 what);
-        if (out.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.value_tag.VEC3) {
+        if (out.get(JAVA_INT, HybridCore.Value.tag) != HybridCore.value_tag.VEC3) {
             return null;
         }
         return new Location(
                 this,
-                out.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.x),
-                out.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.y),
-                out.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.z));
+                out.get(JAVA_DOUBLE, HybridCore.Value.v + HybridCore.Vec3.x),
+                out.get(JAVA_DOUBLE, HybridCore.Value.v + HybridCore.Vec3.y),
+                out.get(JAVA_DOUBLE, HybridCore.Value.v + HybridCore.Vec3.z));
     }
 
     @Override
@@ -212,10 +212,10 @@ interface VWorldPaper extends World {
             return Layer.server.scheduler.onWorldAndWait(w.id, () -> getHighestBlockYAt(x, z, heightMap));
         }
         int map = switch (heightMap) {
-            case WORLD_SURFACE -> org.openbukkit.abi.SoulBlocks.heightmap.WORLD_SURFACE;
-            case OCEAN_FLOOR -> org.openbukkit.abi.SoulBlocks.heightmap.OCEAN_FLOOR;
-            case MOTION_BLOCKING -> org.openbukkit.abi.SoulBlocks.heightmap.MOTION_BLOCKING;
-            case MOTION_BLOCKING_NO_LEAVES -> org.openbukkit.abi.SoulBlocks.heightmap.MOTION_BLOCKING_NO_LEAVES;
+            case WORLD_SURFACE -> org.openbukkit.abi.HybridBlocks.heightmap.WORLD_SURFACE;
+            case OCEAN_FLOOR -> org.openbukkit.abi.HybridBlocks.heightmap.OCEAN_FLOOR;
+            case MOTION_BLOCKING -> org.openbukkit.abi.HybridBlocks.heightmap.MOTION_BLOCKING;
+            case MOTION_BLOCKING_NO_LEAVES -> org.openbukkit.abi.HybridBlocks.heightmap.MOTION_BLOCKING_NO_LEAVES;
             // the worldgen maps are no live ones: found by their rule below
             default -> -1;
         };
@@ -307,7 +307,7 @@ interface VWorldPaper extends World {
                 MemorySegment registry = Native.scratch().str("minecraft:worldgen/biome");
                 MemorySegment name = Native.scratchKept().str("minecraft:" + tag);
                 List<String> keys = Native.strings(
-                        sink -> org.openbukkit.abi.SoulData.tag_entries(Native.plugin, registry, name, sink));
+                        sink -> org.openbukkit.abi.HybridData.tag_entries(Native.plugin, registry, name, sink));
                 if (keys != null) {
                     for (String k : keys) {
                         Biome b = org.bukkit.Registry.BIOME.get(org.bukkit.NamespacedKey.fromString(k));

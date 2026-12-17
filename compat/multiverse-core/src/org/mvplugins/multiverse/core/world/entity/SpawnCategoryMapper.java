@@ -12,7 +12,7 @@ import org.mvplugins.multiverse.external.vavr.control.Option;
 import org.openbukkit.NativeAccess;
 
 /**
- * Multiverse's map of entity types to spawn categories, from Soulshale's mob categories instead
+ * Multiverse's map of entity types to spawn categories, from Hybrid's mob categories instead
  * of Minecraft's internal classes. Same members as the class it replaces, of Multiverse 5.8 and
  * of the versions before, which build the map when the class loads and return the category itself.
  */

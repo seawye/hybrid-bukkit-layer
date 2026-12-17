@@ -201,7 +201,7 @@ final class VBlockSources {
         return mode + 0.11485000000000001 * (r.nextDouble() - r.nextDouble());
     }
 
-    /** A block call of {@code soulshale.blocks} at a position that writes a flag. */
+    /** A block call of {@code hybrid.blocks} at a position that writes a flag. */
     interface PosCall {
         int call(
                 java.lang.foreign.MemorySegment ctx,
@@ -215,10 +215,10 @@ final class VBlockSources {
             return Layer.server.scheduler.onWorldAndWait(world.id, () -> blockCall(world, x, y, z, call, what));
         }
         var s = org.openbukkit.jvm.Native.scratch();
-        java.lang.foreign.MemorySegment pos = s.alloc(org.openbukkit.abi.SoulCore.BlockPos.SIZE);
-        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.x, x);
-        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.y, y);
-        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.z, z);
+        java.lang.foreign.MemorySegment pos = s.alloc(org.openbukkit.abi.HybridCore.BlockPos.SIZE);
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridCore.BlockPos.x, x);
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridCore.BlockPos.y, y);
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridCore.BlockPos.z, z);
         java.lang.foreign.MemorySegment out = s.alloc(4);
         Ctx.check(call.call(Ctx.current(), Api.world(world.id), pos, out), what);
         return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != 0;
@@ -242,7 +242,7 @@ final class VBlockSources {
                 throw new IllegalStateException("The block state is not placed");
             }
             return getBlock().getType() == Material.DISPENSER
-                    && blockCall(world, x, y, z, org.openbukkit.abi.SoulBlocks::dispense, "Dispenser.dispense");
+                    && blockCall(world, x, y, z, org.openbukkit.abi.HybridBlocks::dispense, "Dispenser.dispense");
         }
     }
 
@@ -258,7 +258,7 @@ final class VBlockSources {
                 throw new IllegalStateException("The block state is not placed");
             }
             if (getBlock().getType() == Material.DROPPER) {
-                blockCall(world, x, y, z, org.openbukkit.abi.SoulBlocks::dispense, "Dropper.drop");
+                blockCall(world, x, y, z, org.openbukkit.abi.HybridBlocks::dispense, "Dropper.drop");
             }
         }
     }

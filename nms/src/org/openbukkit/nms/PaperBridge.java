@@ -83,7 +83,7 @@ public final class PaperBridge {
         }
     }
 
-    /** {@code ServerPlayer.resetSentInfo()}: Soulshale sends the player's client its state again. */
+    /** {@code ServerPlayer.resetSentInfo()}: Hybrid sends the player's client its state again. */
     public static void resetSentInfo(Object player) {
         Nms.host().resendState(((net.minecraft.world.entity.Entity) player).getUUID());
     }
@@ -185,7 +185,7 @@ public final class PaperBridge {
     /**
      * {@code BlockEntity.loadWithComponents(input)} has changed a block entity: it keeps Bukkit's
      * persistent data ({@code PublicBukkitValues}) of {@code input}; one of a shadow level goes
-     * back to Soulshale.
+     * back to Hybrid.
      */
     public static void blockEntityLoaded(Object entity, Object input) {
         var blockEntity = (net.minecraft.world.level.block.entity.BlockEntity) entity;
@@ -240,7 +240,7 @@ public final class PaperBridge {
 
     /**
      * Paper's {@code Ingredient.ofStacks(stacks)}: an ingredient of the stacks' items that keeps
-     * the stacks ({@code openbukkitStacks}), so a recipe made of it reaches Soulshale with exact
+     * the stacks ({@code openbukkitStacks}), so a recipe made of it reaches Hybrid with exact
      * choices ({@link #addRecipe}).
      */
     @SuppressWarnings("unchecked")
@@ -274,7 +274,7 @@ public final class PaperBridge {
     }
 
     /**
-     * Paper's {@code RecipeManager.addRecipe(holder)}: Soulshale takes the recipe as a Bukkit
+     * Paper's {@code RecipeManager.addRecipe(holder)}: Hybrid takes the recipe as a Bukkit
      * recipe where it can (CustomCrafting's smithing recipes); the shadow server keeps no
      * recipes of its own.
      */

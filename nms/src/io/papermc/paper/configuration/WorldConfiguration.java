@@ -3,7 +3,7 @@ package io.papermc.paper.configuration;
 
 /**
  * Paper's per-world settings ({@code Level.paperConfig()}) as far as plugins read them: the
- * {@code misc} section with Paper's defaults (Worlds asks whether end credits are off). Soulshale
+ * {@code misc} section with Paper's defaults (Worlds asks whether end credits are off). Hybrid
  * has no paper-world files; its own settings decide what these would.
  */
 public class WorldConfiguration extends ConfigurationPart {
@@ -15,7 +15,7 @@ public class WorldConfiguration extends ConfigurationPart {
         return true;
     }
 
-    /** Paper's {@code anticheat} section of a world: Soulshale hides no ores from clients, so anti-xray is off. */
+    /** Paper's {@code anticheat} section of a world: Hybrid hides no ores from clients, so anti-xray is off. */
     public class Anticheat extends ConfigurationPart {
         public AntiXray antiXray = new AntiXray();
 

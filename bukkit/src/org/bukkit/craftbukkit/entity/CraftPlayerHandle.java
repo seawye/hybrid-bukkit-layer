@@ -24,12 +24,12 @@ public abstract class CraftPlayerHandle extends CraftHumanEntity {
 
     /**
      * Paper writes its own keys ({@code bukkit}, {@code Paper}) into a player's saved data here.
-     * Soulshale keeps the keys of a data file that Mojang's classes do not write, so there is
+     * Hybrid keeps the keys of a data file that Mojang's classes do not write, so there is
      * nothing to add; plugins that extend CraftPlayer (InvSee++) call it as the super method.
      */
     public void setExtraData(net.minecraft.world.level.storage.ValueOutput output) {}
 
-    /** Paper reads its own keys of a player's saved data here; Soulshale keeps them itself (see {@link #setExtraData}). */
+    /** Paper reads its own keys of a player's saved data here; Hybrid keeps them itself (see {@link #setExtraData}). */
     public void readExtraData(net.minecraft.world.level.storage.ValueInput input) {}
 
     public com.mojang.authlib.GameProfile getProfile() {

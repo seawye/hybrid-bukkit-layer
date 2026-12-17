@@ -23,7 +23,7 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
 
     private void send(String text, int format) {
         var s = Native.scratch();
-        SoulPlayers.send_message(Native.plugin, s.uuid(uuid), s.text(text, format));
+        HybridPlayers.send_message(Native.plugin, s.uuid(uuid), s.text(text, format));
     }
 
     @Override
@@ -32,9 +32,9 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
             return;
         }
         if (message.indexOf('§') < 0) {
-            send(message, SoulCore.text_format.PLAIN);
+            send(message, HybridCore.text_format.PLAIN);
         } else {
-            send(Texts.legacyJson(message), SoulCore.text_format.JSON);
+            send(Texts.legacyJson(message), HybridCore.text_format.JSON);
         }
     }
 
@@ -57,11 +57,11 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
 
     @Override
     public void sendMessage(Component message) {
-        send(Texts.json(message), SoulCore.text_format.JSON);
+        send(Texts.json(message), HybridCore.text_format.JSON);
     }
 
     /** Whether the server sends chat of a chat type and deletes signed messages (players 1.16). */
-    private static final boolean CHAT_TYPES = Native.minor(SoulPlayers.NAME, SoulPlayers.MAJOR) >= 16;
+    private static final boolean CHAT_TYPES = Native.minor(HybridPlayers.NAME, HybridPlayers.MAJOR) >= 16;
 
     @Override
     public void sendMessage(Component message, net.kyori.adventure.chat.ChatType.Bound boundChatType) {
@@ -70,37 +70,37 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
             return;
         }
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(SoulPlayers.ChatSpec.SIZE);
-        spec.set(JAVA_INT, SoulPlayers.ChatSpec.size, (int) SoulPlayers.ChatSpec.SIZE);
+        MemorySegment spec = s.alloc(HybridPlayers.ChatSpec.SIZE);
+        spec.set(JAVA_INT, HybridPlayers.ChatSpec.size, (int) HybridPlayers.ChatSpec.SIZE);
         MemorySegment.copy(
                 s.str(boundChatType.type().key().asString()),
                 0,
                 spec,
-                SoulPlayers.ChatSpec.chat_type,
-                SoulCore.Str.SIZE);
+                HybridPlayers.ChatSpec.chat_type,
+                HybridCore.Str.SIZE);
         Component target = boundChatType.target();
         MemorySegment.copy(
-                s.text(Texts.json(message), SoulCore.text_format.JSON),
+                s.text(Texts.json(message), HybridCore.text_format.JSON),
                 0,
                 spec,
-                SoulPlayers.ChatSpec.message,
-                SoulCore.Text.SIZE);
+                HybridPlayers.ChatSpec.message,
+                HybridCore.Text.SIZE);
         MemorySegment.copy(
-                s.text(Texts.json(boundChatType.name()), SoulCore.text_format.JSON),
+                s.text(Texts.json(boundChatType.name()), HybridCore.text_format.JSON),
                 0,
                 spec,
-                SoulPlayers.ChatSpec.sender,
-                SoulCore.Text.SIZE);
+                HybridPlayers.ChatSpec.sender,
+                HybridCore.Text.SIZE);
         MemorySegment.copy(
                 target == null
-                        ? s.text("", SoulCore.text_format.PLAIN)
-                        : s.text(Texts.json(target), SoulCore.text_format.JSON),
+                        ? s.text("", HybridCore.text_format.PLAIN)
+                        : s.text(Texts.json(target), HybridCore.text_format.JSON),
                 0,
                 spec,
-                SoulPlayers.ChatSpec.target,
-                SoulCore.Text.SIZE);
-        int status = SoulPlayers.send_chat(Native.plugin, s.uuid(uuid), spec);
-        if (status == SoulCore.status.NOT_FOUND) {
+                HybridPlayers.ChatSpec.target,
+                HybridCore.Text.SIZE);
+        int status = HybridPlayers.send_chat(Native.plugin, s.uuid(uuid), spec);
+        if (status == HybridCore.status.NOT_FOUND) {
             throw new IllegalArgumentException(
                     "Unknown chat type " + boundChatType.type().key());
         }
@@ -110,7 +110,7 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
     public void deleteMessage(net.kyori.adventure.chat.SignedMessage.Signature signature) {
         if (CHAT_TYPES) {
             var s = Native.scratch();
-            SoulPlayers.delete_chat(Native.plugin, s.uuid(uuid), ClientApi.bytes(s, signature.bytes()));
+            HybridPlayers.delete_chat(Native.plugin, s.uuid(uuid), ClientApi.bytes(s, signature.bytes()));
         }
     }
 
@@ -236,24 +236,24 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
     @SuppressWarnings("deprecation")
     public void sendTitle(String title, String subtitle, int fadeIn, int stay, int fadeOut) {
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(SoulPlayers.TitleSpec.SIZE);
+        MemorySegment spec = s.alloc(HybridPlayers.TitleSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, SoulPlayers.TitleSpec.size, (int) SoulPlayers.TitleSpec.SIZE);
-        spec.asSlice(SoulPlayers.TitleSpec.title, SoulCore.Text.SIZE)
+        spec.set(JAVA_INT, HybridPlayers.TitleSpec.size, (int) HybridPlayers.TitleSpec.SIZE);
+        spec.asSlice(HybridPlayers.TitleSpec.title, HybridCore.Text.SIZE)
                 .copyFrom(EntityApi.json(s, title == null || title.isEmpty() ? "" : Texts.legacyJson(title)));
-        spec.asSlice(SoulPlayers.TitleSpec.subtitle, SoulCore.Text.SIZE)
+        spec.asSlice(HybridPlayers.TitleSpec.subtitle, HybridCore.Text.SIZE)
                 .copyFrom(EntityApi.json(s, subtitle == null || subtitle.isEmpty() ? "" : Texts.legacyJson(subtitle)));
-        spec.set(JAVA_INT, SoulPlayers.TitleSpec.fade_in_ticks, fadeIn < 0 ? 10 : fadeIn);
-        spec.set(JAVA_INT, SoulPlayers.TitleSpec.stay_ticks, stay < 0 ? 70 : stay);
-        spec.set(JAVA_INT, SoulPlayers.TitleSpec.fade_out_ticks, fadeOut < 0 ? 20 : fadeOut);
-        SoulPlayers.send_title(Native.plugin, s.uuid(uuid), spec);
+        spec.set(JAVA_INT, HybridPlayers.TitleSpec.fade_in_ticks, fadeIn < 0 ? 10 : fadeIn);
+        spec.set(JAVA_INT, HybridPlayers.TitleSpec.stay_ticks, stay < 0 ? 70 : stay);
+        spec.set(JAVA_INT, HybridPlayers.TitleSpec.fade_out_ticks, fadeOut < 0 ? 20 : fadeOut);
+        HybridPlayers.send_title(Native.plugin, s.uuid(uuid), spec);
     }
 
     @Override
     @SuppressWarnings("deprecation")
     public void sendActionBar(String message) {
         var s = Native.scratch();
-        SoulPlayers.send_action_bar(
+        HybridPlayers.send_action_bar(
                 Native.plugin, s.uuid(uuid), EntityApi.json(s, Texts.legacyJson(message == null ? "" : message)));
     }
 
@@ -277,7 +277,7 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
     @Override
     public void sendActionBar(Component message) {
         var s = Native.scratch();
-        SoulPlayers.send_action_bar(
+        HybridPlayers.send_action_bar(
                 Native.plugin,
                 s.uuid(uuid),
                 EntityApi.json(s, Texts.json(message == null ? Component.empty() : message)));
@@ -299,7 +299,7 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
         tabFooter = footer == null ? "" : footer;
         VPlayerClient.TAB_LISTS.remove(uuid);
         var s = Native.scratch();
-        SoulPlayers.set_tab_list(
+        HybridPlayers.set_tab_list(
                 Native.plugin,
                 s.uuid(uuid),
                 EntityApi.json(s, Texts.legacyJson(tabHeader)),
@@ -348,24 +348,24 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
     /** The host's sound source of a category. */
     static int source(org.bukkit.SoundCategory category) {
         return switch (category == null ? org.bukkit.SoundCategory.MASTER : category) {
-            case MASTER -> SoulPlayers.sound_source.MASTER;
-            case MUSIC -> SoulPlayers.sound_source.MUSIC;
-            case RECORDS -> SoulPlayers.sound_source.RECORD;
-            case WEATHER -> SoulPlayers.sound_source.WEATHER;
-            case BLOCKS -> SoulPlayers.sound_source.BLOCK;
-            case HOSTILE -> SoulPlayers.sound_source.HOSTILE;
-            case NEUTRAL -> SoulPlayers.sound_source.NEUTRAL;
-            case PLAYERS -> SoulPlayers.sound_source.PLAYER;
-            case AMBIENT -> SoulPlayers.sound_source.AMBIENT;
-            case VOICE -> SoulPlayers.sound_source.VOICE;
-            case UI -> SoulPlayers.sound_source.UI;
+            case MASTER -> HybridPlayers.sound_source.MASTER;
+            case MUSIC -> HybridPlayers.sound_source.MUSIC;
+            case RECORDS -> HybridPlayers.sound_source.RECORD;
+            case WEATHER -> HybridPlayers.sound_source.WEATHER;
+            case BLOCKS -> HybridPlayers.sound_source.BLOCK;
+            case HOSTILE -> HybridPlayers.sound_source.HOSTILE;
+            case NEUTRAL -> HybridPlayers.sound_source.NEUTRAL;
+            case PLAYERS -> HybridPlayers.sound_source.PLAYER;
+            case AMBIENT -> HybridPlayers.sound_source.AMBIENT;
+            case VOICE -> HybridPlayers.sound_source.VOICE;
+            case UI -> HybridPlayers.sound_source.UI;
         };
     }
 
     /** Plays a sound (key such as {@code minecraft:entity.experience_orb.pickup}) to this player. */
     void sound(String key, int source, double x, double y, double z, float volume, float pitch, long seed) {
         var s = Native.scratch();
-        SoulPlayers.play_sound(Native.plugin, s.uuid(uuid), soundSpec(s, key, source, x, y, z, volume, pitch, seed));
+        HybridPlayers.play_sound(Native.plugin, s.uuid(uuid), soundSpec(s, key, source, x, y, z, volume, pitch, seed));
     }
 
     /** A {@code SoundSpec} record. */
@@ -379,17 +379,17 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
             float volume,
             float pitch,
             long seed) {
-        MemorySegment spec = s.alloc(SoulPlayers.SoundSpec.SIZE);
+        MemorySegment spec = s.alloc(HybridPlayers.SoundSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, SoulPlayers.SoundSpec.size, (int) SoulPlayers.SoundSpec.SIZE);
-        spec.asSlice(SoulPlayers.SoundSpec.sound, SoulCore.Str.SIZE).copyFrom(s.str(key));
-        spec.set(JAVA_INT, SoulPlayers.SoundSpec.source, source);
-        spec.set(JAVA_DOUBLE, SoulPlayers.SoundSpec.pos + SoulCore.Vec3.x, x);
-        spec.set(JAVA_DOUBLE, SoulPlayers.SoundSpec.pos + SoulCore.Vec3.y, y);
-        spec.set(JAVA_DOUBLE, SoulPlayers.SoundSpec.pos + SoulCore.Vec3.z, z);
-        spec.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, SoulPlayers.SoundSpec.volume, volume);
-        spec.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, SoulPlayers.SoundSpec.pitch, pitch);
-        spec.set(java.lang.foreign.ValueLayout.JAVA_LONG, SoulPlayers.SoundSpec.seed, seed);
+        spec.set(JAVA_INT, HybridPlayers.SoundSpec.size, (int) HybridPlayers.SoundSpec.SIZE);
+        spec.asSlice(HybridPlayers.SoundSpec.sound, HybridCore.Str.SIZE).copyFrom(s.str(key));
+        spec.set(JAVA_INT, HybridPlayers.SoundSpec.source, source);
+        spec.set(JAVA_DOUBLE, HybridPlayers.SoundSpec.pos + HybridCore.Vec3.x, x);
+        spec.set(JAVA_DOUBLE, HybridPlayers.SoundSpec.pos + HybridCore.Vec3.y, y);
+        spec.set(JAVA_DOUBLE, HybridPlayers.SoundSpec.pos + HybridCore.Vec3.z, z);
+        spec.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, HybridPlayers.SoundSpec.volume, volume);
+        spec.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, HybridPlayers.SoundSpec.pitch, pitch);
+        spec.set(java.lang.foreign.ValueLayout.JAVA_LONG, HybridPlayers.SoundSpec.seed, seed);
         return spec;
     }
 
@@ -422,12 +422,12 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
     @Override
     public void stopSound(net.kyori.adventure.sound.SoundStop stop) {
         var s = Native.scratch();
-        SoulPlayers.stop_sound(
+        HybridPlayers.stop_sound(
                 Native.plugin,
                 s.uuid(uuid),
                 s.str(stop.sound() == null ? "" : stop.sound().asString()),
                 stop.source() == null
-                        ? SoulPlayers.sound_source.ANY
+                        ? HybridPlayers.sound_source.ANY
                         : stop.source().ordinal());
     }
 
@@ -533,22 +533,22 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
     @Override
     public void stopSound(org.bukkit.SoundCategory category) {
         var s = Native.scratch();
-        SoulPlayers.stop_sound(Native.plugin, s.uuid(uuid), s.str(""), source(category));
+        HybridPlayers.stop_sound(Native.plugin, s.uuid(uuid), s.str(""), source(category));
     }
 
     @Override
     public void stopSound(String sound, org.bukkit.SoundCategory category) {
         var s = Native.scratch();
-        SoulPlayers.stop_sound(
+        HybridPlayers.stop_sound(
                 Native.plugin,
                 s.uuid(uuid),
                 s.str(sound == null ? "" : sound),
-                category == null ? SoulPlayers.sound_source.ANY : source(category));
+                category == null ? HybridPlayers.sound_source.ANY : source(category));
     }
 
     @Override
     public void stopAllSounds() {
         var s = Native.scratch();
-        SoulPlayers.stop_sound(Native.plugin, s.uuid(uuid), s.str(""), SoulPlayers.sound_source.ANY);
+        HybridPlayers.stop_sound(Native.plugin, s.uuid(uuid), s.str(""), HybridPlayers.sound_source.ANY);
     }
 }

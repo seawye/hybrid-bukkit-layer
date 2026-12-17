@@ -7,8 +7,8 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.Arrays;
-import org.openbukkit.abi.SoulBlocks;
-import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.HybridBlocks;
+import org.openbukkit.abi.HybridCore;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -211,34 +211,34 @@ final class BlockCache {
 
     /** The server's blocks of the world (owner thread of the running callback). */
     private static final class Server implements Source {
-        private final MemorySegment keyOut = Arena.ofAuto().allocate(SoulBlocks.ReadKey.SIZE, 8);
+        private final MemorySegment keyOut = Arena.ofAuto().allocate(HybridBlocks.ReadKey.SIZE, 8);
         private final MemorySegment buffer = Arena.ofAuto().allocate(4096L * 4, 4);
 
         @Override
         public boolean key(int world, long[] out) {
             var s = Native.scratch();
-            if (SoulBlocks.read_key(Ctx.current(), s.world(Api.handle(world)), keyOut) != SoulCore.status.OK) {
+            if (HybridBlocks.read_key(Ctx.current(), s.world(Api.handle(world)), keyOut) != HybridCore.status.OK) {
                 return false;
             }
-            out[0] = keyOut.get(JAVA_LONG, SoulBlocks.ReadKey.table);
-            out[1] = keyOut.get(JAVA_LONG, SoulBlocks.ReadKey.epoch);
+            out[0] = keyOut.get(JAVA_LONG, HybridBlocks.ReadKey.table);
+            out[1] = keyOut.get(JAVA_LONG, HybridBlocks.ReadKey.epoch);
             return true;
         }
 
         @Override
         public boolean section(int world, int sx, int sy, int sz, short[] out) {
             var s = Native.scratch();
-            MemorySegment area = s.alloc(SoulCore.BlockBox.SIZE);
+            MemorySegment area = s.alloc(HybridCore.BlockBox.SIZE);
             MemorySegment.copy(
-                    s.pos(sx << 4, sy << 4, sz << 4), 0, area, SoulCore.BlockBox.min, SoulCore.BlockPos.SIZE);
+                    s.pos(sx << 4, sy << 4, sz << 4), 0, area, HybridCore.BlockBox.min, HybridCore.BlockPos.SIZE);
             MemorySegment.copy(
                     s.pos((sx << 4) + 15, (sy << 4) + 15, (sz << 4) + 15),
                     0,
                     area,
-                    SoulCore.BlockBox.max,
-                    SoulCore.BlockPos.SIZE);
-            int status = SoulBlocks.get_box(Ctx.current(), s.world(Api.handle(world)), area, s.items(buffer, 4096));
-            if (status != SoulCore.status.OK || buffer.get(JAVA_INT, 0) == SoulCore.block_state.NONE) {
+                    HybridCore.BlockBox.max,
+                    HybridCore.BlockPos.SIZE);
+            int status = HybridBlocks.get_box(Ctx.current(), s.world(Api.handle(world)), area, s.items(buffer, 4096));
+            if (status != HybridCore.status.OK || buffer.get(JAVA_INT, 0) == HybridCore.block_state.NONE) {
                 return false;
             }
             for (int i = 0; i < 4096; i++) {

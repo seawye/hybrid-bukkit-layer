@@ -324,7 +324,7 @@ public final class MojangLoader extends URLClassLoader {
     /**
      * {@code name()ret} that first tells {@code PaperBridge.bridge(this)} and then returns the
      * renamed original ({@code Player.getInventory()}: the mirror's inventory is brought up to
-     * date with Soulshale's before a plugin reads it).
+     * date with Hybrid's before a plugin reads it).
      */
     private static Member touched(String owner, String name, String ret, String bridge) {
         ClassDesc r = type(ret);
@@ -537,7 +537,7 @@ public final class MojangLoader extends URLClassLoader {
     /**
      * {@code BlockEntity.loadWithComponents(input)}: the renamed original, then
      * {@code PaperBridge.blockEntityLoaded(this, input)} (it keeps Bukkit's persistent data; a
-     * block entity of a shadow level is a copy, what a plugin loads into it goes to Soulshale's).
+     * block entity of a shadow level is a copy, what a plugin loads into it goes to Hybrid's).
      */
     private static Member blockEntityLoaded() {
         ClassDesc input = ClassDesc.of("net.minecraft.world.level.storage.ValueInput");
@@ -606,7 +606,7 @@ public final class MojangLoader extends URLClassLoader {
                         .areturn());
     }
 
-    /** Paper's {@code ThreadedLevelLightEngine.starlight$serverRelightChunks}: Soulshale lights its chunks itself, 0 relit here. */
+    /** Paper's {@code ThreadedLevelLightEngine.starlight$serverRelightChunks}: Hybrid lights its chunks itself, 0 relit here. */
     private static Member relight() {
         return new Member(
                 "starlight$serverRelightChunks",
@@ -818,7 +818,7 @@ public final class MojangLoader extends URLClassLoader {
                             List.of(open("gameProfile")),
                             List.of(),
                             List.of("getInventory", "getEnderChestInventory"))),
-            // resetSentInfo: Soulshale sends the client its state again (skin plugins call it
+            // resetSentInfo: Hybrid sends the client its state again (skin plugins call it
             // after their own respawn packet; the mirror's own values are not the player's).
             Map.entry(
                     SERVER_PLAYER,
@@ -1046,7 +1046,7 @@ public final class MojangLoader extends URLClassLoader {
                             open("channel"),
                             open("address"),
                             new Field("spoofedUUID", "Ljava/util/UUID;", ClassFile.ACC_PUBLIC))),
-            // Paper's login methods Floodgate calls; the pre-login events come with Soulshale's login check.
+            // Paper's login methods Floodgate calls; the pre-login events come with Hybrid's login check.
             add(
                     LOGIN_LISTENER,
                     List.of(

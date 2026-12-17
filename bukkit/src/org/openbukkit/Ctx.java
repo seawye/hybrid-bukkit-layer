@@ -78,7 +78,7 @@ public final class Ctx {
                     .orElse(false));
 
     static boolean found(int status, String what) {
-        if (status == SoulCore.status.NOT_FOUND) return false;
+        if (status == HybridCore.status.NOT_FOUND) return false;
         check(status, what);
         return true;
     }
@@ -92,15 +92,15 @@ public final class Ctx {
 
     /** Throws for a failed owner-bound call. */
     public static void check(int status, String what) {
-        if (status == SoulCore.status.OK) {
+        if (status == HybridCore.status.OK) {
             return;
         }
         throw switch (status) {
-            case SoulCore.status.WRONG_OWNER ->
+            case HybridCore.status.WRONG_OWNER ->
                 new IllegalStateException(
                         what + ": not allowed from this thread or task (the world is owned by another task)");
-            case SoulCore.status.NOT_FOUND -> new IllegalStateException(what + ": not loaded or not found");
-            case SoulCore.status.UNSUPPORTED -> {
+            case HybridCore.status.NOT_FOUND -> new IllegalStateException(what + ": not loaded or not found");
+            case HybridCore.status.UNSUPPORTED -> {
                 String message = Native.lastError();
                 yield new UnsupportedOperationException(what + " is not supported by this server"
                         + (message == null || message.isEmpty() ? "" : ": " + message));

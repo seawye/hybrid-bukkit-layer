@@ -18,7 +18,7 @@ import org.openbukkit.jvm.Native;
 
 /**
  * Bukkit's pre-login events ({@code AsyncPlayerPreLoginEvent}, then the deprecated {@code
- * PlayerPreLoginEvent}) on the server's login threads ({@code PLAYER_PRE_LOGIN}, soulshale.events
+ * PlayerPreLoginEvent}) on the server's login threads ({@code PLAYER_PRE_LOGIN}, hybrid.events
  * 1.10), as on Paper: handlers may wait (a ban database, an address lookup) without holding up a
  * tick, and several logins run at once. The handler runs outside the layer's lock and touches no
  * shared event state. A refusal is final: the server disconnects the player.
@@ -26,58 +26,58 @@ import org.openbukkit.jvm.Native;
 final class PreLogin {
     private PreLogin() {}
 
-    /** Whether the server fires the pre-login on its login threads (soulshale.events 1.10). */
+    /** Whether the server fires the pre-login on its login threads (hybrid.events 1.10). */
     static final boolean SUPPORTED =
-            !Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 10).equals(MemorySegment.NULL);
+            !Native.table(HybridEvents.NAME, HybridEvents.MAJOR, 10).equals(MemorySegment.NULL);
 
     /** The native kind the pre-login events come with: their own one where the server has it. */
-    static final int KIND = SUPPORTED ? SoulEvents.event.PLAYER_PRE_LOGIN : SoulEvents.event.PLAYER_LOGIN;
+    static final int KIND = SUPPORTED ? HybridEvents.event.PLAYER_PRE_LOGIN : HybridEvents.event.PLAYER_LOGIN;
 
     /** Whether the pre-login events come on the login threads (else with the login on the tick). */
     static volatile boolean async;
 
     /** Subscribes the concurrent handler; whether the server took it. */
     static boolean subscribe() {
-        var upcall = Native.upcall(PreLogin.class, "event", SoulEvents.Fn.EventFn);
+        var upcall = Native.upcall(PreLogin.class, "event", HybridEvents.Fn.EventFn);
         try (Arena arena = Arena.ofConfined()) {
-            MemorySegment spec = arena.allocate(SoulEvents.SubscribeSpec.LAYOUT);
+            MemorySegment spec = arena.allocate(HybridEvents.SubscribeSpec.LAYOUT);
             MemorySegment out = arena.allocate(JAVA_LONG);
-            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.size, (int) SoulEvents.SubscribeSpec.SIZE);
-            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.kind, SoulEvents.event.PLAYER_PRE_LOGIN);
-            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.priority, SoulCore.priority.LOWEST);
-            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.flags, SoulEvents.subscribe_flag.CONCURRENT);
-            spec.set(ADDRESS, SoulEvents.SubscribeSpec.run, upcall);
-            spec.set(ADDRESS, SoulEvents.SubscribeSpec.drop, MemorySegment.NULL);
-            spec.set(ADDRESS, SoulEvents.SubscribeSpec.user, MemorySegment.NULL);
-            async = SoulEvents.subscribe(Native.plugin, spec, out) == SoulCore.status.OK;
+            spec.set(JAVA_INT, HybridEvents.SubscribeSpec.size, (int) HybridEvents.SubscribeSpec.SIZE);
+            spec.set(JAVA_INT, HybridEvents.SubscribeSpec.kind, HybridEvents.event.PLAYER_PRE_LOGIN);
+            spec.set(JAVA_INT, HybridEvents.SubscribeSpec.priority, HybridCore.priority.LOWEST);
+            spec.set(JAVA_INT, HybridEvents.SubscribeSpec.flags, HybridEvents.subscribe_flag.CONCURRENT);
+            spec.set(ADDRESS, HybridEvents.SubscribeSpec.run, upcall);
+            spec.set(ADDRESS, HybridEvents.SubscribeSpec.drop, MemorySegment.NULL);
+            spec.set(ADDRESS, HybridEvents.SubscribeSpec.user, MemorySegment.NULL);
+            async = HybridEvents.subscribe(Native.plugin, spec, out) == HybridCore.status.OK;
         }
         return async;
     }
 
     private static int event(MemorySegment user, MemorySegment ctx, MemorySegment header) {
         try {
-            MemorySegment e = header.reinterpret(SoulEvents.LoginEvent.SIZE);
+            MemorySegment e = header.reinterpret(HybridEvents.LoginEvent.SIZE);
             Component refusal = refusal(
-                    Events.uuid(e, SoulEvents.LoginEvent.player),
-                    Events.str(e, SoulEvents.LoginEvent.name),
-                    Events.str(e, SoulEvents.LoginEvent.address),
+                    Events.uuid(e, HybridEvents.LoginEvent.player),
+                    Events.str(e, HybridEvents.LoginEvent.name),
+                    Events.str(e, HybridEvents.LoginEvent.address),
                     hostname(e));
             if (refusal != null) {
-                e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
+                e.set(JAVA_INT, HybridCore.EventHeader.cancelled, 1);
                 Events.setText(
-                        e.get(ADDRESS, SoulEvents.LoginEvent.message_out),
+                        e.get(ADDRESS, HybridEvents.LoginEvent.message_out),
                         Texts.json(refusal),
-                        SoulCore.text_format.JSON);
+                        HybridCore.text_format.JSON);
             }
         } catch (Throwable t) {
-            Native.log(SoulCore.log_level.ERROR, "Pre-login dispatch failed: " + Native.trace(t));
+            Native.log(HybridCore.log_level.ERROR, "Pre-login dispatch failed: " + Native.trace(t));
         }
-        return SoulCore.status.OK;
+        return HybridCore.status.OK;
     }
 
     /** The address and port the client connected to (its handshake), empty when the server does not tell. */
     static String hostname(MemorySegment e) {
-        return NativeProps.hasEvents18() ? Events.str(e, SoulEvents.LoginEvent.hostname) : "";
+        return NativeProps.hasEvents18() ? Events.str(e, HybridEvents.LoginEvent.hostname) : "";
     }
 
     /**
@@ -124,7 +124,7 @@ final class PreLogin {
                         || event.getPropertiesJson() != null)) {
             forwardingWarned = true;
             Native.log(
-                    SoulCore.log_level.WARN,
+                    HybridCore.log_level.WARN,
                     "A plugin's PlayerHandshakeEvent set proxy forwarding data: it is not used,"
                             + " the server takes a proxy's forwarding from its own settings");
         }

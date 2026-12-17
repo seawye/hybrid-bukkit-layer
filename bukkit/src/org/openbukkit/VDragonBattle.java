@@ -13,8 +13,8 @@ import org.bukkit.boss.BossBar;
 import org.bukkit.boss.DragonBattle;
 import org.bukkit.entity.EnderCrystal;
 import org.bukkit.entity.EnderDragon;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulWorlds;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridWorlds;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -37,10 +37,10 @@ final class VDragonBattle implements DragonBattle {
     }
 
     private static MemorySegment info(VWorld world) {
-        MemorySegment out = Native.scratch().alloc(SoulWorlds.DragonFightInfo.SIZE);
-        out.set(JAVA_INT, SoulWorlds.DragonFightInfo.size, (int) SoulWorlds.DragonFightInfo.SIZE);
-        int status = SoulWorlds.dragon_fight(Ctx.current(), Api.world(world.id), out);
-        if (status == SoulCore.status.NOT_FOUND) {
+        MemorySegment out = Native.scratch().alloc(HybridWorlds.DragonFightInfo.SIZE);
+        out.set(JAVA_INT, HybridWorlds.DragonFightInfo.size, (int) HybridWorlds.DragonFightInfo.SIZE);
+        int status = HybridWorlds.dragon_fight(Ctx.current(), Api.world(world.id), out);
+        if (status == HybridCore.status.NOT_FOUND) {
             return null;
         }
         Ctx.check(status, "World.getEnderDragonBattle");
@@ -57,13 +57,13 @@ final class VDragonBattle implements DragonBattle {
 
     private boolean act(int action, long arg, String what) {
         MemorySegment out = Native.scratch().alloc(4);
-        Ctx.check(SoulWorlds.dragon_fight_act(Ctx.current(), Api.world(world.id), action, arg, out), what);
+        Ctx.check(HybridWorlds.dragon_fight_act(Ctx.current(), Api.world(world.id), action, arg, out), what);
         return out.get(JAVA_INT, 0) != 0;
     }
 
     @Override
     public EnderDragon getEnderDragon() {
-        UUID id = Native.uuid(info().asSlice(SoulWorlds.DragonFightInfo.dragon, SoulCore.Uuid.SIZE));
+        UUID id = Native.uuid(info().asSlice(HybridWorlds.DragonFightInfo.dragon, HybridCore.Uuid.SIZE));
         return id.getMostSignificantBits() == 0 && id.getLeastSignificantBits() == 0
                 ? null
                 : VEntityKinds.entity(id) instanceof EnderDragon d ? d : null;
@@ -79,50 +79,50 @@ final class VDragonBattle implements DragonBattle {
     @Override
     public Location getEndPortalLocation() {
         MemorySegment i = info();
-        if (i.get(JAVA_INT, SoulWorlds.DragonFightInfo.has_portal) == 0) {
+        if (i.get(JAVA_INT, HybridWorlds.DragonFightInfo.has_portal) == 0) {
             return null;
         }
-        long p = SoulWorlds.DragonFightInfo.portal;
+        long p = HybridWorlds.DragonFightInfo.portal;
         return new Location(
                 world,
-                i.get(JAVA_INT, p + SoulCore.BlockPos.x),
-                i.get(JAVA_INT, p + SoulCore.BlockPos.y),
-                i.get(JAVA_INT, p + SoulCore.BlockPos.z));
+                i.get(JAVA_INT, p + HybridCore.BlockPos.x),
+                i.get(JAVA_INT, p + HybridCore.BlockPos.y),
+                i.get(JAVA_INT, p + HybridCore.BlockPos.z));
     }
 
     @Override
     public boolean generateEndPortal(boolean withPortals) {
         return act(
-                SoulWorlds.dragon_fight_action.GENERATE_PORTAL, withPortals ? 1 : 0, "DragonBattle.generateEndPortal");
+                HybridWorlds.dragon_fight_action.GENERATE_PORTAL, withPortals ? 1 : 0, "DragonBattle.generateEndPortal");
     }
 
     @Override
     public boolean hasBeenPreviouslyKilled() {
-        return info().get(JAVA_INT, SoulWorlds.DragonFightInfo.previously_killed) != 0;
+        return info().get(JAVA_INT, HybridWorlds.DragonFightInfo.previously_killed) != 0;
     }
 
     @Override
     public void setPreviouslyKilled(boolean previouslyKilled) {
         act(
-                SoulWorlds.dragon_fight_action.SET_PREVIOUSLY_KILLED,
+                HybridWorlds.dragon_fight_action.SET_PREVIOUSLY_KILLED,
                 previouslyKilled ? 1 : 0,
                 "DragonBattle.setPreviouslyKilled");
     }
 
     @Override
     public void initiateRespawn() {
-        act(SoulWorlds.dragon_fight_action.INITIATE_RESPAWN, 0, "DragonBattle.initiateRespawn");
+        act(HybridWorlds.dragon_fight_action.INITIATE_RESPAWN, 0, "DragonBattle.initiateRespawn");
     }
 
     /** The server takes the four crystals on the exit portal, as the game's own respawn does. */
     @Override
     public boolean initiateRespawn(Collection<EnderCrystal> crystals) {
-        return act(SoulWorlds.dragon_fight_action.INITIATE_RESPAWN, 0, "DragonBattle.initiateRespawn");
+        return act(HybridWorlds.dragon_fight_action.INITIATE_RESPAWN, 0, "DragonBattle.initiateRespawn");
     }
 
     @Override
     public RespawnPhase getRespawnPhase() {
-        int phase = info().get(JAVA_INT, SoulWorlds.DragonFightInfo.respawn_phase);
+        int phase = info().get(JAVA_INT, HybridWorlds.DragonFightInfo.respawn_phase);
         RespawnPhase[] phases = RespawnPhase.values();
         return phase < 0 || phase >= phases.length - 1 ? RespawnPhase.NONE : phases[phase];
     }
@@ -132,23 +132,23 @@ final class VDragonBattle implements DragonBattle {
         if (phase == null || phase == RespawnPhase.NONE) {
             throw new IllegalArgumentException("Invalid respawn phase provided: " + phase);
         }
-        return act(SoulWorlds.dragon_fight_action.SET_RESPAWN_PHASE, phase.ordinal(), "DragonBattle.setRespawnPhase");
+        return act(HybridWorlds.dragon_fight_action.SET_RESPAWN_PHASE, phase.ordinal(), "DragonBattle.setRespawnPhase");
     }
 
     @Override
     public void resetCrystals() {
-        act(SoulWorlds.dragon_fight_action.RESET_CRYSTALS, 0, "DragonBattle.resetCrystals");
+        act(HybridWorlds.dragon_fight_action.RESET_CRYSTALS, 0, "DragonBattle.resetCrystals");
     }
 
     /** The gateways placed so far. */
     @Override
     public int getGatewayCount() {
-        return GATEWAYS - info().get(JAVA_INT, SoulWorlds.DragonFightInfo.gateways_left);
+        return GATEWAYS - info().get(JAVA_INT, HybridWorlds.DragonFightInfo.gateways_left);
     }
 
     @Override
     public boolean spawnNewGateway() {
-        return act(SoulWorlds.dragon_fight_action.SPAWN_GATEWAY, 0, "DragonBattle.spawnNewGateway");
+        return act(HybridWorlds.dragon_fight_action.SPAWN_GATEWAY, 0, "DragonBattle.spawnNewGateway");
     }
 
     @Override

@@ -10,7 +10,7 @@ import org.bukkit.craftbukkit.persistence.CraftPersistentDataContainer;
 
 /**
  * Paper's saved data of a world's persistent data container, as plugins that create worlds use
- * it (NMS mode only). Soulshale keeps the persistent data of its worlds itself
+ * it (NMS mode only). Hybrid keeps the persistent data of its worlds itself
  * ({@code World.getPersistentDataContainer()}).
  */
 public final class PaperWorldPDC extends SavedData {

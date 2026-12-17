@@ -39,12 +39,12 @@ import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.loot.LootTable;
-import org.openbukkit.abi.SoulEntities;
-import org.openbukkit.abi.SoulEvents;
+import org.openbukkit.abi.HybridEntities;
+import org.openbukkit.abi.HybridEvents;
 import org.openbukkit.jvm.Native;
 
 /**
- * Entity state of {@code soulshale.entities} 1.10 (#683) and what follows from what the layer
+ * Entity state of {@code hybrid.entities} 1.10 (#683) and what follows from what the layer
  * knows already: gravity and air drag, the sound source, a fixed pose, why an entity was removed,
  * its weapon and Paper's freeze tick lock for every entity; the arrows and stingers in a living
  * entity's body, healing, killing and its movement input; a mob's death loot table, despawning in
@@ -74,7 +74,7 @@ final class VEntityBody {
     /** Whether the server has entities 1.10 (asked once). */
     private static final class On {
         static final boolean ON =
-                !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 10).equals(MemorySegment.NULL);
+                !Native.table(HybridEntities.NAME, HybridEntities.MAJOR, 10).equals(MemorySegment.NULL);
     }
 
     static void need(String what) {
@@ -121,7 +121,7 @@ final class VEntityBody {
                 EntityType.PARROT);
     }
 
-    /** {@code soulshale.entities} 1.14: a player's {@code hurtDir} (where its camera last tilted from a hit). */
+    /** {@code hybrid.entities} 1.14: a player's {@code hurtDir} (where its camera last tilted from a hit). */
     static final int HURT_DIRECTION = 285;
 
     // ----- Why entities were removed (the server's remove events the layer saw)
@@ -134,7 +134,7 @@ final class VEntityBody {
         }
     };
 
-    /** Remembers the cause ({@code SoulEvents.remove_cause}) of an entity's removal. */
+    /** Remembers the cause ({@code HybridEvents.remove_cause}) of an entity's removal. */
     static void removed(Entity e, int cause) {
         synchronized (REMOVED) {
             REMOVED.put(e.getUniqueId(), cause);
@@ -326,7 +326,7 @@ final class VEntityBody {
         @Override
         default float getHurtDirection() {
             if (this instanceof VPlayer player) {
-                if (SoulEntities.hostMinor() < 14) {
+                if (HybridEntities.hostMinor() < 14) {
                     throw new UnsupportedOperationException("Player.getHurtDirection requires entities 1.14");
                 }
                 return (float) player.get(HURT_DIRECTION);
@@ -441,7 +441,7 @@ final class VEntityBody {
 
         @Override
         default void setHurtDirection(float hurtDirection) {
-            if (SoulEntities.hostMinor() < 14) {
+            if (HybridEntities.hostMinor() < 14) {
                 throw new UnsupportedOperationException("Player.setHurtDirection requires entities 1.14");
             }
             ((VPlayer) this).set(HURT_DIRECTION, hurtDirection);
@@ -462,7 +462,7 @@ final class VEntityBody {
             return Boolean.TRUE.equals(getClientOption(com.destroystokyo.paper.ClientOption.ALLOW_SERVER_LISTINGS));
         }
 
-        /** Soulshale takes no PROXY protocol header: no player came through an HAProxy. */
+        /** Hybrid takes no PROXY protocol header: no player came through an HAProxy. */
         @Override
         default java.net.InetSocketAddress getHAProxyAddress() {
             return null;
@@ -696,8 +696,8 @@ final class VEntityBody {
         }
     }
 
-    /** {@code SoulEvents.remove_cause} is the order of {@link #CAUSES}. */
+    /** {@code HybridEvents.remove_cause} is the order of {@link #CAUSES}. */
     static {
-        assert SoulEvents.remove_cause.UNLOAD == CAUSES.length - 1;
+        assert HybridEvents.remove_cause.UNLOAD == CAUSES.length - 1;
     }
 }

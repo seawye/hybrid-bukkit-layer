@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Hosts in other languages (embedding/): generates each language's bindings from
-# embedding/include/soulshale.h with its standard tool (Go: cgo, C#: ClangSharp, Java: jextract,
+# embedding/include/hybrid.h with its standard tool (Go: cgo, C#: ClangSharp, Java: jextract,
 # Python: cffi, TypeScript: koffi declarations through pycparser), builds the example plugin
 # embedding/hello and runs every example host against it. Each host must log the plugin's hooks
 # in order and stop cleanly. Then every example host runs the host conformance plugin
@@ -20,10 +20,10 @@ export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 E="$ROOT/embedding"
 OUT="$BUILD/embedding"
 mkdir -p "$OUT"
-HEADER="$E/include/soulshale.h"
+HEADER="$E/include/hybrid.h"
 PLUGIN="$OUT/$(python3 -c 'import sys; print({"darwin": "libhello.dylib", "win32": "hello.dll"}.get(sys.platform, "libhello.so"))')"
 cc -std=c11 -Wall -Werror -shared -fPIC -I"$E/include" -o "$PLUGIN" "$E/hello/hello.c"
-CONFORMANCE="$OUT/$(python3 -c 'import sys; print({"darwin": "libsoulshale_host_conformance.dylib", "win32": "soulshale_host_conformance.dll"}.get(sys.platform, "libsoulshale_host_conformance.so"))')"
+CONFORMANCE="$OUT/$(python3 -c 'import sys; print({"darwin": "libhybrid_host_conformance.dylib", "win32": "hybrid_host_conformance.dll"}.get(sys.platform, "libhybrid_host_conformance.so"))')"
 cc -std=c11 -Wall -Wextra -Werror -O1 -shared -fPIC -pthread -I"$E/include" -o "$CONFORMANCE" "$E/conformance/conformance.c"
 
 expected="[plugin 1] hello from load
@@ -49,7 +49,7 @@ conform() {
     local name="$1" declared="$2" report="$OUT/conformance-$1.txt" log="$OUT/conformance-$1.log"
     shift 2
     rm -f "$report"
-    if SOULSHALE_CONFORMANCE_OUT="$report" SOULSHALE_CONFORMANCE_DECLARED="$declared" timeout 300 "$@" >"$log" 2>&1 &&
+    if HYBRID_CONFORMANCE_OUT="$report" HYBRID_CONFORMANCE_DECLARED="$declared" timeout 300 "$@" >"$log" 2>&1 &&
         [[ "$(tail -n 1 "$report" 2>/dev/null)" == "verdict: pass" ]]; then
         echo "embedding: $name host passes the conformance plugin ($(grep -o '[0-9]* of [0-9]* functions implemented' "$report"))"
     else
@@ -81,8 +81,8 @@ conform go "$DECLARED" "$OUT/go-example" "$CONFORMANCE"
 # C#: P/Invoke records and function pointers from ClangSharp.
 rm -rf "$E/csharp/generated"
 mkdir -p "$E/csharp/generated"
-"$CLANGSHARP" -x c -f "$HEADER" -o "$E/csharp/generated/Soulshale.cs" -n OpenBukkit.Native -m SoulNative \
-    -l soulshale -c codegen=default file=single types=unix -g macro-bindings -rd "$(clang -print-resource-dir)" >/dev/null
+"$CLANGSHARP" -x c -f "$HEADER" -o "$E/csharp/generated/Hybrid.cs" -n OpenBukkit.Native -m SoulNative \
+    -l hybrid -c codegen=default file=single types=unix -g macro-bindings -rd "$(clang -print-resource-dir)" >/dev/null
 "$DOTNET" build "$E/csharp/Example" -c Release -v q -nologo -o "$OUT/csharp" >/dev/null || status=1
 run 'C#' "$DOTNET" "$OUT/csharp/Example.dll" "$PLUGIN"
 conform csharp "$DECLARED" "$DOTNET" "$OUT/csharp/Example.dll" "$CONFORMANCE"

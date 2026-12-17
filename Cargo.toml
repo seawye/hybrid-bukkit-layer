@@ -6,7 +6,7 @@ members = ["openbukkit-jvm"]
 version = "0.1.43"
 edition = "2024"
 rust-version = "1.88"
-repository = "https://github.com/hthoene/open-bukkit-layer"
+repository = "https://github.com/seawye/hybrid-bukkit-layer"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

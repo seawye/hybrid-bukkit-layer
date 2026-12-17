@@ -191,7 +191,7 @@ public final class VMenuTypes {
             VInventoryView view = (VInventoryView) createView(player);
             view.checkReachable = checkReachable;
             if (view.top instanceof VMenuInventory m) m.builder = true;
-            if (location != null && org.openbukkit.abi.SoulMenuTargets.available())
+            if (location != null && org.openbukkit.abi.HybridMenuTargets.available())
                 view.target = VMenuTarget.capture(view.top);
             if (view.target != null) view.target.reserve(view);
             return view;

@@ -8,11 +8,11 @@ import java.lang.foreign.MemorySegment;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import org.bukkit.Location;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulMenuStorage;
-import org.openbukkit.abi.SoulMenuTargets;
-import org.openbukkit.abi.SoulMenuTargets.MenuTarget;
-import org.openbukkit.abi.SoulMenuTargets.menu_owner;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridMenuStorage;
+import org.openbukkit.abi.HybridMenuTargets;
+import org.openbukkit.abi.HybridMenuTargets.MenuTarget;
+import org.openbukkit.abi.HybridMenuTargets.menu_owner;
 import org.openbukkit.jvm.Native;
 
 /** Captured before the opening event. Coordinates alone would bind a replacement chest. */
@@ -65,15 +65,15 @@ record VMenuTarget(int kind, long world, UUID owner, Location pos, Location othe
     static boolean original(VirtualStorage.Block block) {
         var s = Native.scratch();
         var out = s.alloc(4);
-        int status = SoulMenuTargets.identity(
+        int status = HybridMenuTargets.identity(
                 Ctx.current(), s.world(block.world()), s.pos(block.x(), block.y(), block.z()), out);
-        if (status == SoulCore.status.NOT_FOUND || status == SoulCore.status.NOT_LOADED) return false;
+        if (status == HybridCore.status.NOT_FOUND || status == HybridCore.status.NOT_LOADED) return false;
         Ctx.check(status, "bound block identity");
         return out.get(JAVA_INT, 0) == block.identity();
     }
 
     void reserve(VInventoryView view) {
-        if (!SoulMenuStorage.available()) return;
+        if (!HybridMenuStorage.available()) return;
         if (view.top instanceof VBlockInventory block && block.live()) {
             view.fallback = new VCustomInventory[] {block.reserve(world, first)};
         } else if (view.top instanceof VContainerState.VDoubleChest chest) {
@@ -88,16 +88,16 @@ record VMenuTarget(int kind, long world, UUID owner, Location pos, Location othe
         if (view.checkReachable || view.fallback == null || view.target == null) return true;
         long first = view.fallback[0].container();
         long second = view.fallback.length == 2 ? view.fallback[1].container() : 0;
-        return SoulMenuStorage.attach(
+        return HybridMenuStorage.attach(
                         Ctx.current(), Native.scratch().uuid(view.player.getUniqueId()), view.session, first, second)
-                == SoulCore.status.OK;
+                == HybridCore.status.OK;
     }
 
     static int identity(long world, Location at) {
         var s = Native.scratch();
         var out = s.alloc(4);
         Ctx.check(
-                SoulMenuTargets.identity(
+                HybridMenuTargets.identity(
                         Ctx.current(), s.world(world), s.pos(at.getBlockX(), at.getBlockY(), at.getBlockZ()), out),
                 "menu block entity");
         return out.get(JAVA_INT, 0);
@@ -109,13 +109,13 @@ record VMenuTarget(int kind, long world, UUID owner, Location pos, Location othe
         target.fill((byte) 0);
         target.set(JAVA_INT, MenuTarget.size, (int) MenuTarget.SIZE);
         target.set(JAVA_INT, MenuTarget.kind, kind);
-        target.asSlice(MenuTarget.world, SoulCore.WorldHandle.SIZE).copyFrom(s.world(world));
-        if (owner != null) target.asSlice(MenuTarget.entity, SoulCore.Uuid.SIZE).copyFrom(s.uuid(owner));
+        target.asSlice(MenuTarget.world, HybridCore.WorldHandle.SIZE).copyFrom(s.world(world));
+        if (owner != null) target.asSlice(MenuTarget.entity, HybridCore.Uuid.SIZE).copyFrom(s.uuid(owner));
         if (pos != null)
-            target.asSlice(MenuTarget.pos, SoulCore.BlockPos.SIZE)
+            target.asSlice(MenuTarget.pos, HybridCore.BlockPos.SIZE)
                     .copyFrom(s.pos(pos.getBlockX(), pos.getBlockY(), pos.getBlockZ()));
         if (other != null)
-            target.asSlice(MenuTarget.other, SoulCore.BlockPos.SIZE)
+            target.asSlice(MenuTarget.other, HybridCore.BlockPos.SIZE)
                     .copyFrom(s.pos(other.getBlockX(), other.getBlockY(), other.getBlockZ()));
         target.set(JAVA_INT, MenuTarget.first, first);
         target.set(JAVA_INT, MenuTarget.second, second);
@@ -124,21 +124,21 @@ record VMenuTarget(int kind, long world, UUID owner, Location pos, Location othe
         target.set(JAVA_LONG, MenuTarget.session, session);
         view.remote = (int) world != view.player.worldId();
         int status = view.remote
-                ? SoulMenuTargets.open_remote(
+                ? HybridMenuTargets.open_remote(
                         Ctx.current(),
                         s.uuid(view.player.getUniqueId()),
                         target,
                         s.str(name),
                         EntityApi.json(s, title),
                         out)
-                : SoulMenuTargets.open_target(
+                : HybridMenuTargets.open_target(
                         Ctx.current(),
                         s.uuid(view.player.getUniqueId()),
                         target,
                         s.str(name),
                         EntityApi.json(s, title),
                         out);
-        if (status == SoulCore.status.OK) view.session = session;
+        if (status == HybridCore.status.OK) view.session = session;
         return status;
     }
 }

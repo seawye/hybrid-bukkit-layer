@@ -17,7 +17,7 @@ import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
 /**
- * Bukkit's scheduler on Soulshale's: synchronous tasks are host tasks of the exclusive owner (the
+ * Bukkit's scheduler on Hybrid's: synchronous tasks are host tasks of the exclusive owner (the
  * server thread between ticks, which may use every world: Bukkit's "main thread"), asynchronous
  * ones run on a JVM pool.
  */
@@ -25,7 +25,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
     /** The world index that stands for the global owner in {@link #sync}. */
     static final int GLOBAL = -1;
 
-    private static final MemorySegment RUN = Native.upcall(VScheduler.class, "run", SoulScheduler.Fn.TaskFn);
+    private static final MemorySegment RUN = Native.upcall(VScheduler.class, "run", HybridScheduler.Fn.TaskFn);
     private static final AtomicInteger IDS = new AtomicInteger();
     static final Map<Integer, Task> TASKS = new ConcurrentHashMap<>();
     private final ExecutorService async = Executors.newCachedThreadPool(AsyncThread::new);
@@ -96,7 +96,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                 body.run();
             } catch (Throwable t) {
                 RepeatedErrors.log(
-                        SoulCore.log_level.WARN,
+                        HybridCore.log_level.WARN,
                         "Task #" + id + " of " + (plugin == null ? "the layer" : plugin.getName()) + " threw",
                         t);
             } finally {
@@ -129,7 +129,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
             cancelled = true;
             TASKS.remove(id);
             if (sync) {
-                SoulScheduler.cancel(Native.plugin, nativeId);
+                HybridScheduler.cancel(Native.plugin, nativeId);
             }
         }
     }
@@ -161,7 +161,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                 if (seen == null) {
                     SEEN.put(plugin, new SlowTasks());
                     Native.log(
-                            SoulCore.log_level.WARN,
+                            HybridCore.log_level.WARN,
                             "Task of " + plugin + " (" + name(task) + ") ran " + took
                                     + " ms on the server thread; further slow ones within " + WINDOW_MS / 1000
                                     + " s are counted");
@@ -185,7 +185,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                     boolean ended = all || now - seen.since >= WINDOW_MS;
                     if (ended && seen.count > 0) {
                         Native.log(
-                                SoulCore.log_level.WARN,
+                                HybridCore.log_level.WARN,
                                 seen.count + " more slow tasks of " + e.getKey() + " in "
                                         + (now - seen.since) / 1000 + " s: " + seen.total + " ms in total, the longest "
                                         + seen.longest + " ms (" + seen.longestTask + ")");
@@ -206,7 +206,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
     private static int run(MemorySegment user, MemorySegment ctx) {
         Task task = TASKS.get((int) user.address());
         if (task == null || task.cancelled) {
-            return SoulCore.status.OK;
+            return HybridCore.status.OK;
         }
         MemorySegment previous = Ctx.current();
         Ctx.set(ctx);
@@ -227,7 +227,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                 TASKS.remove(task.id);
             }
         }
-        return SoulCore.status.OK;
+        return HybridCore.status.OK;
     }
 
     /** Cancels every task and ends the async threads (the layer is unloaded). */
@@ -257,28 +257,28 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         Task task = new Task(plugin, body, true, period > 0);
         TASKS.put(task.id, task);
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(SoulScheduler.TaskSpec.SIZE);
+        MemorySegment spec = s.alloc(HybridScheduler.TaskSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, SoulScheduler.TaskSpec.size, (int) SoulScheduler.TaskSpec.SIZE);
+        spec.set(JAVA_INT, HybridScheduler.TaskSpec.size, (int) HybridScheduler.TaskSpec.SIZE);
         spec.set(
                 JAVA_INT,
-                SoulScheduler.TaskSpec.owner + SoulCore.Owner.kind,
-                world == GLOBAL ? SoulCore.owner.EXCLUSIVE : SoulCore.owner.WORLD);
+                HybridScheduler.TaskSpec.owner + HybridCore.Owner.kind,
+                world == GLOBAL ? HybridCore.owner.EXCLUSIVE : HybridCore.owner.WORLD);
         if (world != GLOBAL) {
             long handle = Api.handle(world);
-            spec.set(JAVA_INT, SoulScheduler.TaskSpec.owner + SoulCore.Owner.world + SoulCore.WorldHandle.index, (int)
+            spec.set(JAVA_INT, HybridScheduler.TaskSpec.owner + HybridCore.Owner.world + HybridCore.WorldHandle.index, (int)
                     handle);
             spec.set(
                     JAVA_INT,
-                    SoulScheduler.TaskSpec.owner + SoulCore.Owner.world + SoulCore.WorldHandle.generation,
+                    HybridScheduler.TaskSpec.owner + HybridCore.Owner.world + HybridCore.WorldHandle.generation,
                     (int) (handle >>> 32));
         }
-        spec.set(JAVA_LONG, SoulScheduler.TaskSpec.delay_ticks, Math.max(delay, 0));
-        spec.set(JAVA_LONG, SoulScheduler.TaskSpec.period_ticks, Math.max(period, 0));
-        spec.set(ADDRESS, SoulScheduler.TaskSpec.run, RUN);
-        spec.set(ADDRESS, SoulScheduler.TaskSpec.user, MemorySegment.ofAddress(task.id));
+        spec.set(JAVA_LONG, HybridScheduler.TaskSpec.delay_ticks, Math.max(delay, 0));
+        spec.set(JAVA_LONG, HybridScheduler.TaskSpec.period_ticks, Math.max(period, 0));
+        spec.set(ADDRESS, HybridScheduler.TaskSpec.run, RUN);
+        spec.set(ADDRESS, HybridScheduler.TaskSpec.user, MemorySegment.ofAddress(task.id));
         MemorySegment out = s.alloc(8);
-        Ctx.check(SoulScheduler.schedule(Native.plugin, spec, out), "schedule");
+        Ctx.check(HybridScheduler.schedule(Native.plugin, spec, out), "schedule");
         task.nativeId = out.get(JAVA_LONG, 0);
         return task;
     }

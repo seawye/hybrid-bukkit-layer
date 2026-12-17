@@ -7,7 +7,7 @@ import org.openbukkit.NmsMode;
 /**
  * Compatibility name of the main scoreboard: {@link #getHandle()} is the shadow server's
  * scoreboard (NMS mode). Changes there stay in the shadow server; the Bukkit API changes
- * Soulshale's scoreboard.
+ * Hybrid's scoreboard.
  */
 public abstract class CraftScoreboard implements Scoreboard {
     protected CraftScoreboard() {}

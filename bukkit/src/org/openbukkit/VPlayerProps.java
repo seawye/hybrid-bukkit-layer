@@ -25,9 +25,9 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     MemorySegment info() {
         requireSession();
         var s = Native.scratchKept();
-        MemorySegment info = s.alloc(SoulPlayers.PlayerInfo.SIZE);
-        info.set(JAVA_INT, SoulPlayers.PlayerInfo.size, (int) SoulPlayers.PlayerInfo.SIZE);
-        Ctx.check(SoulPlayers.info(Native.plugin, s.uuid(uuid), info), "Player info");
+        MemorySegment info = s.alloc(HybridPlayers.PlayerInfo.SIZE);
+        info.set(JAVA_INT, HybridPlayers.PlayerInfo.size, (int) HybridPlayers.PlayerInfo.SIZE);
+        Ctx.check(HybridPlayers.info(Native.plugin, s.uuid(uuid), info), "Player info");
         requireSession();
         return info;
     }
@@ -66,7 +66,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         requireSession();
         if (Ctx.mine()) {
             int status = call.getAsInt();
-            if (status != SoulCore.status.WRONG_OWNER) {
+            if (status != HybridCore.status.WRONG_OWNER) {
                 Ctx.check(status, what);
                 return;
             }
@@ -87,16 +87,16 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         return o == null ? ClientEvents.Options.DEFAULT : o;
     }
 
-    // Food regeneration and starvation rates (soulshale.entities 1.3); a server without them runs
+    // Food regeneration and starvation rates (hybrid.entities 1.3); a server without them runs
     // Vanilla's fixed 10, 80 and 80 ticks.
 
     /**
      * Whether the server keeps per-player food rates (asked once the first rate is used), and
-     * their properties (soulshale.entities 1.3, newer than the generated bindings).
+     * their properties (hybrid.entities 1.3, newer than the generated bindings).
      */
     private static final class FoodRates {
         static final boolean ON =
-                !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 3).equals(MemorySegment.NULL);
+                !Native.table(HybridEntities.NAME, HybridEntities.MAJOR, 3).equals(MemorySegment.NULL);
         static final int SATURATED = 80;
         static final int UNSATURATED = 81;
         static final int STARVATION = 82;
@@ -154,7 +154,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     public void resetPlayerWeather() {
         change(() -> {
             if (getPlayerWeather() != null) {
-                set(SoulEntities.prop.PLAYER_WEATHER, 0);
+                set(HybridEntities.prop.PLAYER_WEATHER, 0);
             }
         });
     }
@@ -180,7 +180,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         change(() -> {
             Native.scratch();
             int status = Api.setProp(uuid, prop, value);
-            if (!refusable || status != SoulCore.status.ERROR) {
+            if (!refusable || status != HybridCore.status.ERROR) {
                 Ctx.check(status, "Player property " + prop);
             }
         });
@@ -208,7 +208,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
             var s = Native.scratch();
             MemorySegment out = s.alloc(4);
             Ctx.check(
-                    SoulPlayers.statistic(Ctx.current(), s.uuid(uuid), s.str(criteria), out),
+                    HybridPlayers.statistic(Ctx.current(), s.uuid(uuid), s.str(criteria), out),
                     "Player statistic " + criteria);
             return out.get(JAVA_INT, 0);
         });
@@ -221,7 +221,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         change(() -> {
             var s = Native.scratch();
             Ctx.check(
-                    SoulPlayers.set_statistic(Ctx.current(), s.uuid(uuid), s.str(criteria), value),
+                    HybridPlayers.set_statistic(Ctx.current(), s.uuid(uuid), s.str(criteria), value),
                     "Player statistic " + criteria);
         });
     }
@@ -336,27 +336,27 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
 
     @Override
     public float getSaturation() {
-        return (float) get(SoulEntities.prop.PLAYER_SATURATION);
+        return (float) get(HybridEntities.prop.PLAYER_SATURATION);
     }
 
     @Override
     public void setSaturation(float value) {
-        change(() -> set(SoulEntities.prop.PLAYER_SATURATION, Math.max(0, Math.min(value, getFoodLevel()))));
+        change(() -> set(HybridEntities.prop.PLAYER_SATURATION, Math.max(0, Math.min(value, getFoodLevel()))));
     }
 
     @Override
     public float getExhaustion() {
-        return (float) get(SoulEntities.prop.PLAYER_EXHAUSTION);
+        return (float) get(HybridEntities.prop.PLAYER_EXHAUSTION);
     }
 
     @Override
     public void setExhaustion(float value) {
-        set(SoulEntities.prop.PLAYER_EXHAUSTION, Math.max(0, Math.min(value, 40)));
+        set(HybridEntities.prop.PLAYER_EXHAUSTION, Math.max(0, Math.min(value, 40)));
     }
 
     @Override
     public void setLevel(int level) {
-        set(SoulEntities.prop.PLAYER_XP_LEVEL, Math.max(0, level));
+        set(HybridEntities.prop.PLAYER_XP_LEVEL, Math.max(0, level));
     }
 
     @Override
@@ -364,7 +364,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         if (exp < 0 || exp > 1) {
             throw new IllegalArgumentException("Experience progress must be between 0.0 and 1.0 (" + exp + ")");
         }
-        set(SoulEntities.prop.PLAYER_XP_PROGRESS, exp);
+        set(HybridEntities.prop.PLAYER_XP_PROGRESS, exp);
     }
 
     /** Points from a level to the next (Vanilla's getXpNeededForNextLevel). */
@@ -406,7 +406,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         setDeathScreenScore(score + amount);
         setTotalExperience(total);
         setLevel(level);
-        set(SoulEntities.prop.PLAYER_XP_PROGRESS, progress);
+        set(HybridEntities.prop.PLAYER_XP_PROGRESS, progress);
     }
 
     @Override
@@ -419,7 +419,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         if (level < 0) {
             setLevel(0);
             setTotalExperience(0);
-            set(SoulEntities.prop.PLAYER_XP_PROGRESS, 0);
+            set(HybridEntities.prop.PLAYER_XP_PROGRESS, 0);
         } else {
             setLevel(level);
         }
@@ -463,14 +463,14 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     @Override
     public int getPing() {
         Native.scratch();
-        return info().get(JAVA_INT, SoulPlayers.PlayerInfo.ping);
+        return info().get(JAVA_INT, HybridPlayers.PlayerInfo.ping);
     }
 
     @Override
     public int getProtocolVersion() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulNetwork.protocol_version(Native.plugin, out), "Player.getProtocolVersion");
+        Ctx.check(HybridNetwork.protocol_version(Native.plugin, out), "Player.getProtocolVersion");
         return out.get(JAVA_INT, 0);
     }
 }

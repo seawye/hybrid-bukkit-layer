@@ -87,13 +87,13 @@ public abstract class VServerAccess extends VServerSystems {
         return (B) (type == io.papermc.paper.ban.BanListType.IP ? VBanList.IPS : VBanList.PROFILES);
     }
 
-    /** The players on an access list ({@link SoulServer.access_list}). */
+    /** The players on an access list ({@link HybridServer.access_list}). */
     final Set<OfflinePlayer> onList(int list, String what) {
         Set<UUID> ids = new LinkedHashSet<>();
         Native.scratch();
         Ctx.check(
                 Native.forEach(
-                        sink -> SoulServer.access_list(Native.plugin, list, sink), item -> ids.add(Native.uuid(item))),
+                        sink -> HybridServer.access_list(Native.plugin, list, sink), item -> ids.add(Native.uuid(item))),
                 what);
         Set<OfflinePlayer> out = new LinkedHashSet<>();
         for (UUID id : ids) {
@@ -104,12 +104,12 @@ public abstract class VServerAccess extends VServerSystems {
 
     @Override
     public Set<OfflinePlayer> getBannedPlayers() {
-        return onList(SoulServer.access_list.BAN, "Server.getBannedPlayers");
+        return onList(HybridServer.access_list.BAN, "Server.getBannedPlayers");
     }
 
     @Override
     public Set<OfflinePlayer> getWhitelistedPlayers() {
-        return onList(SoulServer.access_list.WHITELIST, "Server.getWhitelistedPlayers");
+        return onList(HybridServer.access_list.WHITELIST, "Server.getWhitelistedPlayers");
     }
 
     @Override
@@ -155,7 +155,7 @@ public abstract class VServerAccess extends VServerSystems {
     @Override
     public int getIdleTimeout() {
         var out = Native.scratch().alloc(4);
-        Ctx.check(SoulServer.idle_timeout(Native.plugin, out), "Server.getIdleTimeout");
+        Ctx.check(HybridServer.idle_timeout(Native.plugin, out), "Server.getIdleTimeout");
         return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0);
     }
 
@@ -220,7 +220,7 @@ public abstract class VServerAccess extends VServerSystems {
     public int getMaxChainedNeighborUpdates() {
         var s = Native.scratch();
         var rule = s.str("performance.simulation.max-chained-neighbor-updates");
-        String own = Native.readString(buf -> SoulData.server_rule(Native.plugin, rule, buf));
+        String own = Native.readString(buf -> HybridData.server_rule(Native.plugin, rule, buf));
         if (own != null) {
             try {
                 return Integer.parseInt(own.strip());

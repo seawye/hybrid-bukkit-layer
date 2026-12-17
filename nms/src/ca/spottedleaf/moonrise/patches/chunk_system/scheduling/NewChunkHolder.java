@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package ca.spottedleaf.moonrise.patches.chunk_system.scheduling;
 
-/** Paper's holder of one chunk; Soulshale hands none out ({@link ChunkHolderManager#getChunkHolder}). */
+/** Paper's holder of one chunk; Hybrid hands none out ({@link ChunkHolderManager#getChunkHolder}). */
 public final class NewChunkHolder {
     private NewChunkHolder() {}
 

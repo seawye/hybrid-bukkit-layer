@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * What the shadow server needs from the layer that hosts it: Soulshale's state (read when a
+ * What the shadow server needs from the layer that hosts it: Hybrid's state (read when a
  * mirror is refreshed) and the hand-over points for effects. Implemented by the API layer on
  * the plugin ABI; this module itself knows neither the ABI nor the Bukkit API.
  */
@@ -42,7 +42,7 @@ public interface NmsHost {
 
     /**
      * Whether the server talks to a connection in any state ({@link #sendConnection} and the
-     * others; plugin interface {@code soulshale.network} 1.1).
+     * others; plugin interface {@code hybrid.network} 1.1).
      */
     default boolean connections() {
         return false;
@@ -124,7 +124,7 @@ public interface NmsHost {
     /** Disconnects a player with a reason (JSON text). */
     void kick(UUID player, String reasonJson);
 
-    /** A world of Soulshale: its dimension key and its type in the {@code dimension_type} registry. */
+    /** A world of Hybrid: its dimension key and its type in the {@code dimension_type} registry. */
     record World(String dimension, String type) {}
 
     List<World> worlds();
@@ -172,13 +172,13 @@ public interface NmsHost {
     /** The player limit. */
     int maxPlayers();
 
-    /** The entries of a registry in protocol id order (Soulshale's view; for the consistency check). */
+    /** The entries of a registry in protocol id order (Hybrid's view; for the consistency check). */
     List<String> registryEntries(String registry);
 
     /** The text of a block state id ({@code minecraft:oak_log[axis=y]}); null for an unknown id. */
     String blockStateName(int id);
 
-    /** The players Soulshale shows an entity of a world to (its tracker's viewers). */
+    /** The players Hybrid shows an entity of a world to (its tracker's viewers). */
     java.util.List<java.util.UUID> viewers(String dimension, java.util.UUID entity);
 
     /** The sea level of a world by dimension ({@code ServerLevel.getSeaLevel}, which mobs read when created). */
@@ -196,7 +196,7 @@ public interface NmsHost {
             float yaw,
             float pitch) {}
 
-    /** The Bukkit object for a mirror ({@code CraftEntity}), null for an entity Soulshale does not have. */
+    /** The Bukkit object for a mirror ({@code CraftEntity}), null for an entity Hybrid does not have. */
     Object bukkitEntity(Object entity);
 
     /** The {@code CraftWorld} of a dimension. */
@@ -286,7 +286,7 @@ public interface NmsHost {
     }
 
     /**
-     * A player's saved data through Soulshale (its file, upgraded to the current format) as
+     * A player's saved data through Hybrid (its file, upgraded to the current format) as
      * uncompressed NBT with a named root; null when it has none.
      */
     default byte[] playerData(UUID player) {
@@ -295,7 +295,7 @@ public interface NmsHost {
 
     /**
      * Merges uncompressed NBT (a named root, current format) into an offline player's saved data
-     * through Soulshale: its top-level keys replace those of the file. False when refused (the
+     * through Hybrid: its top-level keys replace those of the file. False when refused (the
      * player is online or joining).
      */
     default boolean savePlayerData(UUID player, byte[] nbt) {
@@ -386,7 +386,7 @@ public interface NmsHost {
     void removeEntity(UUID entity);
 
     /**
-     * A plugin's Mojang entity became the mirror of the entity Soulshale spawned for it (it has the
+     * A plugin's Mojang entity became the mirror of the entity Hybrid spawned for it (it has the
      * new entity's UUID): as on Paper, the plugin's own Bukkit object of it ({@code getBukkitEntity()}
      * of its class) is the entity's object wherever the layer hands it out.
      */
@@ -515,13 +515,13 @@ public interface NmsHost {
 
     /**
      * A plugin put an attribute the entity's type does not have into its mirror's attribute map
-     * (MythicMobs): the entity gets it in Soulshale too ({@code Attributable.registerAttribute}).
+     * (MythicMobs): the entity gets it in Hybrid too ({@code Attributable.registerAttribute}).
      */
     default void registerAttribute(UUID entity, String attribute) {}
 
     /**
      * A recipe a plugin adds to Mojang's recipe manager ({@code RecipeManager.addRecipe},
-     * Paper): true when Soulshale took it as a Bukkit recipe.
+     * Paper): true when Hybrid took it as a Bukkit recipe.
      */
     default boolean addRecipe(Object holder) {
         return false;

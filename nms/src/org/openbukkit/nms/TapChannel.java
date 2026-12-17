@@ -54,16 +54,16 @@ import net.minecraft.network.protocol.status.StatusProtocols;
 import net.minecraft.server.network.ServerLoginPacketListenerImpl;
 
 /**
- * The channel of one Soulshale connection while a plugin taps the network (PacketEvents and the
+ * The channel of one Hybrid connection while a plugin taps the network (PacketEvents and the
  * like): from the handshake on, with Mojang's pipeline (splitter, prepender, encoder, the
- * {@code Connection} as {@code packet_handler}) on its own {@link InlineLoop}. Soulshale's
+ * {@code Connection} as {@code packet_handler}) on its own {@link InlineLoop}. Hybrid's
  * packets pass the plugins' handlers synchronously ({@link #feed}): a serverbound body enters
- * after the splitter and ends in the collector named {@code decoder} (Soulshale has decoded and
+ * after the splitter and ends in the collector named {@code decoder} (Hybrid has decoded and
  * handles it); a clientbound body enters below the encoder and ends in the collector after the
  * prepender, so it never reaches the head and is not sent twice. What plugins send while a
- * packet is fed (their handlers' answers to it) reaches the head and goes to Soulshale as the
+ * packet is fed (their handlers' answers to it) reaches the head and goes to Hybrid as the
  * player's packet, past the packet listeners. What they send at any other time (from the server
- * thread, a scheduler) Soulshale queues behind the packets queued so far and feeds through the
+ * thread, a scheduler) Hybrid queues behind the packets queued so far and feeds through the
  * pipeline when it writes it ({@link Deferred}): as on a Netty loop, the handlers see the
  * connection's packets in the order the client gets them.
  *
@@ -72,7 +72,7 @@ import net.minecraft.server.network.ServerLoginPacketListenerImpl;
  * Paper (ProtocolLib-style injectors, TAB, chat rewriters). While such a handler is in the
  * pipeline, a fed body is decoded with Mojang's codec and passes them as a packet: a serverbound
  * one from the decoder up to {@code packet_handler}, where what arrives is encoded again for
- * Soulshale; a clientbound one from the tail (as the connection writes it on Paper, past handlers
+ * Hybrid; a clientbound one from the tail (as the connection writes it on Paper, past handlers
  * after {@code packet_handler} too) down through the encoder, so the bytes handlers below see what
  * became of it. Without such a handler the bodies pass as bytes only.
  */
@@ -106,7 +106,7 @@ final class TapChannel extends AbstractChannel {
     volatile com.mojang.authlib.GameProfile profile;
     /** Mojang's login listener of the connection while the client logs in, as on Paper. */
     private ServerLoginPacketListenerImpl login;
-    /** A plugin gave the login its profile and Soulshale has it. */
+    /** A plugin gave the login its profile and Hybrid has it. */
     private boolean loginGiven;
     /** Paper's connection object while plugins configure the connection ({@link Configuration}). */
     volatile ConfigurationConnection configuration;
@@ -119,7 +119,7 @@ final class TapChannel extends AbstractChannel {
      * packet passes the handlers: a handler may hold the play packets until the player joined
      * (PacketEvents does on Paper) and write them later, outside a fed packet. They wait in
      * {@link #early} and go right before the next clientbound packet, in their place: sent at
-     * once they would queue behind Soulshale's packets written since (the client would get the
+     * once they would queue behind Hybrid's packets written since (the client would get the
      * world before its login).
      */
     volatile boolean gate;
@@ -127,7 +127,7 @@ final class TapChannel extends AbstractChannel {
     private final ArrayList<byte[]> early = new ArrayList<>();
     /** Tapped from play on, not from its handshake ({@code Taps.late}). */
     volatile boolean late;
-    /** Closed by Soulshale (the player left, the tap stopped): no kick back. */
+    /** Closed by Hybrid (the player left, the tap stopped): no kick back. */
     volatile boolean quiet;
 
     private volatile boolean open = true;
@@ -142,8 +142,8 @@ final class TapChannel extends AbstractChannel {
     /** Packets the handlers passed on before the fed serverbound packet itself (a translator's). */
     private boolean extraBefore;
     /**
-     * Serverbound packets went to Soulshale's queue (a translator's own tick task, its answers
-     * while a clientbound packet passed, a handler's replacement of a fed packet): Soulshale may
+     * Serverbound packets went to Hybrid's queue (a translator's own tick task, its answers
+     * while a clientbound packet passed, a handler's replacement of a fed packet): Hybrid may
      * not have taken them yet, so the next fed packet goes behind them.
      */
     private boolean queued;
@@ -198,7 +198,7 @@ final class TapChannel extends AbstractChannel {
     /**
      * Mojang's login listener as the connection's listener while the client logs in, as on
      * Paper: a plugin may give the login its profile there ({@code startClientVerification},
-     * Floodgate for Bedrock players), which Soulshale then takes ({@link #loginGiven}).
+     * Floodgate for Bedrock players), which Hybrid then takes ({@link #loginGiven}).
      */
     private void login() {
         ServerLoginPacketListenerImpl l = Fields.allocate(ServerLoginPacketListenerImpl.class);
@@ -210,8 +210,8 @@ final class TapChannel extends AbstractChannel {
 
     /**
      * Whether a plugin's handler gave the login its profile while it took the client's hello:
-     * Soulshale's login then uses that profile (no Mojang authentication), and the hello goes
-     * on to Soulshale.
+     * Hybrid's login then uses that profile (no Mojang authentication), and the hello goes
+     * on to Hybrid.
      */
     private boolean loginGiven(byte[] body) {
         if (state != Taps.LOGIN || login == null || loginGiven || Taps.packetId(body) != 0) {
@@ -263,7 +263,7 @@ final class TapChannel extends AbstractChannel {
     /**
      * Mojang's encoder (and bundle unpacker) for the connection's state. Mojang's encoder and
      * unpacker give way to {@code outbound_config} after a packet that ends a state
-     * (finish_configuration) until the server names the next protocol; Soulshale keeps the
+     * (finish_configuration) until the server names the next protocol; Hybrid keeps the
      * state, so they come back at once.
      */
     private void encoder() {
@@ -288,7 +288,7 @@ final class TapChannel extends AbstractChannel {
     void configure() {
         ChannelPipeline pipeline = pipeline();
         Connection.configureSerialization(pipeline, PacketFlow.SERVERBOUND, false, null);
-        // Soulshale feeds whole frames: no read demand to wait for.
+        // Hybrid feeds whole frames: no read demand to wait for.
         pipeline.remove(FlowControlHandler.class);
         pipeline.replace(DECODER, DECODER, new Inbound(protocol(true)));
         pipeline.addAfter("prepender", COLLECTOR, new Outbound());
@@ -302,7 +302,7 @@ final class TapChannel extends AbstractChannel {
     }
 
     /**
-     * One of Soulshale's packet bodies through the plugins' handlers, on the calling thread.
+     * One of Hybrid's packet bodies through the plugins' handlers, on the calling thread.
      *
      * @return null when they left it as it is, {@link Taps#CANCEL} when they dropped it, else
      *     the body they made of it
@@ -446,7 +446,7 @@ final class TapChannel extends AbstractChannel {
             why = e.toString();
         }
         if (state == Taps.LOGIN && clientProtocol != -1 && clientProtocol != SharedConstants.getProtocolVersion()) {
-            // A client of an older version that Soulshale translates logs in in its own form:
+            // A client of an older version that Hybrid translates logs in in its own form:
             // what this version's codec cannot read (the RSA key answer before 26.4) passes as
             // bytes without a warning.
             return null;
@@ -489,7 +489,7 @@ final class TapChannel extends AbstractChannel {
                 });
     }
 
-    /** A serverbound packet as Soulshale's body; null when Mojang's codec cannot write it. */
+    /** A serverbound packet as Hybrid's body; null when Mojang's codec cannot write it. */
     @SuppressWarnings({"unchecked", "rawtypes"})
     private byte[] encode(Packet<?> packet) {
         ProtocolInfo<?> info = protocol(true);
@@ -516,7 +516,7 @@ final class TapChannel extends AbstractChannel {
 
     /**
      * A serverbound packet object reached {@code packet_handler}: the fed one (or what a handler
-     * made of it in place) is Soulshale's body now; any other goes to Soulshale after it.
+     * made of it in place) is Hybrid's body now; any other goes to Hybrid after it.
      */
     void arrived(Packet<?> packet) {
         if (fed != null && fedServerbound && fedPacket == packet && captured == null) {
@@ -582,7 +582,7 @@ final class TapChannel extends AbstractChannel {
     }
 
     /**
-     * Where serverbound packets end: Soulshale decodes and handles them. It is Mojang's decoder
+     * Where serverbound packets end: Hybrid decodes and handles them. It is Mojang's decoder
      * of the connection's state as far as plugins look ({@link #decoder}): ProtocolLib finds the
      * inbound protocol in the {@code PacketDecoder} of the pipeline and passes the packets of a
      * protocol it does not know to the server unseen, so its listeners could not cancel them.
@@ -657,7 +657,7 @@ final class TapChannel extends AbstractChannel {
             } else {
                 if (msg instanceof ByteBuf buf) {
                     // More than the fed packet (a translator's extra packets, its answers in the
-                    // client's place while a clientbound packet passes, a plugin's own): Soulshale
+                    // client's place while a clientbound packet passes, a plugin's own): Hybrid
                     // handles them after it.
                     if (buf.isReadable()) {
                         byte[] body = new byte[buf.readableBytes()];
@@ -670,7 +670,7 @@ final class TapChannel extends AbstractChannel {
                                 Nms.host().receiveConnection(id, body);
                             }
                         } else if (Nms.host().receiveConnection(id, body)) {
-                            // Soulshale may not have taken it when the next fed packet comes
+                            // Hybrid may not have taken it when the next fed packet comes
                             // back (PacketEvents' replacement of a dropped movement): that one
                             // goes behind it.
                             queued = true;
@@ -691,7 +691,7 @@ final class TapChannel extends AbstractChannel {
         @Override
         public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
             if (msg instanceof UnconfiguredPipelineHandler.InboundConfigurationTask) {
-                // Soulshale keeps the protocol state; there is no Mojang decoder to swap.
+                // Hybrid keeps the protocol state; there is no Mojang decoder to swap.
                 promise.setSuccess();
             } else {
                 ctx.write(msg, promise);
@@ -701,7 +701,7 @@ final class TapChannel extends AbstractChannel {
 
     /**
      * Where a packet a plugin writes to the channel starts. Outside a fed packet its body goes
-     * to Soulshale with the packet listeners: the tap feeds it through the handlers when the
+     * to Hybrid with the packet listeners: the tap feeds it through the handlers when the
      * connection writes it, after the packets queued before it. Passing the handlers at once
      * would show it to them before those packets while the client gets it after them (an
      * anti-cheat's transaction would count as sent before a teleport it follows).
@@ -741,7 +741,7 @@ final class TapChannel extends AbstractChannel {
     }
 
     /**
-     * Next to the head: a frame a plugin sends goes to Soulshale when it is written, not when the
+     * Next to the head: a frame a plugin sends goes to Hybrid when it is written, not when the
      * channel is flushed (a handler that writes without a flush while a clientbound packet is fed
      * still gets its frame around that packet).
      */
@@ -763,7 +763,7 @@ final class TapChannel extends AbstractChannel {
         }
     }
 
-    /** Where Soulshale's clientbound packets end after the plugins' handlers. */
+    /** Where Hybrid's clientbound packets end after the plugins' handlers. */
     private final class Outbound extends ChannelOutboundHandlerAdapter {
         @Override
         public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) {
@@ -777,16 +777,20 @@ final class TapChannel extends AbstractChannel {
 
     /** The connection of a tapped channel; a player mirror takes it over at join. */
     static final class TapConnection extends Connection {
+        /** Exact {@code io.netty.channel.Channel}-typed field for PacketEvents/GrimAC reflection. */
+        @SuppressWarnings("unused")
+        private final io.netty.channel.Channel nettyChannel;
         private final TapChannel channel;
 
         TapConnection(TapChannel channel) {
             super(PacketFlow.SERVERBOUND);
+            this.nettyChannel = channel;
             this.channel = channel;
         }
 
         @Override
         protected void channelRead0(ChannelHandlerContext ctx, Packet<?> packet) {
-            // Soulshale handles the packets: what plugins' handlers passed on goes back to it.
+            // Hybrid handles the packets: what plugins' handlers passed on goes back to it.
             channel.arrived(packet);
         }
 
@@ -813,7 +817,7 @@ final class TapChannel extends AbstractChannel {
         }
     }
 
-    /** A frame a plugin sent ({@code VarInt} length, packet id, fields) to Soulshale without its length. */
+    /** A frame a plugin sent ({@code VarInt} length, packet id, fields) to Hybrid without its length. */
     private void send(ByteBuf frame) {
         int i = frame.readerIndex();
         while (i < frame.writerIndex() && (frame.getByte(i) & 0x80) != 0) {
@@ -928,7 +932,7 @@ final class TapChannel extends AbstractChannel {
 
     /**
      * The shadow server's listening channel ({@code ServerConnectionListener.channels}): plugins
-     * add their handlers to it, and every new Soulshale connection arrives on it as a child
+     * add their handlers to it, and every new Hybrid connection arrives on it as a child
      * channel ({@code channelRead}), as on a Netty server.
      */
     static final class Server extends AbstractServerChannel {

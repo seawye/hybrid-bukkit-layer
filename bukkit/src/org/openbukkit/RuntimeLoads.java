@@ -11,7 +11,7 @@ import java.util.Set;
 import org.bukkit.plugin.InvalidPluginException;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.UnknownDependencyException;
-import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.HybridCore;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -62,7 +62,7 @@ final class RuntimeLoads {
                             "Ambiguous plugin name " + c.description().getName());
                 }
             } catch (Throwable t) {
-                Native.log(SoulCore.log_level.ERROR, "Could not load " + file.getName() + ": " + Native.trace(t));
+                Native.log(HybridCore.log_level.ERROR, "Could not load " + file.getName() + ": " + Native.trace(t));
             }
         }
         Set<String> present = new HashSet<>();
@@ -77,7 +77,7 @@ final class RuntimeLoads {
                 found(c);
             } catch (Throwable t) {
                 Native.log(
-                        SoulCore.log_level.ERROR, "Could not load " + c.file().getName() + ": " + Native.trace(t));
+                        HybridCore.log_level.ERROR, "Could not load " + c.file().getName() + ": " + Native.trace(t));
             }
         }
         List<Plugin> out = new ArrayList<>();
@@ -122,7 +122,7 @@ final class RuntimeLoads {
             Layer.instance.onLoad(created);
         } catch (Throwable t) {
             Native.log(
-                    SoulCore.log_level.ERROR,
+                    HybridCore.log_level.ERROR,
                     "Error initializing plugin '" + created.candidate().file().getName() + "' in folder '"
                             + created.candidate().file().getParent() + "' (Is it up to date?): " + Native.trace(t));
         }

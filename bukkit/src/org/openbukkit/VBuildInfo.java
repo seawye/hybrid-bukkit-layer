@@ -12,7 +12,7 @@ import net.kyori.adventure.key.Key;
 
 /** What the server reports about its build (found through {@link java.util.ServiceLoader}). */
 public final class VBuildInfo implements ServerBuildInfo {
-    private static final Key BRAND = Key.key("soulshale", "soulshale");
+    private static final Key BRAND = Key.key("hybrid", "hybrid");
     private static final Instant BUILT = Instant.now();
     /** The layer version of package/plugin.toml, written into the jar by scripts/build.sh. */
     static final String LAYER_VERSION = resource("layer-version");

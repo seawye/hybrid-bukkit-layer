@@ -32,12 +32,12 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.SulfurCube;
 import org.bukkit.entity.Warden;
 import org.bukkit.entity.minecart.ExplosiveMinecart;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEntities;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridEntities;
 import org.openbukkit.jvm.Native;
 
 /**
- * Entity state and actions of {@code soulshale.entities} 1.8 (#588), newer than the generated
+ * Entity state and actions of {@code hybrid.entities} 1.8 (#588), newer than the generated
  * bindings: spawn reason and origin, physics, mob flags (pandas, endermen, camels, dancing
  * piglins, allays and parrots), fishing hook timing, the wind charge's and TNT minecart's
  * explosion, ranged attacks, hanging entities and more. The server runs the game's own code for
@@ -109,7 +109,7 @@ final class VEntityTraits {
     /** Whether the server has entities 1.8 (asked once). */
     private static final class On {
         static final boolean ON =
-                !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 8).equals(MemorySegment.NULL);
+                !Native.table(HybridEntities.NAME, HybridEntities.MAJOR, 8).equals(MemorySegment.NULL);
     }
 
     static boolean on() {
@@ -165,10 +165,10 @@ final class VEntityTraits {
             return Api.number(VEntityGameActs.value(e, prop, what));
         }
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SoulCore.Value.SIZE);
+        MemorySegment out = s.alloc(HybridCore.Value.SIZE);
         VEntityBase.checkLiveHandle(v);
-        int status = SoulEntities.get(Ctx.current(), s.uuid(e.getUniqueId()), prop, out);
-        if (status == SoulCore.status.INVALID_ARGUMENT
+        int status = HybridEntities.get(Ctx.current(), s.uuid(e.getUniqueId()), prop, out);
+        if (status == HybridCore.status.INVALID_ARGUMENT
                 && v instanceof VPlayer
                 && (prop == JUMPING || prop == NO_ACTION_TICKS)) {
             return v.kept(prop, 0);
@@ -197,10 +197,10 @@ final class VEntityTraits {
             return Layer.server.scheduler.onWorldAndWait(ve.worldId(), () -> uuid(e, prop, what));
         }
         MemorySegment v = VEntityGameActs.value(e, prop, what);
-        if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.value_tag.UUID) {
+        if (v.get(JAVA_INT, HybridCore.Value.tag) != HybridCore.value_tag.UUID) {
             return null;
         }
-        UUID id = Native.uuid(v.asSlice(SoulCore.Value.uuid, SoulCore.Uuid.SIZE));
+        UUID id = Native.uuid(v.asSlice(HybridCore.Value.uuid, HybridCore.Uuid.SIZE));
         return id.getMostSignificantBits() == 0 && id.getLeastSignificantBits() == 0 ? null : id;
     }
 
@@ -208,7 +208,7 @@ final class VEntityTraits {
     static Location location(Entity e, int prop, String what) {
         need(what);
         MemorySegment v = VEntityGameActs.value(e, prop, what);
-        return v.get(JAVA_INT, SoulCore.Value.tag) == SoulCore.value_tag.VEC3
+        return v.get(JAVA_INT, HybridCore.Value.tag) == HybridCore.value_tag.VEC3
                 ? VEntityGameActs.location(e.getWorld(), v)
                 : null;
     }
@@ -216,7 +216,7 @@ final class VEntityTraits {
     /** Sets a vector property, or none for null. */
     static void setLocation(Entity e, int prop, Location at, String what) {
         need(what);
-        MemorySegment rec = at == null ? VEntityGameActs.record(SoulCore.value_tag.NONE) : VEntityGameActs.vec(at);
+        MemorySegment rec = at == null ? VEntityGameActs.record(HybridCore.value_tag.NONE) : VEntityGameActs.vec(at);
         VEntityGameActs.set(e, prop, rec, what);
     }
 
@@ -230,7 +230,7 @@ final class VEntityTraits {
         if (e instanceof VEntity v && Ctx.asyncTask()) {
             return Layer.server.scheduler.onWorldAndWait(v.worldId(), () -> actFlag(e, action, arg, target, pos, what));
         }
-        return act(e, action, arg, target, pos, what).get(JAVA_LONG, SoulCore.Value.i) != 0;
+        return act(e, action, arg, target, pos, what).get(JAVA_LONG, HybridCore.Value.i) != 0;
     }
 
     /** The UUID an action wrote, null for none. */
@@ -239,10 +239,10 @@ final class VEntityTraits {
             return Layer.server.scheduler.onWorldAndWait(v.worldId(), () -> actUuid(e, action, arg, target, pos, what));
         }
         MemorySegment v = act(e, action, arg, target, pos, what);
-        if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.value_tag.UUID) {
+        if (v.get(JAVA_INT, HybridCore.Value.tag) != HybridCore.value_tag.UUID) {
             return null;
         }
-        UUID id = Native.uuid(v.asSlice(SoulCore.Value.uuid, SoulCore.Uuid.SIZE));
+        UUID id = Native.uuid(v.asSlice(HybridCore.Value.uuid, HybridCore.Uuid.SIZE));
         return id.getMostSignificantBits() == 0 && id.getLeastSignificantBits() == 0 ? null : id;
     }
 

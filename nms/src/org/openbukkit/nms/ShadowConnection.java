@@ -10,8 +10,8 @@ import net.minecraft.network.protocol.PacketFlow;
 /**
  * A player mirror's connection: Mojang's {@code Connection} on a {@link VirtualChannel}.
  * Outbound packets take Mojang's own path to the channel; inbound packets that plugin handlers
- * pass on stop here (Soulshale already handles the player's packets), and a disconnect is
- * Soulshale's kick.
+ * pass on stop here (Hybrid already handles the player's packets), and a disconnect is
+ * Hybrid's kick.
  */
 final class ShadowConnection extends Connection {
     private final java.util.UUID player;
@@ -23,7 +23,7 @@ final class ShadowConnection extends Connection {
 
     @Override
     protected void channelRead0(ChannelHandlerContext ctx, Packet<?> packet) {
-        // Soulshale has handled the packet; the shadow listener must not.
+        // Hybrid has handled the packet; the shadow listener must not.
     }
 
     @Override

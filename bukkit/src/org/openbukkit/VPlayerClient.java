@@ -12,14 +12,14 @@ import net.md_5.bungee.api.chat.BaseComponent;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.openbukkit.abi.SoulPlayers;
+import org.openbukkit.abi.HybridPlayers;
 import org.openbukkit.jvm.Native;
 
 /**
  * What a player's client shows without the server's world changing: titles, the tab list's
  * header and footer, fake blocks and block damage, experience and health bars, screens, looking
  * at, chat completions, server links. Each goes to this player only: through {@code
- * soulshale.client} where the server has it, else as Vanilla's clientbound packet.
+ * hybrid.client} where the server has it, else as Vanilla's clientbound packet.
  */
 public interface VPlayerClient extends Player, VPlayerProgress {
     /** The tab list header and footer of each player as Adventure last set them. */
@@ -273,7 +273,7 @@ public interface VPlayerClient extends Player, VPlayerProgress {
         sendHealthUpdate(getHealth(), getFoodLevel(), getSaturation());
     }
 
-    /** A screen of {@code soulshale.client}, else Vanilla's game event of it. */
+    /** A screen of {@code hybrid.client}, else Vanilla's game event of it. */
     private void screen(int screen, int event, float value) {
         if (ClientApi.on()) {
             ClientApi.showScreen(getUniqueId(), screen);
@@ -284,20 +284,20 @@ public interface VPlayerClient extends Player, VPlayerProgress {
 
     @Override
     default void showWinScreen() {
-        screen(org.openbukkit.abi.SoulClient.screen.CREDITS, 4, 1);
+        screen(org.openbukkit.abi.HybridClient.screen.CREDITS, 4, 1);
     }
 
     @Override
     default void showDemoScreen() {
-        screen(org.openbukkit.abi.SoulClient.screen.DEMO, 5, 0);
+        screen(org.openbukkit.abi.HybridClient.screen.DEMO, 5, 0);
     }
 
     @Override
     default void showElderGuardian(boolean silent) {
         screen(
                 silent
-                        ? org.openbukkit.abi.SoulClient.screen.ELDER_GUARDIAN_SILENT
-                        : org.openbukkit.abi.SoulClient.screen.ELDER_GUARDIAN,
+                        ? org.openbukkit.abi.HybridClient.screen.ELDER_GUARDIAN_SILENT
+                        : org.openbukkit.abi.HybridClient.screen.ELDER_GUARDIAN,
                 10,
                 silent ? 0 : 1);
     }
@@ -406,7 +406,7 @@ public interface VPlayerClient extends Player, VPlayerProgress {
                 all.add(new ClientApi.Link(
                         link.getType() != null
                                 ? link.getType().ordinal()
-                                : org.openbukkit.abi.SoulClient.server_link.CUSTOM,
+                                : org.openbukkit.abi.HybridClient.server_link.CUSTOM,
                         link.displayName(),
                         link.getUrl().toString()));
             }
@@ -439,7 +439,7 @@ public interface VPlayerClient extends Player, VPlayerProgress {
     @Override
     default void transfer(String host, int port) {
         var s = Native.scratch();
-        SoulPlayers.transfer(Native.plugin, s.uuid(getUniqueId()), s.str(host), port);
+        HybridPlayers.transfer(Native.plugin, s.uuid(getUniqueId()), s.str(host), port);
     }
 
     @Override
@@ -498,6 +498,6 @@ public interface VPlayerClient extends Player, VPlayerProgress {
         if (total < 0) {
             throw new IllegalArgumentException("total must be non-negative, was " + total);
         }
-        ((VPlayer) this).set(org.openbukkit.abi.SoulEntities.prop.PLAYER_XP_TOTAL, total);
+        ((VPlayer) this).set(org.openbukkit.abi.HybridEntities.prop.PLAYER_XP_TOTAL, total);
     }
 }

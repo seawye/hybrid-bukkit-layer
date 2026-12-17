@@ -22,9 +22,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.Damageable;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEntities;
-import org.openbukkit.abi.SoulPlayers;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridEntities;
+import org.openbukkit.abi.HybridPlayers;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -40,14 +40,14 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
     default void setWardenWarningLevel(int warningLevel) {
         ((VPlayer) this)
                 .change(() -> NativeProps.setProp(
-                        this, SoulEntities.prop.PLAYER_WARDEN_LEVEL, warningLevel, "Player.setWardenWarningLevel"));
+                        this, HybridEntities.prop.PLAYER_WARDEN_LEVEL, warningLevel, "Player.setWardenWarningLevel"));
     }
 
     @Override
     default void setWardenWarningCooldown(int cooldown) {
         ((VPlayer) this)
                 .change(() -> NativeProps.setProp(
-                        this, SoulEntities.prop.PLAYER_WARDEN_COOLDOWN, cooldown, "Player.setWardenWarningCooldown"));
+                        this, HybridEntities.prop.PLAYER_WARDEN_COOLDOWN, cooldown, "Player.setWardenWarningCooldown"));
     }
 
     @Override
@@ -55,7 +55,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         ((VPlayer) this)
                 .change(() -> NativeProps.setProp(
                         this,
-                        SoulEntities.prop.PLAYER_WARDEN_SINCE_WARNING,
+                        HybridEntities.prop.PLAYER_WARDEN_SINCE_WARNING,
                         time,
                         "Player.setWardenTimeSinceLastWarning"));
     }
@@ -66,7 +66,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         ((VPlayer) this)
                 .change(() -> NativeProps.act(
                         this,
-                        SoulEntities.entity_action.WARDEN_WARN,
+                        HybridEntities.entity_action.WARDEN_WARN,
                         0,
                         null,
                         null,
@@ -77,7 +77,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
     default void setEnchantmentSeed(int seed) {
         ((VPlayer) this)
                 .change(() -> NativeProps.setProp(
-                        this, SoulEntities.prop.PLAYER_ENCHANTMENT_SEED, seed, "Player.setEnchantmentSeed"));
+                        this, HybridEntities.prop.PLAYER_ENCHANTMENT_SEED, seed, "Player.setEnchantmentSeed"));
     }
 
     @Override
@@ -85,7 +85,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         ((VPlayer) this)
                 .change(() -> NativeProps.setProp(
                         this,
-                        SoulEntities.prop.PLAYER_SEEN_CREDITS,
+                        HybridEntities.prop.PLAYER_SEEN_CREDITS,
                         hasSeenWinScreen ? 1 : 0,
                         "Player.setHasSeenWinScreen"));
     }
@@ -95,13 +95,13 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
     /** {@code resetAttackStrengthTicker}: the next attack charges from zero. */
     @Override
     default void resetCooldown() {
-        NativeProps.act(this, SoulEntities.entity_action.RESET_ATTACK_STRENGTH, 0, null, null, "Player.resetCooldown");
+        NativeProps.act(this, HybridEntities.entity_action.RESET_ATTACK_STRENGTH, 0, null, null, "Player.resetCooldown");
     }
 
     /** The ticks the server counts the player floating in the air (its flight kick) start again. */
     @Override
     default void resetFlyingTicks() {
-        NativeProps.act(this, SoulEntities.entity_action.RESET_FLYING_TICKS, 0, null, null, "Player.resetFlyingTicks");
+        NativeProps.act(this, HybridEntities.entity_action.RESET_FLYING_TICKS, 0, null, null, "Player.resetFlyingTicks");
     }
 
     /** {@code startAutoSpinAttack(duration, damage, item)}: a riptide spin as with the trident. */
@@ -120,7 +120,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         }
         NativeProps.act(
                 this,
-                SoulEntities.entity_action.RIPTIDE,
+                HybridEntities.entity_action.RIPTIDE,
                 duration,
                 null,
                 Snbt.write(data),
@@ -271,7 +271,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         }
     }
 
-    // ----- Post effects (the client's shader, as {@code /soulshale} and the spectator camera set it)
+    // ----- Post effects (the client's shader, as {@code /hybrid} and the spectator camera set it)
 
     @Override
     default PlayerPostEffects postEffects() {
@@ -280,7 +280,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         return new PlayerPostEffects() {
             private List<Key> current() {
                 String text =
-                        NativeProps.actText(self, SoulEntities.entity_action.POST_EFFECTS, "PlayerPostEffects.values");
+                        NativeProps.actText(self, HybridEntities.entity_action.POST_EFFECTS, "PlayerPostEffects.values");
                 List<Key> out = new ArrayList<>();
                 for (String k : text.split(",")) {
                     if (!k.isEmpty()) {
@@ -297,12 +297,12 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
                 }
                 return NativeProps.act(
                                         self,
-                                        SoulEntities.entity_action.SET_POST_EFFECTS,
+                                        HybridEntities.entity_action.SET_POST_EFFECTS,
                                         0,
                                         null,
                                         b.toString(),
                                         "PlayerPostEffects.set")
-                                .get(JAVA_LONG, SoulCore.Value.i)
+                                .get(JAVA_LONG, HybridCore.Value.i)
                         != 0;
             }
 
@@ -361,7 +361,7 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         MemorySegment id = s.uuid(getUniqueId());
         Ctx.check(
                 Native.forEach(
-                        sink -> SoulPlayers.sent_chunks(Ctx.current(), id, sink),
+                        sink -> HybridPlayers.sent_chunks(Ctx.current(), id, sink),
                         item -> keys.add(item.reinterpret(8).get(JAVA_LONG, 0))),
                 "Player.getSentChunkKeys");
         return keys;
@@ -391,10 +391,10 @@ public interface VPlayerPaper extends Player, VEntityCombat.KCombat, VEntityComb
         }
         var s = Native.scratch();
         String[] host = new String[1];
-        long end = SoulPlayers.ClientInfo.virtual_host + SoulCore.Str.SIZE;
-        int status = Native.forEach(sink -> SoulPlayers.client(Native.plugin, s.uuid(getUniqueId()), sink), info -> {
-            if (info.get(JAVA_INT, SoulPlayers.ClientInfo.size) >= end) {
-                host[0] = Native.string(info.asSlice(SoulPlayers.ClientInfo.virtual_host, SoulCore.Str.SIZE));
+        long end = HybridPlayers.ClientInfo.virtual_host + HybridCore.Str.SIZE;
+        int status = Native.forEach(sink -> HybridPlayers.client(Native.plugin, s.uuid(getUniqueId()), sink), info -> {
+            if (info.get(JAVA_INT, HybridPlayers.ClientInfo.size) >= end) {
+                host[0] = Native.string(info.asSlice(HybridPlayers.ClientInfo.virtual_host, HybridCore.Str.SIZE));
             }
         });
         String h = host[0];

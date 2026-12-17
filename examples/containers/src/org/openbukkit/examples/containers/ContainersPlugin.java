@@ -48,7 +48,7 @@ import org.bukkit.structure.Structure;
  * Block containers, merchant offers, block entity data and world reads as plugins use them, for
  * the scenario "Containers" of scripts/scenarios.py: the console command {@code ct <action> ...}
  * prints one line {@code ct <action>: <what it saw>} that the scenario compares between Paper and
- * Soulshale. Actions:
+ * Hybrid. Actions:
  * <ul>
  *   <li>{@code put x y z slot material count} (count 0 clears), {@code get x y z}, {@code fill x y
  *       z material count}: a container's live inventory ({@code Container.getInventory}).

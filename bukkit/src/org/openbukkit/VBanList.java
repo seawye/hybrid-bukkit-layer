@@ -53,7 +53,7 @@ abstract class VBanList<T> implements BanList<T> {
     /** A complete snapshot, decoded after the host has finished calling the sink. */
     final List<VBanEntry<T>> read() {
         List<String> entries = Ctx.strings(
-                sink -> SoulServer.ban_entries(org.openbukkit.jvm.Native.plugin, list, sink), "ban entries");
+                sink -> HybridServer.ban_entries(org.openbukkit.jvm.Native.plugin, list, sink), "ban entries");
         List<VBanEntry<T>> out = new ArrayList<>();
         for (String line : entries) {
             JsonObject o = JsonParser.parseString(line).getAsJsonObject();
@@ -181,7 +181,7 @@ abstract class VBanList<T> implements BanList<T> {
     /** Banned players by profile ({@code banned-players.json}, keyed by UUID). */
     static final class Profiles extends VBanList<PlayerProfile> implements org.bukkit.ban.ProfileBanList {
         private Profiles() {
-            super(SoulServer.access_list.BAN);
+            super(HybridServer.access_list.BAN);
         }
 
         @Override
@@ -198,7 +198,7 @@ abstract class VBanList<T> implements BanList<T> {
                     ? null
                     : VBanEntry.listed(
                             VProfile.create(uuid, name),
-                            SoulServer.access_list.BAN,
+                            HybridServer.access_list.BAN,
                             uuid,
                             name == null ? "" : name,
                             reason,
@@ -289,7 +289,7 @@ abstract class VBanList<T> implements BanList<T> {
     /** Banned addresses ({@code banned-ips.json}). */
     static final class Ips extends VBanList<InetAddress> implements org.bukkit.ban.IpBanList {
         private Ips() {
-            super(SoulServer.access_list.IP_BAN);
+            super(HybridServer.access_list.IP_BAN);
         }
 
         @Override
@@ -299,7 +299,7 @@ abstract class VBanList<T> implements BanList<T> {
                     ? null
                     : VBanEntry.listed(
                             address,
-                            SoulServer.access_list.IP_BAN,
+                            HybridServer.access_list.IP_BAN,
                             new UUID(0, 0),
                             address.getHostAddress(),
                             reason,

@@ -1,7 +1,7 @@
 //! `openbukkit-jvm`: the JVM host of the Open Bukkit Layer, a native plugin that hosts a Java
 //! virtual machine inside the server.
 //!
-//! The library talks to the server only through the public plugin ABI (`soulshale-abi`). On
+//! The library talks to the server only through the public plugin ABI (`hybrid-abi`). On
 //! `load` it opens `libjvm` of a Java runtime, starts a JVM in the server process and hands the
 //! host's root table to `org.openbukkit.jvm.Boot`, which fetches the interface tables from it. From there on Java calls the host
 //! directly through the Foreign Function & Memory API with bindings generated from the ABI's
@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicPtr, AtomicU32, AtomicUsize, Ordering};
 
 use jni_sys::{JNI_OK, JavaVM, JavaVMInitArgs, JavaVMOption, jint, jvalue};
-use soulshale_abi::{self as abi, Status, data, lifecycle, server, status};
+use hybrid_abi::{self as abi, Status, data, lifecycle, server, status};
 
 /// The ABI version and target this library was built for.
 struct Info(abi::PluginInfo);
@@ -69,7 +69,7 @@ static INFO: Info = Info(abi::PluginInfo {
 
 /// The plugin's entry point.
 #[unsafe(no_mangle)]
-pub extern "C" fn soulshale_plugin_abi() -> *const abi::PluginInfo {
+pub extern "C" fn hybrid_plugin_abi() -> *const abi::PluginInfo {
     &raw const INFO.0
 }
 
@@ -104,7 +104,7 @@ extern "C" fn upcall_loop(f: extern "C" fn(i32) -> i32, n: u64) -> u64 {
 const DEFAULT_CONFIG: &str = r#"# Open Bukkit Layer: the Java virtual machine inside the server.
 [jvm]
 # Java home of a runtime of the Java release `java` in plugin.toml names, or newer; empty: the
-# runtime in runtime/ (Soulshale's plugins.openbukkit.auto-setup unpacks one there), then
+# runtime in runtime/ (Hybrid's plugins.openbukkit.auto-setup unpacks one there), then
 # $JAVA_HOME, then `java` on the PATH.
 java-home = ""
 # Jars on the JVM's class path, relative to this directory (separated by ':'; `dir/**` adds
@@ -159,8 +159,8 @@ main-class = "org.openbukkit.boot.Bootstrap"
 
 [bukkit]
 # Minecraft's internals for plugins that use them (holograms, NPCs, tab lists: net.minecraft and
-# CraftBukkit classes): Mojang's classes from the server jar Soulshale downloaded, on top of
-# Soulshale. "auto": only when an installed plugin refers to them; "on"; "off".
+# CraftBukkit classes): Mojang's classes from the server jar Hybrid downloaded, on top of
+# Hybrid. "auto": only when an installed plugin refers to them; "on"; "off".
 nms = "auto"
 # Seconds Mojang's data fixer stays in NMS mode after a plugin last upgraded old data with it
 # (NBT-API's self-test does at start); it takes about 250 MiB of heap and a few seconds to build
@@ -566,7 +566,7 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
         format!("-Djava.class.path={class_path}"),
         "-Xrs".to_owned(),
         "--enable-native-access=ALL-UNNAMED".to_owned(),
-        // To stop the threads an unloaded Java plugin left running (`soulshale plugins reload`).
+        // To stop the threads an unloaded Java plugin left running (`hybrid plugins reload`).
         "--add-opens=java.base/java.lang=ALL-UNNAMED".to_owned(),
         "--add-opens=java.base/java.util=ALL-UNNAMED".to_owned(),
         "--add-opens=java.base/java.util.concurrent=ALL-UNNAMED".to_owned(),
@@ -763,7 +763,7 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     result
 }
 
-/// A `load` while the JVM runs (the server loads the plugins anew, `soulshale plugins
+/// A `load` while the JVM runs (the server loads the plugins anew, `hybrid plugins
 /// reload`): `Boot.load` unloads the old Java plugin and loads a new one from disk. The calling
 /// thread is attached to the JVM for the call if it is not yet.
 unsafe fn load_again(
@@ -1241,15 +1241,15 @@ mod tests {
     #[test]
     fn cgroup_limit_of_nested_systemd_service() {
         let mount = std::env::temp_dir().join(format!("openbukkit-cgroup-{}", std::process::id()));
-        let slice = mount.join("soulshale.slice/soulshale-public.slice");
-        let service = slice.join("soulshale@30100.service");
+        let slice = mount.join("hybrid.slice/hybrid-public.slice");
+        let service = slice.join("hybrid@30100.service");
         std::fs::create_dir_all(&service).unwrap();
         std::fs::write(mount.join("cgroup.controllers"), "cpu memory\n").unwrap();
-        std::fs::write(mount.join("soulshale.slice/memory.max"), "max\n").unwrap();
+        std::fs::write(mount.join("hybrid.slice/memory.max"), "max\n").unwrap();
         std::fs::write(slice.join("memory.max"), "1610612736\n").unwrap();
         std::fs::write(service.join("memory.max"), "805306368\n").unwrap();
         std::fs::write(service.join("memory.high"), "max\n").unwrap();
-        let own = "0::/soulshale.slice/soulshale-public.slice/soulshale@30100.service\n";
+        let own = "0::/hybrid.slice/hybrid-public.slice/hybrid@30100.service\n";
         assert_eq!(cgroup_limit_in(&mount, own), Some(805_306_368));
         // The limit of the slice counts when the service has none, also from a child cgroup.
         std::fs::write(service.join("memory.max"), "max\n").unwrap();

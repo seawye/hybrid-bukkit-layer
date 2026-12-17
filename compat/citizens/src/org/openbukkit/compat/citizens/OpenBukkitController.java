@@ -18,7 +18,7 @@ import org.bukkit.entity.EntityType;
 import org.openbukkit.Npcs;
 
 /**
- * The entity controller of every NPC type: the entity is a Soulshale NPC ({@link NpcMob},
+ * The entity controller of every NPC type: the entity is a Hybrid NPC ({@link NpcMob},
  * {@link NpcHuman} for players), spawned when Citizens adds it to the world
  * ({@code NMSBridge.addEntityToWorld}). Citizens makes a controller of a type from the class it
  * registered for the type, without the type ({@code EntityControllers.createForType}, as for

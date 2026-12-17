@@ -18,7 +18,7 @@ import net.minecraft.world.level.storage.PrimaryLevelData;
 
 /**
  * What the shadow server reports about its world and its ticks: {@code getWorldData()} (the
- * data packs and feature flags Soulshale loaded; Worlds reads the enabled features),
+ * data packs and feature flags Hybrid loaded; Worlds reads the enabled features),
  * {@code storageSource} (the main world's folder, {@code getWorldPath}; Voxy), the tick rate
  * manager and Paper's tick time statistics ({@code tickTimes*}; TabTPS). It opens no files and
  * locks no world folder.
@@ -60,7 +60,7 @@ final class ShadowServerData {
         }
     }
 
-    /** The main world's {@code LevelStorageAccess}, without its session lock (Soulshale owns the folder). */
+    /** The main world's {@code LevelStorageAccess}, without its session lock (Hybrid owns the folder). */
     private static LevelStorageSource.LevelStorageAccess storage(Path dir, String name) {
         LevelStorageSource source = Fields.allocate(LevelStorageSource.class);
         Path base = dir.getParent() == null ? dir : dir.getParent();

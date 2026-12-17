@@ -6,7 +6,7 @@ import org.openbukkit.NmsMode;
 
 /**
  * Compatibility name of chunks: {@link #getHandle} is the loaded chunk of the world's shadow level
- * (NMS mode), with the chunk's block entities; Soulshale keeps its blocks.
+ * (NMS mode), with the chunk's block entities; Hybrid keeps its blocks.
  */
 public abstract class CraftChunk implements Chunk {
     protected CraftChunk() {}

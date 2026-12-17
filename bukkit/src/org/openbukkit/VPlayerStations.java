@@ -87,7 +87,7 @@ public interface VPlayerStations extends Player {
                 .merchant(merchant)
                 .build(this);
         if (merchant instanceof org.bukkit.entity.AbstractVillager villager
-                && !org.openbukkit.abi.SoulMenuTargets.available()) {
+                && !org.openbukkit.abi.HybridMenuTargets.available()) {
             return openTrader(villager, false);
         }
         ((VInventoryView) view).directTrade = true;
@@ -123,12 +123,12 @@ public interface VPlayerStations extends Player {
         int status;
         self.openingMenu = !own;
         try {
-            status = org.openbukkit.abi.SoulPlayers.open_merchant(
+            status = org.openbukkit.abi.HybridPlayers.open_merchant(
                     Ctx.current(), s.uuid(getUniqueId()), s.uuid(villager.getUniqueId()), force ? 1 : 0);
         } finally {
             self.openingMenu = false;
         }
-        if (status == org.openbukkit.abi.SoulCore.status.DENIED) {
+        if (status == org.openbukkit.abi.HybridCore.status.DENIED) {
             return null;
         }
         Ctx.check(status, "HumanEntity.openMerchant");

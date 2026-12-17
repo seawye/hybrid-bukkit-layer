@@ -2,10 +2,10 @@
 # Multiverse-Core, LuckPerms, EssentialsX with Vault, SkinsRestorer, ProtocolLib, Citizens,
 # CoreProtect, WorldGuard, DecentHolograms, CommandPanels, PlaceholderAPI, floodgate and
 # Player.loadData):
-# each scenario's commands run on Paper (nms/paper.txt) and on Soulshale's dev branch with this layer, and
-# what players and admins see is compared, together with the errors only Soulshale logs
+# each scenario's commands run on Paper (nms/paper.txt) and on Hybrid's dev branch with this layer, and
+# what players and admins see is compared, together with the errors only Hybrid logs
 # (scripts/scenario-test.sh --suite). The plugin jars are pinned with their SHA-256 in
-# scripts/plugins.lock.json and cached. A Soulshale build plus 17 scenarios on two servers each
+# scripts/plugins.lock.json and cached. A Hybrid build plus 17 scenarios on two servers each
 # take far longer than a check run of the branches, so it runs nightly and by hand; the report
 # is the run's summary and an artifact, and the run fails when a scenario does not pass (or
 # pass alone where Paper cannot run its plugins: reference_gap in scripts/scenarios.py; or be
@@ -33,9 +33,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          repository: hthoene/soulshale
+          repository: seawye/hybrid
           ref: dev
-          path: soulshale
+          path: hybrid
       # The JDK pinned by version and SHA-256 (Eclipse Temurin), as in release.yml. PlotSquared's
       # build from source uses the runner's JDK 21 (JAVA_HOME_21_X64) as its toolchain.
       - name: Pinned JDK
@@ -54,12 +54,12 @@ jobs:
       # The pinned toolchains (rust-toolchain.toml of both repositories).
       - run: |
           rustup toolchain install --profile minimal
-          (cd soulshale && rustup toolchain install --profile minimal)
+          (cd hybrid && rustup toolchain install --profile minimal)
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: |
             . -> target
-            soulshale -> target
+            hybrid -> target
       # Pinned plugin jars (by their hash), Paper, Minecraft and the layer's libraries.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -71,25 +71,25 @@ jobs:
       # when the run fails, so no jar is downloaded twice.
       - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
-          path: ~/.cache/soulshale/plugins
+          path: ~/.cache/hybrid/plugins
           key: plugin-index-${{ hashFiles('scripts/internals-plugins.lock.json') }}
           restore-keys: plugin-index-
-      - name: Build Soulshale and its load bot
-        working-directory: soulshale
-        run: cargo build --locked --profile release-fast -p soulshale -p loadbot
+      - name: Build Hybrid and its load bot
+        working-directory: hybrid
+        run: cargo build --locked --profile release-fast -p hybrid -p loadbot
       - name: Fixed plugin set
         env:
-          SOULSHALE_EULA: "true"
-          SOULSHALE_BIN: soulshale/target/release-fast/soulshale
-          LOADBOT_BIN: soulshale/target/release-fast/loadbot
+          HYBRID_EULA: "true"
+          HYBRID_BIN: hybrid/target/release-fast/hybrid
+          LOADBOT_BIN: hybrid/target/release-fast/loadbot
         run: scripts/scenario-test.sh --suite --jobs 2
       # Startup time of the fixed plugin set without and with the JVM class cache: fails when a
       # median start is slower than its limit or the class cache does not make it faster.
       - name: Startup time
         if: success() || failure()
         env:
-          SOULSHALE_EULA: "true"
-          SOULSHALE_BIN: soulshale/target/release-fast/soulshale
+          HYBRID_EULA: "true"
+          HYBRID_BIN: hybrid/target/release-fast/hybrid
         run: scripts/startup-bench.sh --no-build
       # The plugins of the set that use only the Bukkit/Paper API, on a simulated host of an older
       # Minecraft version (docs/hosting.md, Minecraft versions): its version, registry entries and
@@ -97,9 +97,9 @@ jobs:
       - name: Older Minecraft host
         if: success() || failure()
         env:
-          SOULSHALE_EULA: "true"
-          SOULSHALE_BIN: soulshale/target/release-fast/soulshale
-          LOADBOT_BIN: soulshale/target/release-fast/loadbot
+          HYBRID_EULA: "true"
+          HYBRID_BIN: hybrid/target/release-fast/hybrid
+          LOADBOT_BIN: hybrid/target/release-fast/loadbot
         run: >-
           scripts/scenario-test.sh --suite --jobs 2 --no-build --older-host 1.21.11
           --only "Baseline (no plugins),EssentialsX,EssentialsX Chat,LuckPerms,WorldEdit,WorldGuard,Multiverse-Core,PlaceholderAPI,CommandPanels,CoreProtect"
@@ -115,7 +115,7 @@ jobs:
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         if: always()
         with:
-          path: ~/.cache/soulshale/plugins
+          path: ~/.cache/hybrid/plugins
           key: plugin-index-${{ hashFiles('scripts/internals-plugins.lock.json') }}
       - name: Report
         if: always()

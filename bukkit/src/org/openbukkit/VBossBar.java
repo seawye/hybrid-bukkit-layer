@@ -28,7 +28,7 @@ import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
 /**
- * A custom boss bar of the server ({@code /bossbar}) by key: a live view of Soulshale's boss bar,
+ * A custom boss bar of the server ({@code /bossbar}) by key: a live view of Hybrid's boss bar,
  * as CraftBukkit's keyed boss bars are. The progress is the value over the maximum. Flags are kept
  * here only (Vanilla's custom boss bars have none) and do not reach the clients.
  */
@@ -52,7 +52,7 @@ public abstract class VBossBar implements KeyedBossBar {
     /** The boss bars of the server ({@code Server.getBossBars}). */
     static Iterator<KeyedBossBar> all() {
         Native.scratch();
-        List<String> keys = Ctx.strings(sink -> SoulBossBars.list(Native.plugin, sink), "list boss bars");
+        List<String> keys = Ctx.strings(sink -> HybridBossBars.list(Native.plugin, sink), "list boss bars");
         List<KeyedBossBar> bars = new ArrayList<>();
         for (String name : keys) {
             NamespacedKey k = NamespacedKey.fromString(name);
@@ -71,11 +71,11 @@ public abstract class VBossBar implements KeyedBossBar {
     /** Creates a boss bar ({@code Server.createBossBar}). */
     static KeyedBossBar create(NamespacedKey key, String title, BarColor color, BarStyle style, BarFlag... flags) {
         var s = Native.scratch();
-        int st = SoulBossBars.create(
+        int st = HybridBossBars.create(
                 Native.plugin,
                 s.str(key.toString()),
-                s.text(Texts.legacyJson(title == null ? "" : title), SoulCore.text_format.JSON));
-        if (st == SoulCore.status.INVALID_ARGUMENT) {
+                s.text(Texts.legacyJson(title == null ? "" : title), HybridCore.text_format.JSON));
+        if (st == HybridCore.status.INVALID_ARGUMENT) {
             throw new IllegalArgumentException("Boss bar " + key + " already exists");
         }
         Ctx.check(st, "create boss bar");
@@ -91,7 +91,7 @@ public abstract class VBossBar implements KeyedBossBar {
     /** Removes a boss bar ({@code Server.removeBossBar}); false when there is none. */
     static boolean remove(NamespacedKey key) {
         var s = Native.scratch();
-        boolean removed = Ctx.found(SoulBossBars.remove(Native.plugin, s.str(key.toString())), "remove boss bar");
+        boolean removed = Ctx.found(HybridBossBars.remove(Native.plugin, s.str(key.toString())), "remove boss bar");
         FLAGS.remove(key);
         return removed;
     }
@@ -102,24 +102,24 @@ public abstract class VBossBar implements KeyedBossBar {
     private static Info info(NamespacedKey key) {
         var s = Native.scratch();
         Info[] out = new Info[1];
-        int status = Native.forEach(sink -> SoulBossBars.info(Native.plugin, s.str(key.toString()), sink), rec -> {
-            long state = SoulBossBars.BossBarInfo.state;
-            MemorySegment items = rec.asSlice(SoulBossBars.BossBarInfo.players, SoulCore.Items.SIZE);
-            long n = items.get(JAVA_LONG, SoulCore.Items.len);
+        int status = Native.forEach(sink -> HybridBossBars.info(Native.plugin, s.str(key.toString()), sink), rec -> {
+            long state = HybridBossBars.BossBarInfo.state;
+            MemorySegment items = rec.asSlice(HybridBossBars.BossBarInfo.players, HybridCore.Items.SIZE);
+            long n = items.get(JAVA_LONG, HybridCore.Items.len);
             MemorySegment data = n == 0
                     ? MemorySegment.NULL
-                    : items.get(ADDRESS, SoulCore.Items.ptr).reinterpret(n * SoulCore.Uuid.SIZE);
+                    : items.get(ADDRESS, HybridCore.Items.ptr).reinterpret(n * HybridCore.Uuid.SIZE);
             List<UUID> players = new ArrayList<>((int) n);
             for (long i = 0; i < n; i++) {
-                players.add(Native.uuid(data.asSlice(i * SoulCore.Uuid.SIZE, SoulCore.Uuid.SIZE)));
+                players.add(Native.uuid(data.asSlice(i * HybridCore.Uuid.SIZE, HybridCore.Uuid.SIZE)));
             }
             out[0] = new Info(
-                    Native.string(rec.asSlice(SoulBossBars.BossBarInfo.name, SoulCore.Str.SIZE)),
-                    rec.get(JAVA_INT, state + SoulBossBars.BossBarState.value),
-                    rec.get(JAVA_INT, state + SoulBossBars.BossBarState.max),
-                    rec.get(JAVA_INT, state + SoulBossBars.BossBarState.color),
-                    rec.get(JAVA_INT, state + SoulBossBars.BossBarState.style),
-                    rec.get(JAVA_INT, state + SoulBossBars.BossBarState.visible) != 0,
+                    Native.string(rec.asSlice(HybridBossBars.BossBarInfo.name, HybridCore.Str.SIZE)),
+                    rec.get(JAVA_INT, state + HybridBossBars.BossBarState.value),
+                    rec.get(JAVA_INT, state + HybridBossBars.BossBarState.max),
+                    rec.get(JAVA_INT, state + HybridBossBars.BossBarState.color),
+                    rec.get(JAVA_INT, state + HybridBossBars.BossBarState.style),
+                    rec.get(JAVA_INT, state + HybridBossBars.BossBarState.visible) != 0,
                     players);
         });
         return Ctx.found(status, "boss bar lookup") ? out[0] : null;
@@ -136,17 +136,17 @@ public abstract class VBossBar implements KeyedBossBar {
     /** Changes the state: {@code change} gets the current {@code BossBarState} record to edit. */
     private void set(java.util.function.Consumer<MemorySegment> change) {
         var s = Native.scratch();
-        MemorySegment state = s.alloc(SoulBossBars.BossBarState.SIZE);
-        state.set(JAVA_INT, SoulBossBars.BossBarState.size, (int) SoulBossBars.BossBarState.SIZE);
-        Ctx.check(SoulBossBars.get(Native.plugin, s.str(key.toString()), state), "boss bar state");
+        MemorySegment state = s.alloc(HybridBossBars.BossBarState.SIZE);
+        state.set(JAVA_INT, HybridBossBars.BossBarState.size, (int) HybridBossBars.BossBarState.SIZE);
+        Ctx.check(HybridBossBars.get(Native.plugin, s.str(key.toString()), state), "boss bar state");
         change.accept(state);
-        Ctx.check(SoulBossBars.set(Native.plugin, s.str(key.toString()), state), "boss bar set");
+        Ctx.check(HybridBossBars.set(Native.plugin, s.str(key.toString()), state), "boss bar set");
     }
 
     private void player(UUID player, boolean show) {
         var s = Native.scratch();
         Ctx.check(
-                SoulBossBars.show(Native.plugin, s.str(key.toString()), s.uuid(player), show ? 1 : 0), "boss bar show");
+                HybridBossBars.show(Native.plugin, s.str(key.toString()), s.uuid(player), show ? 1 : 0), "boss bar show");
     }
 
     @Override
@@ -164,10 +164,10 @@ public abstract class VBossBar implements KeyedBossBar {
     public void setTitle(String title) {
         var s = Native.scratch();
         Ctx.check(
-                SoulBossBars.set_name(
+                HybridBossBars.set_name(
                         Native.plugin,
                         s.str(key.toString()),
-                        s.text(Texts.legacyJson(title == null ? "" : title), SoulCore.text_format.JSON)),
+                        s.text(Texts.legacyJson(title == null ? "" : title), HybridCore.text_format.JSON)),
                 "boss bar set_name");
     }
 
@@ -178,7 +178,7 @@ public abstract class VBossBar implements KeyedBossBar {
 
     @Override
     public void setColor(BarColor color) {
-        set(state -> state.set(JAVA_INT, SoulBossBars.BossBarState.color, color.ordinal()));
+        set(state -> state.set(JAVA_INT, HybridBossBars.BossBarState.color, color.ordinal()));
     }
 
     @Override
@@ -188,7 +188,7 @@ public abstract class VBossBar implements KeyedBossBar {
 
     @Override
     public void setStyle(BarStyle style) {
-        set(state -> state.set(JAVA_INT, SoulBossBars.BossBarState.style, style.ordinal()));
+        set(state -> state.set(JAVA_INT, HybridBossBars.BossBarState.style, style.ordinal()));
     }
 
     private Set<BarFlag> flags() {
@@ -221,8 +221,8 @@ public abstract class VBossBar implements KeyedBossBar {
         if (progress < 0.0 || progress > 1.0) {
             throw new IllegalArgumentException("Progress must be between 0.0 and 1.0 (" + progress + ")");
         }
-        set(state -> state.set(JAVA_INT, SoulBossBars.BossBarState.value, (int)
-                Math.round(progress * Math.max(1, state.get(JAVA_INT, SoulBossBars.BossBarState.max)))));
+        set(state -> state.set(JAVA_INT, HybridBossBars.BossBarState.value, (int)
+                Math.round(progress * Math.max(1, state.get(JAVA_INT, HybridBossBars.BossBarState.max)))));
     }
 
     @Override
@@ -265,7 +265,7 @@ public abstract class VBossBar implements KeyedBossBar {
 
     @Override
     public void setVisible(boolean visible) {
-        set(state -> state.set(JAVA_INT, SoulBossBars.BossBarState.visible, visible ? 1 : 0));
+        set(state -> state.set(JAVA_INT, HybridBossBars.BossBarState.visible, visible ? 1 : 0));
     }
 
     @Override

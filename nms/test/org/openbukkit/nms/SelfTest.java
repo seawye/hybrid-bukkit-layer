@@ -36,7 +36,7 @@ public final class SelfTest {
     private SelfTest() {}
 
     static final Map<UUID, List<byte[]>> SENT = new ConcurrentHashMap<>();
-    /** Serverbound bodies the tap gave Soulshale for a connection. */
+    /** Serverbound bodies the tap gave Hybrid for a connection. */
     static final List<byte[]> RECEIVED = new CopyOnWriteArrayList<>();
 
     public static void main(String[] args) throws Throwable {
@@ -597,7 +597,7 @@ public final class SelfTest {
 
     /**
      * A plugin that adds its handlers to a player's channel in play (FartherViewDistance at join):
-     * the connection is tapped from then on, the handlers see Soulshale's packets as objects and
+     * the connection is tapped from then on, the handlers see Hybrid's packets as objects and
      * drop them, and what the plugin sends passes them on its way to the client.
      */
     private static void lateTap(UUID uuid, ServerPlayer player) throws Throwable {

@@ -33,12 +33,12 @@ import org.bukkit.event.player.PlayerBucketEntityEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.util.BoundingBox;
-import org.openbukkit.abi.SoulEvents;
+import org.openbukkit.abi.HybridEvents;
 import org.openbukkit.jvm.Native;
 
 /**
  * The events protection plugins (WorldGuard, GriefPrevention, Towny) rely on, from the native
- * events of soulshale.events 1.10: placing and breaking item frames, paintings and leash knots
+ * events of hybrid.events 1.10: placing and breaking item frames, paintings and leash knots
  * ({@code HangingPlaceEvent}, {@code HangingBreakEvent}, {@code HangingBreakByEntityEvent}),
  * placing armour stands, end crystals, boats and minecarts ({@code EntityPlaceEvent}), taking
  * from and giving to armour stands ({@code PlayerArmorStandManipulateEvent}), dropping items
@@ -49,7 +49,7 @@ final class ProtectionEvents {
 
     /** Whether the server has the events of 2.10 (the item entity of a drop, the place actions). */
     static final boolean SUPPORTED =
-            !Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 10).equals(MemorySegment.NULL);
+            !Native.table(HybridEvents.NAME, HybridEvents.MAJOR, 10).equals(MemorySegment.NULL);
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
         for (Class<? extends Event> c : java.util.List.<Class<? extends Event>>of(
@@ -62,19 +62,19 @@ final class ProtectionEvents {
                 PlayerOpenSignEvent.class,
                 org.bukkit.event.player.PlayerSignOpenEvent.class,
                 LingeringPotionSplashEvent.class)) {
-            m.put(c, SoulEvents.event.GAMEPLAY_ACTION);
+            m.put(c, HybridEvents.event.GAMEPLAY_ACTION);
         }
-        m.put(PlayerDropItemEvent.class, SoulEvents.event.PLAYER_DROP_ITEM);
+        m.put(PlayerDropItemEvent.class, HybridEvents.event.PLAYER_DROP_ITEM);
     }
 
     static Events.State create(int kind, MemorySegment h) {
-        return kind == SoulEvents.event.PLAYER_DROP_ITEM ? drop(h.reinterpret(SoulEvents.PlayerItemEvent.SIZE)) : null;
+        return kind == HybridEvents.event.PLAYER_DROP_ITEM ? drop(h.reinterpret(HybridEvents.PlayerItemEvent.SIZE)) : null;
     }
 
     /** The actions of 2.10; null for others. */
     static Events.State action(int action, ActionEvents.A a) {
         return switch (action) {
-            case SoulEvents.gameplay_action.HANGING_PLACE -> {
+            case HybridEvents.gameplay_action.HANGING_PLACE -> {
                 if (!Events.listens(HangingPlaceEvent.class) || !(a.entity() instanceof Hanging hanging)) {
                     yield null;
                 }
@@ -91,8 +91,8 @@ final class ProtectionEvents {
                                 hand(a.value()),
                                 a.item()));
             }
-            case SoulEvents.gameplay_action.HANGING_BREAK -> hangingBreak(a);
-            case SoulEvents.gameplay_action.ENTITY_PLACE -> {
+            case HybridEvents.gameplay_action.HANGING_BREAK -> hangingBreak(a);
+            case HybridEvents.gameplay_action.ENTITY_PLACE -> {
                 if (!Events.listens(EntityPlaceEvent.class)) {
                     yield null;
                 }
@@ -105,7 +105,7 @@ final class ProtectionEvents {
                                 face(a.cause()),
                                 hand(a.value())));
             }
-            case SoulEvents.gameplay_action.ARMOR_STAND_MANIPULATE -> {
+            case HybridEvents.gameplay_action.ARMOR_STAND_MANIPULATE -> {
                 if (!Events.listens(PlayerArmorStandManipulateEvent.class)
                         || !(a.entity() instanceof Player p)
                         || !(a.other() instanceof ArmorStand stand)) {
@@ -116,7 +116,7 @@ final class ProtectionEvents {
                         new PlayerArmorStandManipulateEvent(
                                 p, stand, a.item(), a.otherItem(), slot(a.cause()), hand(a.value())));
             }
-            case SoulEvents.gameplay_action.BUCKET_ENTITY -> {
+            case HybridEvents.gameplay_action.BUCKET_ENTITY -> {
                 if (!Events.listens(PlayerBucketEntityEvent.class)
                         || !(a.entity() instanceof Player p)
                         || a.other() == null) {
@@ -125,7 +125,7 @@ final class ProtectionEvents {
                 yield EventStates.Fire.of(
                         a.e(), new PlayerBucketEntityEvent(p, a.other(), a.item(), a.otherItem(), hand(a.value())));
             }
-            case SoulEvents.gameplay_action.OPEN_SIGN -> {
+            case HybridEvents.gameplay_action.OPEN_SIGN -> {
                 // Paper's event, then Bukkit's deprecated one, as Paper fires both.
                 boolean legacy = Events.listens(org.bukkit.event.player.PlayerSignOpenEvent.class);
                 if (!Events.listens(PlayerOpenSignEvent.class) && !legacy
@@ -151,13 +151,13 @@ final class ProtectionEvents {
                 }
                 yield new EventStates.Fire(a.e(), events, null).chain();
             }
-            case SoulEvents.gameplay_action.LINGERING_SPLASH -> {
+            case HybridEvents.gameplay_action.LINGERING_SPLASH -> {
                 if (!Events.listens(LingeringPotionSplashEvent.class)
                         || !(a.entity() instanceof ThrownPotion potion)
                         || !(a.other() instanceof AreaEffectCloud cloud)) {
                     yield null;
                 }
-                Entity hit = EntityEvents.entity(a.e(), SoulEvents.ActionEvent.holder);
+                Entity hit = EntityEvents.entity(a.e(), HybridEvents.ActionEvent.holder);
                 yield EventStates.Fire.of(a.e(), new LingeringPotionSplashEvent(potion, hit, null, null, cloud));
             }
             default -> PaperEvents.action(action, a);
@@ -170,10 +170,10 @@ final class ProtectionEvents {
             return null;
         }
         HangingBreakEvent.RemoveCause cause = switch (a.cause()) {
-            case SoulEvents.hanging_cause.ENTITY -> HangingBreakEvent.RemoveCause.ENTITY;
-            case SoulEvents.hanging_cause.EXPLOSION -> HangingBreakEvent.RemoveCause.EXPLOSION;
-            case SoulEvents.hanging_cause.OBSTRUCTION -> HangingBreakEvent.RemoveCause.OBSTRUCTION;
-            case SoulEvents.hanging_cause.PHYSICS -> HangingBreakEvent.RemoveCause.PHYSICS;
+            case HybridEvents.hanging_cause.ENTITY -> HangingBreakEvent.RemoveCause.ENTITY;
+            case HybridEvents.hanging_cause.EXPLOSION -> HangingBreakEvent.RemoveCause.EXPLOSION;
+            case HybridEvents.hanging_cause.OBSTRUCTION -> HangingBreakEvent.RemoveCause.OBSTRUCTION;
+            case HybridEvents.hanging_cause.PHYSICS -> HangingBreakEvent.RemoveCause.PHYSICS;
             default -> HangingBreakEvent.RemoveCause.DEFAULT;
         };
         Entity remover = a.other();
@@ -192,12 +192,12 @@ final class ProtectionEvents {
 
     /** {@code PlayerDropItemEvent} with the item entity the server made (not yet in the world). */
     private static Events.State drop(MemorySegment e) {
-        VPlayer p = Layer.server.players.get(Events.uuid(e, SoulEvents.PlayerItemEvent.player));
+        VPlayer p = Layer.server.players.get(Events.uuid(e, HybridEvents.PlayerItemEvent.player));
         if (!SUPPORTED || p == null || !Events.listens(PlayerDropItemEvent.class)) {
             return null;
         }
         Entity drop = WorldEvents.entity(
-                (VWorld) p.getWorld(), Events.uuid(e, SoulEvents.PlayerItemEvent.entity), "minecraft:item");
+                (VWorld) p.getWorld(), Events.uuid(e, HybridEvents.PlayerItemEvent.entity), "minecraft:item");
         return drop instanceof Item item ? EventStates.Fire.of(e, new PlayerDropItemEvent(p, item)) : null;
     }
 
@@ -214,8 +214,8 @@ final class ProtectionEvents {
             case "minecraft:sweet_berry_bush" -> java.util.Set.of(Material.SWEET_BERRY_BUSH);
             case "minecraft:hot_floor" -> java.util.Set.of(Material.MAGMA_BLOCK);
             case "minecraft:lava" -> java.util.Set.of(Material.LAVA);
-            case "minecraft:in_fire" -> java.util.Set.of(Material.FIRE, Material.SOUL_FIRE);
-            case "minecraft:campfire" -> java.util.Set.of(Material.CAMPFIRE, Material.SOUL_CAMPFIRE);
+            case "minecraft:in_fire" -> java.util.Set.of(Material.FIRE, Material.HYBRID_FIRE);
+            case "minecraft:campfire" -> java.util.Set.of(Material.CAMPFIRE, Material.HYBRID_CAMPFIRE);
             case "minecraft:stalagmite" -> java.util.Set.of(Material.POINTED_DRIPSTONE);
             default -> null;
         };

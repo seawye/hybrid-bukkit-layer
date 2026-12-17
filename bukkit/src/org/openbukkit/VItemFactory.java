@@ -202,7 +202,7 @@ public abstract class VItemFactory implements ItemFactory {
             var s = org.openbukkit.jvm.Native.scratch();
             java.lang.foreign.MemorySegment out = s.alloc(8);
             Ctx.check(
-                    org.openbukkit.abi.SoulItems.enchant_with_levels(
+                    org.openbukkit.abi.HybridItems.enchant_with_levels(
                             org.openbukkit.jvm.Native.plugin, stack, levels, allowTreasure ? 1 : 0, seed, out),
                     what);
             return VItemStack.fromSnbt(Api.take(out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0)));

@@ -29,7 +29,7 @@ import net.minecraft.world.ticks.LevelChunkTicks;
  * Paper's chunk members that plugins writing chunk packets themselves use (BetterView,
  * FartherViewDistance): a chunk's light as Starlight keeps it, its biome setter, the full chunk
  * of a holder, and chunks loaded for them ({@code PlatformHooks.scheduleChunkLoad}). A chunk
- * they get this way is a copy of Soulshale's, made from its chunk data: what they change in it
+ * they get this way is a copy of Hybrid's, made from its chunk data: what they change in it
  * stays in the copy (they only encode it for a client).
  */
 public final class PaperChunks {
@@ -54,7 +54,7 @@ public final class PaperChunks {
     /**
      * {@code ChunkAccess.starlight$getBlockNibbles()} / {@code getSkyNibbles()}: one entry per
      * light section (one below and above the block sections). A chunk made from chunk data has
-     * that data's light; Soulshale's loaded chunk ({@link ShadowChunk}) its light as it is now;
+     * that data's light; Hybrid's loaded chunk ({@link ShadowChunk}) its light as it is now;
      * any other chunk (a plugin's {@code EmptyLevelChunk}) none.
      */
     static SWMRNibbleArray[] nibbles(ChunkAccess chunk, boolean sky) {
@@ -81,7 +81,7 @@ public final class PaperChunks {
     }
 
     /**
-     * The light of Soulshale's loaded chunk, {@code {block, sky}}; null when it cannot be read from
+     * The light of Hybrid's loaded chunk, {@code {block, sky}}; null when it cannot be read from
      * this thread now (a network loop, a world thread whose capture has to wait for another tick).
      */
     private static SWMRNibbleArray[][] loadedLight(ShadowChunk chunk) {
@@ -173,7 +173,7 @@ public final class PaperChunks {
 
     /**
      * Paper's {@code PlatformHooks.scheduleChunkLoad}: the chunk loaded (generated when {@code gen})
-     * by Soulshale, then {@code onComplete} on the server thread with a copy of it ({@link #copy});
+     * by Hybrid, then {@code onComplete} on the server thread with a copy of it ({@link #copy});
      * null when it does not exist and is not generated.
      */
     public static void load(ServerLevel level, int x, int z, boolean gen, Consumer<ChunkAccess> onComplete) {
@@ -187,7 +187,7 @@ public final class PaperChunks {
     }
 
     /**
-     * {@code ChunkAccess.setBiome}: the biome of a block. Soulshale's loaded chunk changes through
+     * {@code ChunkAccess.setBiome}: the biome of a block. Hybrid's loaded chunk changes through
      * its world; a plugin's chunk (a copy) in memory.
      */
     @SuppressWarnings("unchecked")

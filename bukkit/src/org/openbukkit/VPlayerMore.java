@@ -35,10 +35,10 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
 
     private MemorySegment state() {
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SoulPlayers.PlayerState.SIZE);
-        out.set(JAVA_INT, SoulPlayers.PlayerState.size, (int) SoulPlayers.PlayerState.SIZE);
-        Ctx.check(SoulPlayers.state(Ctx.current(), s.uuid(getUniqueId()), out), "Player state");
-        if ((out.get(JAVA_INT, SoulPlayers.PlayerState.flags) & SoulPlayers.player_flag.DETAILED) == 0) {
+        MemorySegment out = s.alloc(HybridPlayers.PlayerState.SIZE);
+        out.set(JAVA_INT, HybridPlayers.PlayerState.size, (int) HybridPlayers.PlayerState.SIZE);
+        Ctx.check(HybridPlayers.state(Ctx.current(), s.uuid(getUniqueId()), out), "Player state");
+        if ((out.get(JAVA_INT, HybridPlayers.PlayerState.flags) & HybridPlayers.player_flag.DETAILED) == 0) {
             throw new IllegalStateException("Detailed player state unavailable");
         }
         return out;
@@ -47,7 +47,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     /** Vanilla's {@code getAttackStrengthScale(0.5)}: 1 once the weapon is charged. */
     @Override
     default float getAttackCooldown() {
-        return ((VPlayer) this).live(() -> state().get(JAVA_FLOAT, SoulPlayers.PlayerState.attack_strength));
+        return ((VPlayer) this).live(() -> state().get(JAVA_FLOAT, HybridPlayers.PlayerState.attack_strength));
     }
 
     /** Vanilla's {@code getCurrentItemAttackStrengthDelay}: the ticks to charge an attack. */
@@ -80,44 +80,44 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
     /** The movement keys the client last sent. */
     @Override
     default org.bukkit.Input getCurrentInput() {
-        return ((VPlayer) this).live(() -> new Input(state().get(JAVA_INT, SoulPlayers.PlayerState.input)));
+        return ((VPlayer) this).live(() -> new Input(state().get(JAVA_INT, HybridPlayers.PlayerState.input)));
     }
 
-    /** The keys of a player's input packet ({@link SoulPlayers.input_key} bits). */
+    /** The keys of a player's input packet ({@link HybridPlayers.input_key} bits). */
     record Input(int keys) implements org.bukkit.Input {
         @Override
         public boolean isForward() {
-            return (keys & SoulPlayers.input_key.FORWARD) != 0;
+            return (keys & HybridPlayers.input_key.FORWARD) != 0;
         }
 
         @Override
         public boolean isBackward() {
-            return (keys & SoulPlayers.input_key.BACKWARD) != 0;
+            return (keys & HybridPlayers.input_key.BACKWARD) != 0;
         }
 
         @Override
         public boolean isLeft() {
-            return (keys & SoulPlayers.input_key.LEFT) != 0;
+            return (keys & HybridPlayers.input_key.LEFT) != 0;
         }
 
         @Override
         public boolean isRight() {
-            return (keys & SoulPlayers.input_key.RIGHT) != 0;
+            return (keys & HybridPlayers.input_key.RIGHT) != 0;
         }
 
         @Override
         public boolean isJump() {
-            return (keys & SoulPlayers.input_key.JUMP) != 0;
+            return (keys & HybridPlayers.input_key.JUMP) != 0;
         }
 
         @Override
         public boolean isSneak() {
-            return (keys & SoulPlayers.input_key.SHIFT) != 0;
+            return (keys & HybridPlayers.input_key.SHIFT) != 0;
         }
 
         @Override
         public boolean isSprint() {
-            return (keys & SoulPlayers.input_key.SPRINT) != 0;
+            return (keys & HybridPlayers.input_key.SPRINT) != 0;
         }
     }
 
@@ -167,7 +167,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
             throw new IllegalArgumentException("Cannot sleep across worlds");
         }
         return VEntityActions.flag(
-                this, SoulEntities.entity_action.PLAYER_SLEEP, force ? 1 : 0, location, "HumanEntity.sleep");
+                this, HybridEntities.entity_action.PLAYER_SLEEP, force ? 1 : 0, location, "HumanEntity.sleep");
     }
 
     /** {@code stopSleepInBed(true, setSpawnLocation)}, as on Paper. */
@@ -177,7 +177,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
             throw new IllegalStateException("Cannot wakeup if not sleeping");
         }
         VEntityActions.flag(
-                this, SoulEntities.entity_action.PLAYER_WAKE_UP, setSpawnLocation ? 1 : 0, null, "HumanEntity.wakeup");
+                this, HybridEntities.entity_action.PLAYER_WAKE_UP, setSpawnLocation ? 1 : 0, null, "HumanEntity.wakeup");
     }
 
     @Override
@@ -194,7 +194,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
 
     @Override
     default int getEnchantmentSeed() {
-        return (int) ((VPlayer) this).get(SoulEntities.prop.PLAYER_ENCHANTMENT_SEED);
+        return (int) ((VPlayer) this).get(HybridEntities.prop.PLAYER_ENCHANTMENT_SEED);
     }
 
     @Override
@@ -254,7 +254,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         var s = Native.scratch();
         String snbt = Snbt.write(Map.of("respawn", respawn));
         Ctx.check(
-                SoulEntities.merge_nbt(Ctx.current(), s.uuid(getUniqueId()), s.str(snbt)), "Player.setRespawnLocation");
+                HybridEntities.merge_nbt(Ctx.current(), s.uuid(getUniqueId()), s.str(snbt)), "Player.setRespawnLocation");
     }
 
     @Override
@@ -270,22 +270,22 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
 
     @Override
     default boolean hasSeenWinScreen() {
-        return ((VPlayer) this).get(SoulEntities.prop.PLAYER_SEEN_CREDITS) != 0;
+        return ((VPlayer) this).get(HybridEntities.prop.PLAYER_SEEN_CREDITS) != 0;
     }
 
     @Override
     default int getWardenWarningLevel() {
-        return (int) ((VPlayer) this).get(SoulEntities.prop.PLAYER_WARDEN_LEVEL);
+        return (int) ((VPlayer) this).get(HybridEntities.prop.PLAYER_WARDEN_LEVEL);
     }
 
     @Override
     default int getWardenWarningCooldown() {
-        return (int) ((VPlayer) this).get(SoulEntities.prop.PLAYER_WARDEN_COOLDOWN);
+        return (int) ((VPlayer) this).get(HybridEntities.prop.PLAYER_WARDEN_COOLDOWN);
     }
 
     @Override
     default int getWardenTimeSinceLastWarning() {
-        return (int) ((VPlayer) this).get(SoulEntities.prop.PLAYER_WARDEN_SINCE_WARNING);
+        return (int) ((VPlayer) this).get(HybridEntities.prop.PLAYER_WARDEN_SINCE_WARNING);
     }
 
     // ----- Recipes
@@ -350,8 +350,8 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         var s = Native.scratch();
         String[] brand = new String[1];
         int status = Native.forEach(
-                sink -> SoulPlayers.client(Native.plugin, s.uuid(getUniqueId()), sink),
-                info -> brand[0] = Native.string(info.asSlice(SoulPlayers.ClientInfo.brand, SoulCore.Str.SIZE)));
+                sink -> HybridPlayers.client(Native.plugin, s.uuid(getUniqueId()), sink),
+                info -> brand[0] = Native.string(info.asSlice(HybridPlayers.ClientInfo.brand, HybridCore.Str.SIZE)));
         String b = brand[0];
         Ctx.check(status, "Player.getClientBrandName");
         ((VPlayer) this).requireSession();
@@ -368,7 +368,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         });
     }
 
-    /** The player's own view distance ({@code setSendViewDistance}: Soulshale sends what it shows), else its world's. */
+    /** The player's own view distance ({@code setSendViewDistance}: Hybrid sends what it shows), else its world's. */
     @Override
     default int getSendViewDistance() {
         return ((VPlayer) this).live(() -> {
@@ -419,24 +419,24 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         java.util.Objects.requireNonNull(id, "id");
         java.util.Objects.requireNonNull(url, "url");
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(SoulPlayers.ResourcePackSpec.SIZE);
-        spec.set(JAVA_INT, SoulPlayers.ResourcePackSpec.size, (int) SoulPlayers.ResourcePackSpec.SIZE);
-        MemorySegment.copy(s.uuid(id), 0, spec, SoulPlayers.ResourcePackSpec.id, SoulCore.Uuid.SIZE);
-        MemorySegment.copy(s.str(url), 0, spec, SoulPlayers.ResourcePackSpec.url, SoulCore.Str.SIZE);
-        MemorySegment.copy(s.str(hex(hash)), 0, spec, SoulPlayers.ResourcePackSpec.hash, SoulCore.Str.SIZE);
+        MemorySegment spec = s.alloc(HybridPlayers.ResourcePackSpec.SIZE);
+        spec.set(JAVA_INT, HybridPlayers.ResourcePackSpec.size, (int) HybridPlayers.ResourcePackSpec.SIZE);
+        MemorySegment.copy(s.uuid(id), 0, spec, HybridPlayers.ResourcePackSpec.id, HybridCore.Uuid.SIZE);
+        MemorySegment.copy(s.str(url), 0, spec, HybridPlayers.ResourcePackSpec.url, HybridCore.Str.SIZE);
+        MemorySegment.copy(s.str(hex(hash)), 0, spec, HybridPlayers.ResourcePackSpec.hash, HybridCore.Str.SIZE);
         MemorySegment.copy(
-                prompt == null ? s.text("", SoulCore.text_format.PLAIN) : EntityApi.json(s, Texts.json(prompt)),
+                prompt == null ? s.text("", HybridCore.text_format.PLAIN) : EntityApi.json(s, Texts.json(prompt)),
                 0,
                 spec,
-                SoulPlayers.ResourcePackSpec.prompt,
-                SoulCore.Text.SIZE);
-        spec.set(JAVA_INT, SoulPlayers.ResourcePackSpec.required, force ? 1 : 0);
-        SoulPlayers.push_resource_pack(Native.plugin, s.uuid(getUniqueId()), spec);
+                HybridPlayers.ResourcePackSpec.prompt,
+                HybridCore.Text.SIZE);
+        spec.set(JAVA_INT, HybridPlayers.ResourcePackSpec.required, force ? 1 : 0);
+        HybridPlayers.push_resource_pack(Native.plugin, s.uuid(getUniqueId()), spec);
     }
 
     private void popPacks(UUID id, boolean all) {
         var s = Native.scratch();
-        SoulPlayers.pop_resource_pack(
+        HybridPlayers.pop_resource_pack(
                 Native.plugin, s.uuid(getUniqueId()), s.uuid(id == null ? new UUID(0, 0) : id), all ? 1 : 0);
     }
 
@@ -483,7 +483,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
 
     @Override
     default void setWhitelisted(boolean value) {
-        VOfflinePlayer.setOnList(SoulServer.access_list.WHITELIST, getUniqueId(), getName(), value, "");
+        VOfflinePlayer.setOnList(HybridServer.access_list.WHITELIST, getUniqueId(), getName(), value, "");
     }
 
     @Override
@@ -660,7 +660,7 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
         if (in == null || in.isEmpty() || amount <= 0) {
             return null;
         }
-        if (org.openbukkit.abi.SoulEntities.hostMinor() < 19) {
+        if (org.openbukkit.abi.HybridEntities.hostMinor() < 19) {
             throw new UnsupportedOperationException("Inventory drops require entities 1.19");
         }
         int count = Math.min(amount, in.getAmount());

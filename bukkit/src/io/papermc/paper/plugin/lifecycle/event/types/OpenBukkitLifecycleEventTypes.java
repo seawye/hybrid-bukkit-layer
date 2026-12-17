@@ -6,7 +6,7 @@ import io.papermc.paper.plugin.lifecycle.event.LifecycleEventOwner;
 import org.openbukkit.PaperCommands;
 
 /**
- * The API's lifecycle event types on Soulshale (found through {@link java.util.ServiceLoader}).
+ * The API's lifecycle event types on Hybrid (found through {@link java.util.ServiceLoader}).
  * It lives in the API's package because the provider interface is package-private; the layer's
  * class loader also loads the API, so both share the runtime package.
  */

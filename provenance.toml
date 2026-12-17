@@ -1,9 +1,9 @@
 # Policy of `scripts/provenance.py` (#534): no foreign code in this repository. The script is
-# the same as in the Soulshale repository; see its CONTRIBUTING.md, Provenance. Every accepted
+# the same as in the Hybrid repository; see its CONTRIBUTING.md, Provenance. Every accepted
 # finding names its reason.
 
 # Copyright lines naming these holders are ours.
-owners = ["Hannes Thöne", "Open Bukkit Layer contributors"]
+owners = ["Hybrid Contributors", "Open Bukkit Layer contributors"]
 
 [settings]
 kgram = 20
@@ -11,7 +11,7 @@ modulo = 6
 min_tokens = 50
 min_distinct = 15
 max_common = 40
-own_urls = ["https://github.com/hthoene/"]
+own_urls = ["https://github.com/seawye/"]
 
 # Allowed SPDX identifiers per path prefix (the longest prefix wins): the JVM host, nms/ and
 # scripts/ are Apache-2.0 and must not contain GPL code; the Open Bukkit Layer is GPL-3.0.

@@ -12,7 +12,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
-import org.openbukkit.abi.SoulPlayers;
+import org.openbukkit.abi.HybridPlayers;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -89,7 +89,7 @@ public interface VPlayerViews extends Player {
 
     private static int send(UUID viewer, UUID entity, boolean hidden) {
         var s = Native.scratch();
-        return SoulPlayers.set_entity_hidden(Ctx.current(), s.uuid(viewer), s.uuid(entity), hidden ? 1 : 0);
+        return HybridPlayers.set_entity_hidden(Ctx.current(), s.uuid(viewer), s.uuid(entity), hidden ? 1 : 0);
     }
 
     @Override

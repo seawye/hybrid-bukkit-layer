@@ -27,9 +27,9 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
 import org.bukkit.generator.LimitedRegion;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulSlots;
-import org.openbukkit.abi.SoulSlots.GenBlockEntity;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridSlots;
+import org.openbukkit.abi.HybridSlots.GenBlockEntity;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -113,9 +113,9 @@ public abstract class VLimitedRegion implements LimitedRegion {
 
     void loadTiles(MemorySegment records, long area, Arena scope) {
         if (records.byteSize() == 0) return;
-        long count = records.get(JAVA_LONG, SoulCore.Items.len);
+        long count = records.get(JAVA_LONG, HybridCore.Items.len);
         if (count == 0) return;
-        MemorySegment base = records.get(ADDRESS, SoulCore.Items.ptr);
+        MemorySegment base = records.get(ADDRESS, HybridCore.Items.ptr);
         long stride =
                 Integer.toUnsignedLong(base.reinterpret(JAVA_INT.byteSize()).get(JAVA_INT, GenBlockEntity.size));
         if (stride < GenBlockEntity.SIZE) throw new IllegalArgumentException("Short block entity record");
@@ -123,14 +123,14 @@ public abstract class VLimitedRegion implements LimitedRegion {
         for (long tileIndex = 0; tileIndex < count; tileIndex++) {
             var rec = all.asSlice(tileIndex * stride, stride);
             if (Integer.toUnsignedLong(rec.get(JAVA_INT, GenBlockEntity.area)) != area) continue;
-            int x = rec.get(JAVA_INT, GenBlockEntity.pos + SoulCore.BlockPos.x);
-            int y = rec.get(JAVA_INT, GenBlockEntity.pos + SoulCore.BlockPos.y);
-            int z = rec.get(JAVA_INT, GenBlockEntity.pos + SoulCore.BlockPos.z);
+            int x = rec.get(JAVA_INT, GenBlockEntity.pos + HybridCore.BlockPos.x);
+            int y = rec.get(JAVA_INT, GenBlockEntity.pos + HybridCore.BlockPos.y);
+            int z = rec.get(JAVA_INT, GenBlockEntity.pos + HybridCore.BlockPos.z);
             long key = index(x, y, z);
             if (key < 0) throw new IllegalArgumentException("Block entity outside population area");
-            String kind = Native.string(rec.asSlice(GenBlockEntity.kind, SoulCore.Str.SIZE));
-            var bytes = rec.get(ADDRESS, GenBlockEntity.nbt + SoulCore.Bytes.ptr)
-                    .reinterpret(rec.get(JAVA_LONG, GenBlockEntity.nbt + SoulCore.Bytes.len), scope, null);
+            String kind = Native.string(rec.asSlice(GenBlockEntity.kind, HybridCore.Str.SIZE));
+            var bytes = rec.get(ADDRESS, GenBlockEntity.nbt + HybridCore.Bytes.ptr)
+                    .reinterpret(rec.get(JAVA_LONG, GenBlockEntity.nbt + HybridCore.Bytes.len), scope, null);
             if (tiles.putIfAbsent(key, new Tile(x, y, z, kind, bytes.asReadOnly(), null)) != null)
                 throw new IllegalArgumentException("Duplicate population block entity");
         }
@@ -438,7 +438,7 @@ public abstract class VLimitedRegion implements LimitedRegion {
     }
 
     private static final MethodHandle WRITE =
-            java.lang.foreign.Linker.nativeLinker().downcallHandle(SoulCore.BYTE_SINK_WRITE);
+            java.lang.foreign.Linker.nativeLinker().downcallHandle(HybridCore.BYTE_SINK_WRITE);
     private final Map<java.util.UUID, Entity> spawned = new java.util.LinkedHashMap<>();
 
     @Override
@@ -494,7 +494,7 @@ public abstract class VLimitedRegion implements LimitedRegion {
     void finish(MemorySegment sink) {
         tiles.values().removeIf(t -> t.output() == null);
         if (spawned.isEmpty() && tiles.isEmpty()) return;
-        if (!tiles.isEmpty() && SoulSlots.hostMinor() < 4) {
+        if (!tiles.isEmpty() && HybridSlots.hostMinor() < 4) {
             for (Tile tile : tiles.values()) {
                 var fields = Snbt.compound(tile.output());
                 fields.keySet().removeAll(List.of("id", "x", "y", "z"));
@@ -507,9 +507,9 @@ public abstract class VLimitedRegion implements LimitedRegion {
         if (sink.address() == 0) {
             throw new UnsupportedOperationException("Generating entities requires slots 1.3");
         }
-        MemorySegment rec = sink.reinterpret(SoulCore.ByteSink.SIZE);
-        MemorySegment write = rec.get(ADDRESS, SoulCore.ByteSink.write);
-        MemorySegment state = rec.get(ADDRESS, SoulCore.ByteSink.state);
+        MemorySegment rec = sink.reinterpret(HybridCore.ByteSink.SIZE);
+        MemorySegment write = rec.get(ADDRESS, HybridCore.ByteSink.write);
+        MemorySegment state = rec.get(ADDRESS, HybridCore.ByteSink.state);
         for (Tile tile : tiles.values()) {
             emit(write, state, "{cx:" + chunkX + ",cz:" + chunkZ + ",block_entity:" + tile.output() + "}");
         }

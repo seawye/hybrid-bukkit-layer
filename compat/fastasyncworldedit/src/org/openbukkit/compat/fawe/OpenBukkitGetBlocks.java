@@ -40,7 +40,7 @@ import org.enginehub.linbus.tree.LinRootEntry;
 import org.enginehub.linbus.tree.LinTagType;
 
 /**
- * FAWE's view of one Soulshale chunk. The first read fetches the whole chunk in one batch call
+ * FAWE's view of one Hybrid chunk. The first read fetches the whole chunk in one batch call
  * (blocks as FAWE ordinals, biomes, block entities); {@link #call} writes FAWE's changes back as
  * whole sections in one batch call. The server recomputes light and heightmaps itself.
  */

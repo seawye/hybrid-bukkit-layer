@@ -36,7 +36,7 @@ import org.bukkit.scoreboard.Team;
 /**
  * A scoreboard a plugin made ({@code ScoreboardManager.getNewScoreboard}): its objectives, scores
  * and teams live here, and the players who see it ({@code Player.setScoreboard}) get every change.
- * With {@code soulshale.client} the host keeps a copy (a board) and shows it to its viewers, also
+ * With {@code hybrid.client} the host keeps a copy (a board) and shows it to its viewers, also
  * after a reconfiguration; otherwise the viewers get Vanilla's scoreboard packets from here.
  * Criteria other than dummy and trigger are not tracked on it.
  */
@@ -74,7 +74,7 @@ public final class VPluginScoreboard implements Scoreboard {
     private final Map<String, PTeam> teams = new LinkedHashMap<>();
     private final Map<String, PTeam> entryTeams = new LinkedHashMap<>();
     private final Set<UUID> viewers = new LinkedHashSet<>();
-    /** The host's board ({@code soulshale.client}), 0 without it. */
+    /** The host's board ({@code hybrid.client}), 0 without it. */
     final long handle = ClientApi.on() ? ClientApi.boardCreate(this) : 0;
 
     // ----- Viewers
@@ -120,20 +120,20 @@ public final class VPluginScoreboard implements Scoreboard {
         }
     }
 
-    /** A number format as {@code soulshale.client} takes it. */
+    /** A number format as {@code hybrid.client} takes it. */
     static ClientApi.Format format(NumberFormat f) {
         if (f == null) {
-            return new ClientApi.Format(org.openbukkit.abi.SoulScoreboard.number_format.NONE, Component.empty());
+            return new ClientApi.Format(org.openbukkit.abi.HybridScoreboard.number_format.NONE, Component.empty());
         }
         if (f instanceof StyledFormat st) {
             return new ClientApi.Format(
-                    org.openbukkit.abi.SoulScoreboard.number_format.STYLED,
+                    org.openbukkit.abi.HybridScoreboard.number_format.STYLED,
                     Component.empty().style(st.style()));
         }
         if (f instanceof FixedFormat x) {
-            return new ClientApi.Format(org.openbukkit.abi.SoulScoreboard.number_format.FIXED, x.component());
+            return new ClientApi.Format(org.openbukkit.abi.HybridScoreboard.number_format.FIXED, x.component());
         }
-        return new ClientApi.Format(org.openbukkit.abi.SoulScoreboard.number_format.BLANK, Component.empty());
+        return new ClientApi.Format(org.openbukkit.abi.HybridScoreboard.number_format.BLANK, Component.empty());
     }
 
     /** Vanilla's {@code Team.Visibility} names by id. */

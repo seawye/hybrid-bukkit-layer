@@ -3,7 +3,7 @@ package ca.spottedleaf.concurrentutil.util;
 
 /**
  * The priorities of Paper's chunk tasks, most urgent first ({@code PlatformHooks.scheduleChunkLoad}).
- * Soulshale's chunk loads take their own order; the priority is not looked at.
+ * Hybrid's chunk loads take their own order; the priority is not looked at.
  */
 public enum Priority {
     COMPLETING,

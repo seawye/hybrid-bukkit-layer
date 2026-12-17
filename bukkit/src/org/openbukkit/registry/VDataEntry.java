@@ -21,7 +21,7 @@ import org.bukkit.inventory.meta.trim.TrimMaterial;
 import org.bukkit.inventory.meta.trim.TrimPattern;
 import org.bukkit.map.MapCursor;
 import org.openbukkit.LegacyEnums;
-import org.openbukkit.abi.SoulData;
+import org.openbukkit.abi.HybridData;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -94,7 +94,7 @@ public abstract class VDataEntry {
     final int id() {
         List<String> ids = IDS.computeIfAbsent(registry, r -> {
             var s = Native.scratch();
-            List<String> l = Native.strings(sink -> SoulData.registry_entries(Native.plugin, s.str(r), sink));
+            List<String> l = Native.strings(sink -> HybridData.registry_entries(Native.plugin, s.str(r), sink));
             return l == null ? List.of() : List.copyOf(l);
         });
         return ids.indexOf(key.toString());
@@ -107,7 +107,7 @@ public abstract class VDataEntry {
             d = new JsonObject();
             var s = Native.scratch();
             String json = Native.readString(
-                    buf -> SoulData.registry_entry(Native.plugin, s.str(registry), s.str(key.toString()), buf));
+                    buf -> HybridData.registry_entry(Native.plugin, s.str(registry), s.str(key.toString()), buf));
             if (json != null && JsonParser.parseString(json) instanceof JsonObject o) {
                 d = o;
             }
@@ -455,7 +455,7 @@ public abstract class VDataEntry {
     }
     /** Facts of a built-in registry entry (data 1.6), asked of the server; the API says what {@code what} needs. */
     final JsonObject builtinFacts(String what) {
-        if (Native.table(SoulData.NAME, SoulData.MAJOR, 6).equals(java.lang.foreign.MemorySegment.NULL)) {
+        if (Native.table(HybridData.NAME, HybridData.MAJOR, 6).equals(java.lang.foreign.MemorySegment.NULL)) {
             throw new UnsupportedOperationException("Open Bukkit Layer: " + what + " needs a newer server (data 1.6)");
         }
         return definition();

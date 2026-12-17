@@ -30,7 +30,7 @@ public final class Api {
         }
         var s = Native.scratchKept();
         MemorySegment out = s.alloc(4);
-        int key = SoulData.key(Native.plugin, s.str(name), out) == SoulCore.status.OK ? out.get(JAVA_INT, 0) : 0;
+        int key = HybridData.key(Native.plugin, s.str(name), out) == HybridCore.status.OK ? out.get(JAVA_INT, 0) : 0;
         if (key != 0) {
             KEYS.put(name, key);
             remember(key, name.contains(":") ? name : "minecraft:" + name);
@@ -48,7 +48,7 @@ public final class Api {
         if (cached != null) {
             return cached;
         }
-        String name = Native.readString(buf -> SoulData.key_name(Native.plugin, key, buf));
+        String name = Native.readString(buf -> HybridData.key_name(Native.plugin, key, buf));
         if (name != null) {
             remember(key, name);
         }
@@ -109,7 +109,7 @@ public final class Api {
         long[] next = new long[Math.max(handles.length, 8)];
         java.util.Arrays.fill(next, -1);
         long[][] box = {next};
-        int status = Native.forEach(sink -> SoulWorlds.list(Native.plugin, sink), item -> {
+        int status = Native.forEach(sink -> HybridWorlds.list(Native.plugin, sink), item -> {
             long h = Native.handle(item, 0);
             int i = Native.index(h);
             if (i >= box[0].length) {
@@ -146,46 +146,46 @@ public final class Api {
     /** A new stack handle from SNBT; 0 (the empty stack) for empty or unreadable text. */
     public static long stack(String snbt) {
         if (snbt == null || snbt.isEmpty()) {
-            return SoulCore.item_stack.EMPTY;
+            return HybridCore.item_stack.EMPTY;
         }
         var s = Native.scratchKept();
         MemorySegment out = s.alloc(8);
-        return SoulItems.from_snbt(Native.plugin, s.str(snbt), out) == SoulCore.status.OK
+        return HybridItems.from_snbt(Native.plugin, s.str(snbt), out) == HybridCore.status.OK
                 ? out.get(JAVA_LONG, 0)
-                : SoulCore.item_stack.EMPTY;
+                : HybridCore.item_stack.EMPTY;
     }
 
     static long inventoryStack(String snbt) {
-        if (snbt == null || snbt.isEmpty() || snbt.equals("{}")) return SoulCore.item_stack.EMPTY;
+        if (snbt == null || snbt.isEmpty() || snbt.equals("{}")) return HybridCore.item_stack.EMPTY;
         var s = Native.scratchKept();
         MemorySegment out = s.alloc(8);
-        MenuStates.checkInventory(SoulItems.from_snbt(Native.plugin, s.str(snbt), out), "Inventory item");
+        MenuStates.checkInventory(HybridItems.from_snbt(Native.plugin, s.str(snbt), out), "Inventory item");
         long stack = out.get(JAVA_LONG, 0);
-        if (stack == SoulCore.item_stack.EMPTY)
-            MenuStates.checkInventory(SoulCore.status.INVALID_ARGUMENT, "Inventory item");
+        if (stack == HybridCore.item_stack.EMPTY)
+            MenuStates.checkInventory(HybridCore.status.INVALID_ARGUMENT, "Inventory item");
         return stack;
     }
 
     static String takeInventory(long stack) {
         String text = take(stack);
-        if (stack != SoulCore.item_stack.EMPTY && text.isEmpty())
-            MenuStates.checkInventory(SoulCore.status.ERROR, "Inventory item");
+        if (stack != HybridCore.item_stack.EMPTY && text.isEmpty())
+            MenuStates.checkInventory(HybridCore.status.ERROR, "Inventory item");
         return text;
     }
 
     /** The SNBT of a stack handle; empty for the empty stack. */
     public static String snbt(long stack) {
-        if (stack == SoulCore.item_stack.EMPTY) {
+        if (stack == HybridCore.item_stack.EMPTY) {
             return "";
         }
-        String text = Native.readString(buf -> SoulItems.to_snbt(Native.plugin, stack, buf));
+        String text = Native.readString(buf -> HybridItems.to_snbt(Native.plugin, stack, buf));
         return text == null ? "" : text;
     }
 
     /** Releases a stack handle the layer got from the host. */
     public static void release(long stack) {
-        if (stack != SoulCore.item_stack.EMPTY) {
-            SoulItems.release(Native.plugin, stack);
+        if (stack != HybridCore.item_stack.EMPTY) {
+            HybridItems.release(Native.plugin, stack);
         }
     }
 
@@ -206,83 +206,83 @@ public final class Api {
      */
     public static long subscribe(int kind, int priority, int flags, MemorySegment run, MemorySegment user) {
         var s = Native.scratchKept();
-        MemorySegment spec = s.alloc(SoulEvents.SubscribeSpec.SIZE);
+        MemorySegment spec = s.alloc(HybridEvents.SubscribeSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, SoulEvents.SubscribeSpec.size, (int) SoulEvents.SubscribeSpec.SIZE);
-        spec.set(JAVA_INT, SoulEvents.SubscribeSpec.kind, kind);
-        spec.set(JAVA_INT, SoulEvents.SubscribeSpec.priority, priority);
-        spec.set(JAVA_INT, SoulEvents.SubscribeSpec.flags, flags);
-        spec.set(ADDRESS, SoulEvents.SubscribeSpec.run, run);
-        spec.set(ADDRESS, SoulEvents.SubscribeSpec.user, user);
+        spec.set(JAVA_INT, HybridEvents.SubscribeSpec.size, (int) HybridEvents.SubscribeSpec.SIZE);
+        spec.set(JAVA_INT, HybridEvents.SubscribeSpec.kind, kind);
+        spec.set(JAVA_INT, HybridEvents.SubscribeSpec.priority, priority);
+        spec.set(JAVA_INT, HybridEvents.SubscribeSpec.flags, flags);
+        spec.set(ADDRESS, HybridEvents.SubscribeSpec.run, run);
+        spec.set(ADDRESS, HybridEvents.SubscribeSpec.user, user);
         MemorySegment out = s.alloc(8);
-        Ctx.check(SoulEvents.subscribe(Native.plugin, spec, out), "subscribe");
+        Ctx.check(HybridEvents.subscribe(Native.plugin, spec, out), "subscribe");
         return out.get(JAVA_LONG, 0);
     }
 
     // ----- Access lists
 
     /**
-     * Adds or removes an entry of an access list ({@code SoulServer.access_list}), as the
+     * Adds or removes an entry of an access list ({@code HybridServer.access_list}), as the
      * {@code /op}, {@code /whitelist} and {@code /ban} commands do; the call's status.
      */
     public static int accessSet(int list, UUID player, String name, boolean add, String reason) {
         var s = Native.scratchKept();
-        MemorySegment entry = s.alloc(SoulServer.AccessEntry.SIZE);
+        MemorySegment entry = s.alloc(HybridServer.AccessEntry.SIZE);
         entry.fill((byte) 0);
-        entry.set(JAVA_INT, SoulServer.AccessEntry.size, (int) SoulServer.AccessEntry.SIZE);
-        entry.set(JAVA_INT, SoulServer.AccessEntry.list, list);
-        entry.asSlice(SoulServer.AccessEntry.player, SoulCore.Uuid.SIZE).copyFrom(s.uuid(player));
-        entry.asSlice(SoulServer.AccessEntry.name, SoulCore.Str.SIZE).copyFrom(s.str(name == null ? "" : name));
-        entry.asSlice(SoulServer.AccessEntry.reason, SoulCore.Str.SIZE).copyFrom(s.str(reason == null ? "" : reason));
-        return SoulServer.access_set(Native.plugin, entry, add ? 1 : 0);
+        entry.set(JAVA_INT, HybridServer.AccessEntry.size, (int) HybridServer.AccessEntry.SIZE);
+        entry.set(JAVA_INT, HybridServer.AccessEntry.list, list);
+        entry.asSlice(HybridServer.AccessEntry.player, HybridCore.Uuid.SIZE).copyFrom(s.uuid(player));
+        entry.asSlice(HybridServer.AccessEntry.name, HybridCore.Str.SIZE).copyFrom(s.str(name == null ? "" : name));
+        entry.asSlice(HybridServer.AccessEntry.reason, HybridCore.Str.SIZE).copyFrom(s.str(reason == null ? "" : reason));
+        return HybridServer.access_set(Native.plugin, entry, add ? 1 : 0);
     }
 
     // ----- Values
 
     /** A {@code Value} record as a number (floats, integers and booleans). */
     public static double number(MemorySegment value) {
-        return switch (value.get(JAVA_INT, SoulCore.Value.tag)) {
-            case SoulCore.value_tag.FLOAT -> value.get(JAVA_DOUBLE, SoulCore.Value.f);
-            case SoulCore.value_tag.INT, SoulCore.value_tag.BOOL -> value.get(JAVA_LONG, SoulCore.Value.i);
+        return switch (value.get(JAVA_INT, HybridCore.Value.tag)) {
+            case HybridCore.value_tag.FLOAT -> value.get(JAVA_DOUBLE, HybridCore.Value.f);
+            case HybridCore.value_tag.INT, HybridCore.value_tag.BOOL -> value.get(JAVA_LONG, HybridCore.Value.i);
             default -> 0;
         };
     }
 
     /** A {@code Value} record holding a float. */
     public static MemorySegment floatValue(double v) {
-        MemorySegment rec = Native.scratchKept().alloc(SoulCore.Value.SIZE);
+        MemorySegment rec = Native.scratchKept().alloc(HybridCore.Value.SIZE);
         rec.fill((byte) 0);
-        rec.set(JAVA_INT, SoulCore.Value.tag, SoulCore.value_tag.FLOAT);
-        rec.set(JAVA_DOUBLE, SoulCore.Value.f, v);
-        rec.set(JAVA_LONG, SoulCore.Value.i, (long) v);
+        rec.set(JAVA_INT, HybridCore.Value.tag, HybridCore.value_tag.FLOAT);
+        rec.set(JAVA_DOUBLE, HybridCore.Value.f, v);
+        rec.set(JAVA_LONG, HybridCore.Value.i, (long) v);
         return rec;
     }
 
     /** An entity property as a number; {@code status[0]} gets the call's status. */
     public static double prop(UUID entity, int prop, int[] status) {
         var s = Native.scratchKept();
-        MemorySegment out = s.alloc(SoulCore.Value.SIZE);
-        int st = SoulEntities.get(Ctx.current(), s.uuid(entity), prop, out);
+        MemorySegment out = s.alloc(HybridCore.Value.SIZE);
+        int st = HybridEntities.get(Ctx.current(), s.uuid(entity), prop, out);
         if (status != null) {
             status[0] = st;
         }
-        return st == SoulCore.status.OK ? number(out) : 0;
+        return st == HybridCore.status.OK ? number(out) : 0;
     }
 
     /** Sets an entity property to a number; the call's status. */
     public static int setProp(UUID entity, int prop, double value) {
         var s = Native.scratchKept();
-        return SoulEntities.set(Ctx.current(), s.uuid(entity), prop, floatValue(value));
+        return HybridEntities.set(Ctx.current(), s.uuid(entity), prop, floatValue(value));
     }
 
     /** A plain or JSON text record. */
     public static MemorySegment text(String text, boolean json) {
-        return Native.scratchKept().text(text, json ? SoulCore.text_format.JSON : SoulCore.text_format.PLAIN);
+        return Native.scratchKept().text(text, json ? HybridCore.text_format.JSON : HybridCore.text_format.PLAIN);
     }
 
     /** An empty {@code Str}-sized address for unused record fields. */
     static void clearStr(MemorySegment rec, long offset) {
-        rec.set(ADDRESS, offset + SoulCore.Str.ptr, MemorySegment.NULL);
-        rec.set(JAVA_LONG, offset + SoulCore.Str.len, 0);
+        rec.set(ADDRESS, offset + HybridCore.Str.ptr, MemorySegment.NULL);
+        rec.set(JAVA_LONG, offset + HybridCore.Str.len, 0);
     }
 }

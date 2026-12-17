@@ -29,8 +29,8 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.block.BlockDropItemEvent;
 import org.bukkit.event.entity.EntityPoseChangeEvent;
 import org.bukkit.inventory.ItemStack;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEvents;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridEvents;
 
 /**
  * Native events 1.11 → Paper events: attack cooldown resets, landings and pose changes (gameplay
@@ -65,10 +65,10 @@ final class PaperEvents {
     static void kinds(Map<Class<? extends Event>, Integer> m) {
         for (Class<? extends Event> c : List.<Class<? extends Event>>of(
                 PlayerAttackEntityCooldownResetEvent.class, EntityLandEvent.class, EntityPoseChangeEvent.class)) {
-            m.put(c, SoulEvents.event.GAMEPLAY_ACTION);
+            m.put(c, HybridEvents.event.GAMEPLAY_ACTION);
         }
-        m.put(PlayerLaunchProjectileEvent.class, SoulEvents.event.PROJECTILE_LAUNCH);
-        m.put(BlockDropItemEvent.class, SoulEvents.event.BLOCK_DROP);
+        m.put(PlayerLaunchProjectileEvent.class, HybridEvents.event.PROJECTILE_LAUNCH);
+        m.put(BlockDropItemEvent.class, HybridEvents.event.BLOCK_DROP);
     }
 
     /**
@@ -77,22 +77,22 @@ final class PaperEvents {
      * remove; what is left drops.
      */
     static Events.State blockDrop(MemorySegment e) {
-        VWorld w = Events.world(e, SoulEvents.BlockDropEvent.world);
-        Player player = Layer.server.players.get(Events.uuid(e, SoulEvents.BlockDropEvent.player));
-        int[] p = WorldEvents.pos(e, SoulEvents.BlockDropEvent.pos);
+        VWorld w = Events.world(e, HybridEvents.BlockDropEvent.world);
+        Player player = Layer.server.players.get(Events.uuid(e, HybridEvents.BlockDropEvent.player));
+        int[] p = WorldEvents.pos(e, HybridEvents.BlockDropEvent.pos);
         if (w == null || player == null || !Events.listens(BlockDropItemEvent.class)) {
             return null;
         }
         Block block = WorldEvents.block(w, p);
-        int id = e.get(JAVA_INT, SoulEvents.BlockDropEvent.state);
-        String nbt = e.get(JAVA_INT, SoulCore.EventHeader.size) >= SoulEvents.BlockDropEvent.SIZE
-                ? Events.str(e, SoulEvents.BlockDropEvent.block_entity)
+        int id = e.get(JAVA_INT, HybridEvents.BlockDropEvent.state);
+        String nbt = e.get(JAVA_INT, HybridCore.EventHeader.size) >= HybridEvents.BlockDropEvent.SIZE
+                ? Events.str(e, HybridEvents.BlockDropEvent.block_entity)
                 : "";
         BlockState state = nbt.isEmpty()
                 ? VBlockState.create(w, p[0], p[1], p[2], id)
                 : VTileKinds.of(w, p[0], p[1], p[2], id, Snbt.compound(nbt));
         Location at = new Location(w, p[0] + 0.5, p[1] + 0.5, p[2] + 0.5);
-        List<ItemStack> stacks = WorldEvents.stacks(e, SoulEvents.BlockDropEvent.drops);
+        List<ItemStack> stacks = WorldEvents.stacks(e, HybridEvents.BlockDropEvent.drops);
         List<Item> items = new ArrayList<>();
         for (ItemStack s : stacks) {
             items.add(droppedItem(w, at, s));
@@ -113,7 +113,7 @@ final class PaperEvents {
                 }
                 boolean modified = event.isCancelled() || !event.getItems().equals(before) || !now.equals(stacks);
                 if (changed || modified) {
-                    WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.BlockDropEvent.drops_out), now);
+                    WorldEvents.setStacks(e.get(ADDRESS, HybridEvents.BlockDropEvent.drops_out), now);
                 }
                 changed = modified;
             }

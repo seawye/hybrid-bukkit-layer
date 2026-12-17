@@ -14,7 +14,7 @@ import org.openbukkit.Npcs;
 import org.openbukkit.abi.*;
 
 /**
- * Citizens' "Minecraft" navigation on Soulshale's pathfinding ({@code mob_navigate}): the NPC
+ * Citizens' "Minecraft" navigation on Hybrid's pathfinding ({@code mob_navigate}): the NPC
  * walks with its own navigation, move control and physics, as a mob does.
  */
 final class Navigators {
@@ -71,7 +71,7 @@ final class Navigators {
                 }
                 return false;
             }
-            double nav = Npcs.get(entity, SoulEntities.prop.NAVIGATING);
+            double nav = Npcs.get(entity, HybridEntities.prop.NAVIGATING);
             return nav == 0;
         }
     }
@@ -85,7 +85,7 @@ final class Navigators {
     }
 
     /**
-     * The speed modifier of Citizens' parameters for Soulshale's navigation: Citizens' speed is
+     * The speed modifier of Citizens' parameters for Hybrid's navigation: Citizens' speed is
      * the movement speed itself (its base speed is the entity's {@code movement_speed}).
      */
     static double speed(Entity entity, NavigatorParameters params) {
@@ -131,7 +131,7 @@ final class Navigators {
 
         @Override
         public void update() {
-            if (++ticks >= REPATH_TICKS || Npcs.get(entity, SoulEntities.prop.NAVIGATING) == 0) {
+            if (++ticks >= REPATH_TICKS || Npcs.get(entity, HybridEntities.prop.NAVIGATING) == 0) {
                 setPath();
             }
         }

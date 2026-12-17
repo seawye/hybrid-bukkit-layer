@@ -30,7 +30,7 @@ import org.bukkit.util.Vector;
 import org.openbukkit.Npcs;
 import org.openbukkit.abi.*;
 
-/** What the Citizens bridge ({@code NMSImpl}) does on Soulshale, in the adapter's own package. */
+/** What the Citizens bridge ({@code NMSImpl}) does on Hybrid, in the adapter's own package. */
 public final class Bridge {
     private Bridge() {}
 
@@ -55,7 +55,7 @@ public final class Bridge {
             "SHOOTING",
             "INHALING");
 
-    /** Every living type (and players) gets Soulshale's controller; armor stands are no NPCs here. */
+    /** Every living type (and players) gets Hybrid's controller; armor stands are no NPCs here. */
     public static void registerControllers() {
         for (EntityType type : EntityType.values()) {
             if (type == EntityType.PLAYER || type.isAlive() && type.isSpawnable() && type != EntityType.ARMOR_STAND) {
@@ -211,7 +211,7 @@ public final class Bridge {
                 boolean ai = npc.useMinecraftAI();
                 if (ai != mob.ai) {
                     mob.ai = ai;
-                    Npcs.set(mob, SoulEntities.prop.NPC_AI, ai ? 1 : 0);
+                    Npcs.set(mob, HybridEntities.prop.NPC_AI, ai ? 1 : 0);
                 }
                 npc.update();
             } catch (RuntimeException | LinkageError e) {
@@ -279,7 +279,7 @@ public final class Bridge {
     }
 
     /**
-     * The speed modifier of Soulshale's navigation and move control for one of Citizens' speeds,
+     * The speed modifier of Hybrid's navigation and move control for one of Citizens' speeds,
      * which are movement speeds themselves (Citizens' base speed is the entity's {@code
      * movement_speed}; a player NPC's is a player's 0.1).
      */
@@ -290,7 +290,7 @@ public final class Bridge {
         return base > 0 ? speed / base : 1.0;
     }
 
-    /** Damage by an attacker that is no Soulshale mob: its attack damage, at least 1. */
+    /** Damage by an attacker that is no Hybrid mob: its attack damage, at least 1. */
     public static void damage(LivingEntity attacker, LivingEntity target) {
         target.damage(Math.max(1, attribute(attacker, "attack_damage", 1)), attacker);
     }
@@ -299,7 +299,7 @@ public final class Bridge {
     public static void pose(Entity entity, String name) {
         int id = POSES.indexOf(name);
         if (id >= 0) {
-            Npcs.set(entity, SoulEntities.prop.POSE, id);
+            Npcs.set(entity, HybridEntities.prop.POSE, id);
         }
     }
 

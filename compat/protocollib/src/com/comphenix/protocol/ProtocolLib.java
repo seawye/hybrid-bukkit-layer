@@ -8,7 +8,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.openbukkit.compat.protocollib.Packets;
 
 /**
- * ProtocolLib on Soulshale: the API on the server's own packet interface instead of Minecraft's
+ * ProtocolLib on Hybrid: the API on the server's own packet interface instead of Minecraft's
  * internals. Listeners of a plugin that is disabled are removed.
  */
 public class ProtocolLib extends JavaPlugin implements Listener {

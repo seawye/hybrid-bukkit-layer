@@ -403,7 +403,7 @@ class Server:
         self.logpath = os.path.join(workdir, "server.log")
         self.logfile = open(self.logpath, "w")
         # The run tests the layer it built: keep the server from updating it to the pinned release.
-        env = dict(os.environ, SOULSHALE_PLUGINS__OPENBUKKIT__AUTO_SETUP="false")
+        env = dict(os.environ, HYBRID_PLUGINS__OPENBUKKIT__AUTO_SETUP="false")
         self.proc = subprocess.Popen(shlex.split(binary), cwd=workdir, stdin=subprocess.PIPE, stdout=self.logfile,
                                      stderr=subprocess.STDOUT, env=env, text=True)
 
@@ -588,7 +588,7 @@ def finish(server, result, work):
         server.stop()
     text = server.text()
     result["log"] = os.path.relpath(server.logpath)
-    result["not_needed"] = re.findall(r"\] (\S+) \(\S+\) is not loaded: Soulshale accepts", text)
+    result["not_needed"] = re.findall(r"\] (\S+) \(\S+\) is not loaded: Hybrid accepts", text)
     result["not_implemented"] = sorted(set(NOT_IMPLEMENTED.findall(text)) | {f"{m} (NMS)" for m in NEEDS_NMS.findall(text)})
     errors = []
     notes = []

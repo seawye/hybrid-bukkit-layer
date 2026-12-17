@@ -39,7 +39,7 @@ API_PREFIXES = ("org/bukkit/", "io/papermc/paper/", "com/destroystokyo/paper/", 
                 "org/spigotmc/", "net/md_5/bungee/api/")
 NOT_API = ("org/bukkit/craftbukkit/",)
 BINDINGS = os.path.join(ROOT, "openbukkit-jvm/java/src/org/openbukkit/abi")
-# The interface tiers of soulshale_abi::tiers (the host guide's table).
+# The interface tiers of hybrid_abi::tiers (the host guide's table).
 CORE = {"lifecycle", "data", "events", "commands", "scheduler", "server", "worlds", "players"}
 EXTENSION = {"hosting", "bedrock"}
 KEYWORDS = {"if", "for", "while", "switch", "catch", "synchronized", "try", "do", "else", "return", "new",
@@ -67,7 +67,7 @@ def bindings(directory):
             sources[re.sub(r"Part\d+$", "", f[:-5])] += open(os.path.join(directory, f), encoding="utf-8").read()
     out, kinds = {}, {}
     for name, src in sources.items():
-        m = re.search(r"Interface soulshale\.(\w+)", src)
+        m = re.search(r"Interface hybrid\.(\w+)", src)
         if not m:
             continue
         fns = set(re.findall(r"public static int (\w+)\(", src)) - {"hostMinor"}
@@ -542,7 +542,7 @@ def render(binding, kinds, api_map, events, used, plugins):
          "Which functions of the C interface the Open Bukkit Layer calls, for which Bukkit API methods, "
          "and which of them the plugins of the fixed test set (`scripts/plugins.lock.json`) reach. A host "
          "reads it to see what a part of the interface buys. The tiers are those of the interface "
-         "(`soulshale_abi::tiers`): core is what plugins need to start.", "",
+         "(`hybrid_abi::tiers`): core is what plugins need to start.", "",
          "The table is a static analysis of the layer's sources and of the plugins' class files: a "
          "plugin may name a method it never calls, and calls through fields of the layer's own types "
          "are not followed, so it is a guide, not a guarantee. Missing functions only fail the Bukkit "

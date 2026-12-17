@@ -19,7 +19,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.loader.Resour
  * The shadow server's structure templates ({@code MinecraftServer.getStructureTemplateManager}):
  * the {@code structure/*.nbt} files of the server's data packs, read on demand, as plugins that
  * read jigsaw pools or place structures need them (Iris). Created without its constructor, which
- * needs the world's storage for templates saved in game; Soulshale keeps those itself.
+ * needs the world's storage for templates saved in game; Hybrid keeps those itself.
  */
 final class ShadowTemplates {
     private ShadowTemplates() {}

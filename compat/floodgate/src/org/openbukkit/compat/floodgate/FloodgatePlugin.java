@@ -15,7 +15,7 @@ import org.openbukkit.NativeHooks;
 import org.openbukkit.abi.*;
 
 /**
- * Floodgate on Soulshale: the Floodgate API for the Bedrock players of the server's own Bedrock
+ * Floodgate on Hybrid: the Floodgate API for the Bedrock players of the server's own Bedrock
  * frontend (no Geyser, no injection), with forms sent through the frontend.
  */
 public final class FloodgatePlugin extends JavaPlugin implements Listener {
@@ -25,7 +25,7 @@ public final class FloodgatePlugin extends JavaPlugin implements Listener {
     public void onLoad() {
         InstanceHolder.set(OpenBukkitFloodgateApi.INSTANCE, NoLinks.INSTANCE);
         if (OpenBukkitFloodgateApi.SUPPORTED) {
-            NativeHooks.hook(SoulEvents.event.BEDROCK_FORM_RESPONSE, Forms::answer);
+            NativeHooks.hook(HybridEvents.event.BEDROCK_FORM_RESPONSE, Forms::answer);
         }
     }
 
@@ -42,7 +42,7 @@ public final class FloodgatePlugin extends JavaPlugin implements Listener {
 
     /**
      * Floodgate creates its key on the first start, and Geyser on the same server reads it from
-     * Floodgate's folder. Soulshale's own frontend needs none, but a Geyser next to it finds one.
+     * Floodgate's folder. Hybrid's own frontend needs none, but a Geyser next to it finds one.
      */
     private void writeKey() {
         Path key = getDataFolder().toPath().resolve("key.pem");

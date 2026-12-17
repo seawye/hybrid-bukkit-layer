@@ -23,9 +23,9 @@ import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.server.TabCompleteEvent;
 import org.bukkit.plugin.EventExecutor;
-import org.openbukkit.abi.SoulCommands.Sender;
-import org.openbukkit.abi.SoulCommands.SuggestRequest;
-import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.HybridCommands.Sender;
+import org.openbukkit.abi.HybridCommands.SuggestRequest;
+import org.openbukkit.abi.HybridCore;
 
 /**
  * #750: Paper's {@code PlayerHandshakeEvent} of a login and {@code AsyncChatCommandDecorateEvent} of the
@@ -151,10 +151,10 @@ final class SelfTest750 {
         try (var arena = Arena.ofConfined()) {
             var sender = arena.allocate(Sender.LAYOUT);
             sender.set(JAVA_INT, Sender.size, (int) Sender.SIZE);
-            sender.set(JAVA_INT, Sender.kind, org.openbukkit.abi.SoulCommands.sender.PLAYER);
-            sender.set(JAVA_DOUBLE, Sender.pos + SoulCore.Vec3.x, 3.5);
-            sender.set(JAVA_DOUBLE, Sender.pos + SoulCore.Vec3.y, 65);
-            sender.set(JAVA_DOUBLE, Sender.pos + SoulCore.Vec3.z, -4.25);
+            sender.set(JAVA_INT, Sender.kind, org.openbukkit.abi.HybridCommands.sender.PLAYER);
+            sender.set(JAVA_DOUBLE, Sender.pos + HybridCore.Vec3.x, 3.5);
+            sender.set(JAVA_DOUBLE, Sender.pos + HybridCore.Vec3.y, 65);
+            sender.set(JAVA_DOUBLE, Sender.pos + HybridCore.Vec3.z, -4.25);
             var req = arena.allocate(SuggestRequest.LAYOUT);
             req.set(ADDRESS, SuggestRequest.sender, sender);
             req.set(JAVA_INT, SuggestRequest.size, (int) SuggestRequest.SIZE);
@@ -177,9 +177,9 @@ final class SelfTest750 {
                     .build();
             String node = CommandTrees.of("travel", tree, "").get(1).permission();
             check(
-                    Commands.permissionFor(player, node, at) == org.openbukkit.abi.SoulCommands.permission.ALLOW
+                    Commands.permissionFor(player, node, at) == org.openbukkit.abi.HybridCommands.permission.ALLOW
                             && Commands.permissionFor(player, node, at.clone().add(1, 0, 0))
-                                    == org.openbukkit.abi.SoulCommands.permission.DENY
+                                    == org.openbukkit.abi.HybridCommands.permission.DENY
                             && Commands.origin(player) == null,
                     "command requirement checks the current sender location");
             check(

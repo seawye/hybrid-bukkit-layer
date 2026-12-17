@@ -4,7 +4,7 @@ other), on the cffi bindings that ../generate.py writes into `generated/`.
 A host opens the library, hands it the root table, then runs its hooks:
 
     host = Host(log=print_log)
-    host.provide(soulshale_constants.SOUL_LIFECYCLE_NAME, 1, lifecycle_table)
+    host.provide(hybrid_constants.HYBRID_LIFECYCLE_NAME, 1, lifecycle_table)
     plugin = Plugin.open("libhello.so")
     plugin.load(host, plugin_id=1)
     plugin.enable(ctx)
@@ -19,24 +19,24 @@ keeps plugin libraries (see `_keep_loaded`).
 import ctypes
 import threading
 
-from generated import soulshale_constants as c
-from generated._soulshale_cffi import ffi
+from generated import hybrid_constants as c
+from generated._hybrid_cffi import ffi
 
 ABI_MAJOR = 1
-OK = c.SOUL_STATUS_OK
-ERROR = c.SOUL_STATUS_ERROR
-NOT_FOUND = c.SOUL_STATUS_NOT_FOUND
-UNSUPPORTED = c.SOUL_STATUS_UNSUPPORTED
-BUFFER_TOO_SMALL = c.SOUL_STATUS_BUFFER_TOO_SMALL
+OK = c.HYBRID_STATUS_OK
+ERROR = c.HYBRID_STATUS_ERROR
+NOT_FOUND = c.HYBRID_STATUS_NOT_FOUND
+UNSUPPORTED = c.HYBRID_STATUS_UNSUPPORTED
+BUFFER_TOO_SMALL = c.HYBRID_STATUS_BUFFER_TOO_SMALL
 
 
 def text(s):
-    """A `SoulStr` the plugin passed, copied into a Python string (invalid UTF-8 replaced)."""
+    """A `HybridStr` the plugin passed, copied into a Python string (invalid UTF-8 replaced)."""
     return ffi.unpack(ffi.cast("char *", s.ptr), s.len).decode("utf-8", "replace") if s.len else ""
 
 
 def write_text(out, value):
-    """Writes a string into the plugin's `SoulStrBuf`; `BUFFER_TOO_SMALL` (with the needed
+    """Writes a string into the plugin's `HybridStrBuf`; `BUFFER_TOO_SMALL` (with the needed
     length) when it does not fit."""
     data = value.encode("utf-8")
     out.len = len(data)
@@ -47,20 +47,20 @@ def write_text(out, value):
 
 
 class Host:
-    """The root table (`SoulHostRoot`) and the interface tables a host offers."""
+    """The root table (`HybridHostRoot`) and the interface tables a host offers."""
 
     def __init__(self, log, abi_minor=0):
         self._log = log
         self._tables = {}
         self._keep = []
         self._errors = threading.local()
-        self.root = ffi.new("SoulHostRoot *")
-        self.root.size = ffi.sizeof("SoulHostRoot")
+        self.root = ffi.new("HybridHostRoot *")
+        self.root.size = ffi.sizeof("HybridHostRoot")
         self.root.abi_major = ABI_MAJOR
         self.root.abi_minor = abi_minor
-        self.root.interface = self._keep_alive("SoulHostRoot", "interface", self._interface, ffi.NULL)
-        self.root.log = self._keep_alive("SoulHostRoot", "log", self._on_log, None)
-        self.root.last_error = self._keep_alive("SoulHostRoot", "last_error", self._last_error, ERROR)
+        self.root.interface = self._keep_alive("HybridHostRoot", "interface", self._interface, ffi.NULL)
+        self.root.log = self._keep_alive("HybridHostRoot", "log", self._on_log, None)
+        self.root.last_error = self._keep_alive("HybridHostRoot", "last_error", self._last_error, ERROR)
         # Stands in for every function a table leaves out (see `provide`). It ignores its
         # arguments, which is safe for every C calling convention of the supported targets: the
         # caller passes and removes them, and every interface function returns its status the
@@ -133,7 +133,7 @@ def _keep_loaded(path):
 
 
 class Plugin:
-    """A loaded plugin library and its `SoulPluginInfo`."""
+    """A loaded plugin library and its `HybridPluginInfo`."""
 
     def __init__(self, library, info):
         self._library = library
@@ -144,7 +144,7 @@ class Plugin:
     def open(cls, path):
         library = ffi.dlopen(path)
         _keep_loaded(path)
-        info = library.soulshale_plugin_abi()
+        info = library.hybrid_plugin_abi()
         if info == ffi.NULL or info.abi_major != ABI_MAJOR:
             raise RuntimeError(f"{path}: not a plugin library of ABI {ABI_MAJOR}")
         return cls(library, info)

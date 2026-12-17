@@ -13,7 +13,7 @@ import java.util.function.Predicate;
 import org.openbukkit.PaperCommands;
 
 /**
- * The registry lifecycle event types on Soulshale (found through {@link java.util.ServiceLoader};
+ * The registry lifecycle event types on Hybrid (found through {@link java.util.ServiceLoader};
  * in the API's package because the provider interface is package-private). Composition fires in
  * the bootstrap and adds the plugin's entries as a data pack; entry additions (changing entries,
  * the server's and the plugins') are handed to the server, which calls them while it loads its

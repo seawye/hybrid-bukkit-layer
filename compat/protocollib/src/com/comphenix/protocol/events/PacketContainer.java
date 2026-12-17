@@ -18,8 +18,8 @@ import org.openbukkit.compat.protocollib.Kind;
 import org.openbukkit.compat.protocollib.Wire;
 
 /**
- * A packet: its type and fields. On Soulshale a packet is its wire body (the server's protocol),
- * decoded on the first field access into the fields Soulshale maps for its type and encoded again
+ * A packet: its type and fields. On Hybrid a packet is its wire body (the server's protocol),
+ * decoded on the first field access into the fields Hybrid maps for its type and encoded again
  * when a field changed. Bytes after the mapped fields are kept as they are.
  */
 public class PacketContainer extends AbstractStructure implements Serializable {

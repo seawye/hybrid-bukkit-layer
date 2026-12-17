@@ -50,7 +50,7 @@ dependencies = [
  "jni-sys",
  "libc",
  "libloading",
- "soulshale-abi",
+ "hybrid-abi",
  "windows-sys",
 ]
 
@@ -73,9 +73,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "soulshale-abi"
+name = "hybrid-abi"
 version = "0.1.0-beta.34"
-source = "git+https://github.com/hthoene/soulshale?rev=4260f3a66475a5a2b4afed8d3f70a5e1963c12bf#4260f3a66475a5a2b4afed8d3f70a5e1963c12bf"
+source = "git+https://github.com/seawye/hybrid?rev=4260f3a66475a5a2b4afed8d3f70a5e1963c12bf#4260f3a66475a5a2b4afed8d3f70a5e1963c12bf"
 
 [[package]]
 name = "syn"

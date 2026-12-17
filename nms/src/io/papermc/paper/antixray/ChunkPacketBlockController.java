@@ -10,7 +10,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 /**
  * Paper's anti-xray of a level ({@code Level.chunkPacketBlockController}), which plugins that
  * write chunk packets themselves (view distance extenders) ask before they encode a chunk.
- * Soulshale has no Paper anti-xray: every level has {@link #NO_OPERATION_INSTANCE}, which
+ * Hybrid has no Paper anti-xray: every level has {@link #NO_OPERATION_INSTANCE}, which
  * changes no chunk, as Paper's controller with anti-xray switched off.
  */
 public class ChunkPacketBlockController {

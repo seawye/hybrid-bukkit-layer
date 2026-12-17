@@ -175,10 +175,10 @@ public final class VEntityKinds {
         if (data.get("Passengers") instanceof List<?> riders && !riders.isEmpty()) {
             throw new UnsupportedOperationException("Cannot atomically spawn an entity with passengers");
         }
-        if (data.get("Bukkit.persist") instanceof Number n && n.intValue() == 0 && SoulEntities.hostMinor() < 20) {
+        if (data.get("Bukkit.persist") instanceof Number n && n.intValue() == 0 && HybridEntities.hostMinor() < 20) {
             throw new UnsupportedOperationException("Spawning non-persistent entities requires entities 1.20");
         }
-        if (data.containsKey("BukkitValues") && SoulEntities.hostMinor() < 19) {
+        if (data.containsKey("BukkitValues") && HybridEntities.hostMinor() < 19) {
             throw new UnsupportedOperationException("Spawning persistent data requires entities 1.19");
         }
     }
@@ -206,7 +206,7 @@ public final class VEntityKinds {
         if (e instanceof VEntity v) v.checkSession();
         var s = Native.scratch();
         Ctx.check(
-                SoulEntities.merge_nbt(Ctx.current(), s.uuid(e.getUniqueId()), s.str(Snbt.write(values))),
+                HybridEntities.merge_nbt(Ctx.current(), s.uuid(e.getUniqueId()), s.str(Snbt.write(values))),
                 "Entity data");
     }
 
@@ -222,25 +222,25 @@ public final class VEntityKinds {
         }
         String field = path[path.length - 1];
         int prop = switch (field) {
-            case "potion" -> SoulEntities.prop.CLEAR_BASE_POTION;
-            case "custom_color" -> SoulEntities.prop.CLEAR_POTION_COLOR;
-            default -> SoulEntities.prop.FORGET_MEMORY;
+            case "potion" -> HybridEntities.prop.CLEAR_BASE_POTION;
+            case "custom_color" -> HybridEntities.prop.CLEAR_POTION_COLOR;
+            default -> HybridEntities.prop.FORGET_MEMORY;
         };
         MemorySegment value;
-        if (prop == SoulEntities.prop.FORGET_MEMORY) {
+        if (prop == HybridEntities.prop.FORGET_MEMORY) {
             int key = Api.key(field);
-            value = VEntityGameActs.record(SoulCore.value_tag.KEY);
-            value.set(java.lang.foreign.ValueLayout.JAVA_INT, SoulCore.Value.key, key);
+            value = VEntityGameActs.record(HybridCore.value_tag.KEY);
+            value.set(java.lang.foreign.ValueLayout.JAVA_INT, HybridCore.Value.key, key);
         } else {
             Native.scratch();
             value = NativeProps.flag(true);
         }
-        int status = SoulEntities.set(Ctx.current(), Native.scratchKept().uuid(entity.getUniqueId()), prop, value);
+        int status = HybridEntities.set(Ctx.current(), Native.scratchKept().uuid(entity.getUniqueId()), prop, value);
         Ctx.check(status, "Remove " + field);
     }
 
     static boolean fieldOperations() {
-        return SoulEntities.hostMinor() >= 18;
+        return HybridEntities.hostMinor() >= 18;
     }
 
     @SuppressWarnings("unchecked")

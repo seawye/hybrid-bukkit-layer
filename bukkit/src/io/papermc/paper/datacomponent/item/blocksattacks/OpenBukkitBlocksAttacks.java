@@ -4,7 +4,7 @@ package io.papermc.paper.datacomponent.item.blocksattacks;
 import org.openbukkit.VUseComponents;
 
 /**
- * The builders of Paper's blocking values on Soulshale (found through {@link
+ * The builders of Paper's blocking values on Hybrid (found through {@link
  * java.util.ServiceLoader}; in the API's package, as the bridge is not public).
  */
 public final class OpenBukkitBlocksAttacks implements BlocksAttacksBridge {

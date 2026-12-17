@@ -22,8 +22,8 @@ import net.minecraft.server.network.ServerConnectionListener;
 /**
  * The shadow server's network ({@code MinecraftServer.getConnection()}) for plugins that tap
  * Netty (PacketEvents, ProtocolLib-like injectors): a listening channel in {@code channels} and
- * a {@link TapChannel} in {@code connections} for every Soulshale connection, from its handshake
- * on. Soulshale's packet stream is only tapped while some plugin has a handler on the listening
+ * a {@link TapChannel} in {@code connections} for every Hybrid connection, from its handshake
+ * on. Hybrid's packet stream is only tapped while some plugin has a handler on the listening
  * channel (checked every second); then every packet of every state passes the connection's
  * pipeline once, synchronously. Without such a handler nothing is subscribed and no channel
  * exists.
@@ -105,7 +105,7 @@ public final class Taps {
 
     /**
      * After the player's join listeners: Paper tells the client its chunk cache center only
-     * then, Soulshale already did with the join. A tapped connection gets it once more through
+     * then, Hybrid already did with the join. A tapped connection gets it once more through
      * the plugins' handlers, for plugins that learn a player's view from it (BetterView).
      */
     static void afterJoin(UUID player) {
@@ -177,7 +177,7 @@ public final class Taps {
     }
 
     /**
-     * One of Soulshale's packets through its connection's pipeline (on the network thread that
+     * One of Hybrid's packets through its connection's pipeline (on the network thread that
      * writes or reads it).
      *
      * @param player the player, null before the login
@@ -233,12 +233,12 @@ public final class Taps {
         boolean changed = state == HANDSHAKE && out != null && out != CANCEL && protocol(out) != protocol(body);
         if (changed && Nms.host().connections()) {
             // A plugin translates the client itself (ViaVersion and its add-ons for a version
-            // Soulshale does not translate): it answers and feeds packets in the client's place
+            // Hybrid does not translate): it answers and feeds packets in the client's place
             // from now on.
             Nms.host().log(NmsHost.INFO, "A plugin translates a client of protocol " + protocol(body));
         } else if (changed) {
             // Translating a client needs a server that sends and feeds packets in any state
-            // (NmsHost.connections); without, Soulshale answers the real version (it translates
+            // (NmsHost.connections); without, Hybrid answers the real version (it translates
             // it or turns the client away).
             Nms.host()
                     .log(
@@ -315,8 +315,12 @@ public final class Taps {
             return null;
         }
         // Clientbound packets of plugins are encoded for play (the only state they send in).
+        var outbound = Nms.clientbound();
+        if (outbound == null) {
+            return null;
+        }
         c.loop.call(() -> {
-            c.connection.setupOutboundProtocol(Nms.clientbound());
+            c.connection.setupOutboundProtocol(outbound);
             return null;
         });
         BY_CONNECTION.put(id, c);
@@ -351,8 +355,12 @@ public final class Taps {
             return null;
         }
         // After the registration's channelActive (which gives the connection its channel)
+        var outbound = Nms.clientbound();
+        if (outbound == null) {
+            return null;
+        }
         c.loop.call(() -> {
-            channel.connection.setupOutboundProtocol(Nms.clientbound());
+            channel.connection.setupOutboundProtocol(outbound);
             return null;
         });
         synchronized (c.stateLock) {
@@ -397,7 +405,7 @@ public final class Taps {
     }
 
     /**
-     * A player joined: Soulshale has the connection in play, but under load its first play
+     * A player joined: Hybrid has the connection in play, but under load its first play
      * packet may pass the handlers only later. Plugins send play packets from their join
      * listeners at once (TAB's teams and tab list): Mojang's encoder must be the play one by then,
      * or it fails on them and the channel's exception kicks the player.

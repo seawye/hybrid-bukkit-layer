@@ -42,7 +42,7 @@ import org.openbukkit.VMoreComponents;
 import org.openbukkit.VUseComponents;
 
 /**
- * The builders of Paper's data component values on Soulshale (found through {@link
+ * The builders of Paper's data component values on Hybrid (found through {@link
  * java.util.ServiceLoader}; in the API's package, as the bridge is not public). The builders it
  * does not have throw; the values are {@link org.openbukkit.VComponents}'.
  */

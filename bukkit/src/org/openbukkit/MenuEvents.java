@@ -32,8 +32,8 @@ import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.inventory.PrepareSmithingEvent;
 import org.bukkit.event.inventory.SmithItemEvent;
 import org.bukkit.inventory.ItemStack;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEvents;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridEvents;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -47,28 +47,28 @@ final class MenuEvents {
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
         // One handler list (PrepareInventoryResultEvent's): EventStates.implied adds the anvil.
-        m.put(PrepareInventoryResultEvent.class, SoulEvents.event.PREPARE_RESULT);
-        m.put(PrepareResultEvent.class, SoulEvents.event.PREPARE_RESULT);
-        m.put(PrepareSmithingEvent.class, SoulEvents.event.PREPARE_RESULT);
-        m.put(PrepareGrindstoneEvent.class, SoulEvents.event.PREPARE_RESULT);
-        m.put(com.destroystokyo.paper.event.inventory.PrepareGrindstoneEvent.class, SoulEvents.event.PREPARE_RESULT);
-        m.put(PrepareItemCraftEvent.class, SoulEvents.event.CRAFT_PREPARE);
-        m.put(EnchantItemEvent.class, SoulEvents.event.ENCHANT_ITEM);
-        m.put(PrepareItemEnchantEvent.class, SoulEvents.event.ENCHANT_PREPARE);
-        m.put(InventoryCreativeEvent.class, SoulEvents.event.INVENTORY_CREATIVE);
-        m.put(SmithItemEvent.class, SoulEvents.event.INVENTORY_CLICK);
-        m.put(CartographyItemEvent.class, SoulEvents.event.INVENTORY_CLICK);
-        m.put(AnvilDamagedEvent.class, SoulEvents.event.ANVIL_DAMAGE);
+        m.put(PrepareInventoryResultEvent.class, HybridEvents.event.PREPARE_RESULT);
+        m.put(PrepareResultEvent.class, HybridEvents.event.PREPARE_RESULT);
+        m.put(PrepareSmithingEvent.class, HybridEvents.event.PREPARE_RESULT);
+        m.put(PrepareGrindstoneEvent.class, HybridEvents.event.PREPARE_RESULT);
+        m.put(com.destroystokyo.paper.event.inventory.PrepareGrindstoneEvent.class, HybridEvents.event.PREPARE_RESULT);
+        m.put(PrepareItemCraftEvent.class, HybridEvents.event.CRAFT_PREPARE);
+        m.put(EnchantItemEvent.class, HybridEvents.event.ENCHANT_ITEM);
+        m.put(PrepareItemEnchantEvent.class, HybridEvents.event.ENCHANT_PREPARE);
+        m.put(InventoryCreativeEvent.class, HybridEvents.event.INVENTORY_CREATIVE);
+        m.put(SmithItemEvent.class, HybridEvents.event.INVENTORY_CLICK);
+        m.put(CartographyItemEvent.class, HybridEvents.event.INVENTORY_CLICK);
+        m.put(AnvilDamagedEvent.class, HybridEvents.event.ANVIL_DAMAGE);
     }
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SoulEvents.event.PREPARE_RESULT -> prepare(h.reinterpret(SoulEvents.ResultPrepareEvent.SIZE));
-            case SoulEvents.event.CRAFT_PREPARE -> craft(h.reinterpret(SoulEvents.CraftPrepareEvent.SIZE));
-            case SoulEvents.event.ENCHANT_PREPARE -> offers(h.reinterpret(SoulEvents.EnchantPrepareEvent.SIZE));
-            case SoulEvents.event.ENCHANT_ITEM -> enchant(h.reinterpret(SoulEvents.EnchantEvent.SIZE));
-            case SoulEvents.event.INVENTORY_CREATIVE -> creative(h.reinterpret(SoulEvents.CreativeSlotEvent.SIZE));
-            case SoulEvents.event.ANVIL_DAMAGE -> anvilDamage(h.reinterpret(SoulEvents.AnvilDamageEvent.SIZE));
+            case HybridEvents.event.PREPARE_RESULT -> prepare(h.reinterpret(HybridEvents.ResultPrepareEvent.SIZE));
+            case HybridEvents.event.CRAFT_PREPARE -> craft(h.reinterpret(HybridEvents.CraftPrepareEvent.SIZE));
+            case HybridEvents.event.ENCHANT_PREPARE -> offers(h.reinterpret(HybridEvents.EnchantPrepareEvent.SIZE));
+            case HybridEvents.event.ENCHANT_ITEM -> enchant(h.reinterpret(HybridEvents.EnchantEvent.SIZE));
+            case HybridEvents.event.INVENTORY_CREATIVE -> creative(h.reinterpret(HybridEvents.CreativeSlotEvent.SIZE));
+            case HybridEvents.event.ANVIL_DAMAGE -> anvilDamage(h.reinterpret(HybridEvents.AnvilDamageEvent.SIZE));
             default -> null;
         };
     }
@@ -122,7 +122,7 @@ final class MenuEvents {
                 && takes(type)
                 && current != null
                 && !current.isEmpty()
-                && Events.subscribed.contains(SoulEvents.event.CRAFT_ITEM)) {
+                && Events.subscribed.contains(HybridEvents.event.CRAFT_ITEM)) {
             return null;
         }
         if (server && t == InventoryType.SMITHING && slot == VMenuViews.resultSlot(t)) {
@@ -144,20 +144,20 @@ final class MenuEvents {
 
     /** Smithing tables, grindstones (Bukkit's event), stonecutters, looms and cartography tables (Paper's). */
     private static Events.State prepare(MemorySegment e) {
-        VPlayer p = Layer.server.players.get(uuid(e, SoulEvents.ResultPrepareEvent.player));
+        VPlayer p = Layer.server.players.get(uuid(e, HybridEvents.ResultPrepareEvent.player));
         if (p == null || !Events.listens(PrepareInventoryResultEvent.class)) {
             return null;
         }
-        String type = str(e, SoulEvents.ResultPrepareEvent.menu_type);
+        String type = str(e, HybridEvents.ResultPrepareEvent.menu_type);
         VInventoryView view = view(p, type);
-        ItemStack result = WorldEvents.stack(e, SoulEvents.ResultPrepareEvent.result);
+        ItemStack result = WorldEvents.stack(e, HybridEvents.ResultPrepareEvent.result);
         PrepareResultEvent event = switch (type) {
             case "minecraft:smithing" -> new PrepareSmithingEvent(view, result);
             case "minecraft:grindstone" -> new PrepareGrindstoneEvent(view, result);
             default -> new PrepareResultEvent(view, result);
         };
         return EventStates.Fire.of(
-                e, event, ContainerEvents.stackBack(e, SoulEvents.ResultPrepareEvent.result, event::getResult, result));
+                e, event, ContainerEvents.stackBack(e, HybridEvents.ResultPrepareEvent.result, event::getResult, result));
     }
 
     /** The constructor of the generated crafting grid, made on first use. */
@@ -168,7 +168,7 @@ final class MenuEvents {
 
     /** The grid's result through the event's crafting inventory ({@code getInventory().setResult}). */
     private static Events.State craft(MemorySegment e) {
-        VPlayer p = Layer.server.players.get(uuid(e, SoulEvents.CraftPrepareEvent.player));
+        VPlayer p = Layer.server.players.get(uuid(e, HybridEvents.CraftPrepareEvent.player));
         if (p == null || !Events.listens(PrepareItemCraftEvent.class)) {
             return null;
         }
@@ -184,16 +184,16 @@ final class MenuEvents {
         } catch (Throwable t) {
             throw Native.rethrow(t);
         }
-        String id = str(e, SoulEvents.CraftPrepareEvent.recipe);
+        String id = str(e, HybridEvents.CraftPrepareEvent.recipe);
         NamespacedKey key = id.isEmpty() ? null : NamespacedKey.fromString(id);
         grid.recipe = key == null ? null : Layer.server.getRecipe(key);
-        ItemStack result = WorldEvents.stack(e, SoulEvents.CraftPrepareEvent.result);
+        ItemStack result = WorldEvents.stack(e, HybridEvents.CraftPrepareEvent.result);
         grid.result = result.clone();
         VInventoryView view =
                 VInventoryView.create(p, grid, table ? open.title : Component.translatable("container.crafting"));
         PrepareItemCraftEvent event = new PrepareItemCraftEvent(grid, view, id.equals("minecraft:repair_item"));
         return EventStates.Fire.of(
-                e, event, ContainerEvents.stackBack(e, SoulEvents.CraftPrepareEvent.result, () -> grid.result, result));
+                e, event, ContainerEvents.stackBack(e, HybridEvents.CraftPrepareEvent.result, () -> grid.result, result));
     }
 
     // ----- Enchanting
@@ -209,19 +209,19 @@ final class MenuEvents {
 
     /** The three offers, changed in place in the native array; cancelling shows none. */
     private static Events.State offers(MemorySegment e) {
-        VPlayer p = Layer.server.players.get(uuid(e, SoulEvents.EnchantPrepareEvent.player));
+        VPlayer p = Layer.server.players.get(uuid(e, HybridEvents.EnchantPrepareEvent.player));
         if (p == null || !(p.getWorld() instanceof VWorld w) || !Events.listens(PrepareItemEnchantEvent.class)) {
             return null;
         }
-        int n = Math.min(3, WorldEvents.count(e, SoulEvents.EnchantPrepareEvent.offers));
-        MemorySegment list = WorldEvents.items(e, SoulEvents.EnchantPrepareEvent.offers, SoulEvents.EnchantOffer.SIZE);
+        int n = Math.min(3, WorldEvents.count(e, HybridEvents.EnchantPrepareEvent.offers));
+        MemorySegment list = WorldEvents.items(e, HybridEvents.EnchantPrepareEvent.offers, HybridEvents.EnchantOffer.SIZE);
         EnchantmentOffer[] offers = new EnchantmentOffer[3];
         for (int i = 0; i < n; i++) {
-            long at = i * SoulEvents.EnchantOffer.SIZE;
-            Enchantment ench = enchantment(Api.keyName(list.get(JAVA_INT, at + SoulEvents.EnchantOffer.enchantment)));
-            int cost = list.get(JAVA_INT, at + SoulEvents.EnchantOffer.cost);
+            long at = i * HybridEvents.EnchantOffer.SIZE;
+            Enchantment ench = enchantment(Api.keyName(list.get(JAVA_INT, at + HybridEvents.EnchantOffer.enchantment)));
+            int cost = list.get(JAVA_INT, at + HybridEvents.EnchantOffer.cost);
             if (ench != null && cost > 0) {
-                offers[i] = new EnchantmentOffer(ench, list.get(JAVA_INT, at + SoulEvents.EnchantOffer.level), cost);
+                offers[i] = new EnchantmentOffer(ench, list.get(JAVA_INT, at + HybridEvents.EnchantOffer.level), cost);
             }
         }
         if (!(view(p, "minecraft:enchantment") instanceof VMenuViews.Enchanting view)) {
@@ -229,26 +229,26 @@ final class MenuEvents {
         }
         // The view keeps them: the enchanting event's hint and button.
         view.shown = offers;
-        Block table = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.EnchantPrepareEvent.pos));
+        Block table = WorldEvents.block(w, WorldEvents.pos(e, HybridEvents.EnchantPrepareEvent.pos));
         PrepareItemEnchantEvent event = new PrepareItemEnchantEvent(
                 p,
                 view,
                 table,
-                WorldEvents.stack(e, SoulEvents.EnchantPrepareEvent.item),
+                WorldEvents.stack(e, HybridEvents.EnchantPrepareEvent.item),
                 offers,
-                e.get(JAVA_INT, SoulEvents.EnchantPrepareEvent.bonus));
+                e.get(JAVA_INT, HybridEvents.EnchantPrepareEvent.bonus));
         return EventStates.Fire.of(e, event, () -> {
                     for (int i = 0; i < n; i++) {
-                        long at = i * SoulEvents.EnchantOffer.SIZE;
+                        long at = i * HybridEvents.EnchantOffer.SIZE;
                         EnchantmentOffer o = offers[i];
                         list.set(
                                 JAVA_INT,
-                                at + SoulEvents.EnchantOffer.enchantment,
+                                at + HybridEvents.EnchantOffer.enchantment,
                                 o == null
-                                        ? SoulCore.key.NONE
+                                        ? HybridCore.key.NONE
                                         : Api.key(o.getEnchantment().getKey().toString()));
-                        list.set(JAVA_INT, at + SoulEvents.EnchantOffer.level, o == null ? 0 : o.getEnchantmentLevel());
-                        list.set(JAVA_INT, at + SoulEvents.EnchantOffer.cost, o == null ? 0 : o.getCost());
+                        list.set(JAVA_INT, at + HybridEvents.EnchantOffer.level, o == null ? 0 : o.getEnchantmentLevel());
+                        list.set(JAVA_INT, at + HybridEvents.EnchantOffer.cost, o == null ? 0 : o.getCost());
                     }
                 })
                 .then(() -> {
@@ -279,12 +279,12 @@ final class MenuEvents {
      * takes none back). The button and the hint are those of the shown offer of this cost.
      */
     private static Events.State enchant(MemorySegment e) {
-        VPlayer p = Layer.server.players.get(uuid(e, SoulEvents.EnchantEvent.player));
+        VPlayer p = Layer.server.players.get(uuid(e, HybridEvents.EnchantEvent.player));
         if (p == null || !(p.getWorld() instanceof VWorld w) || !Events.listens(EnchantItemEvent.class)) {
             return null;
         }
-        int cost = e.get(JAVA_INT, SoulEvents.EnchantEvent.cost);
-        Map<Enchantment, Integer> enchants = enchantments(str(e, SoulEvents.EnchantEvent.enchantments));
+        int cost = e.get(JAVA_INT, HybridEvents.EnchantEvent.cost);
+        Map<Enchantment, Integer> enchants = enchantments(str(e, HybridEvents.EnchantEvent.enchantments));
         VInventoryView view = view(p, "minecraft:enchantment");
         EnchantmentOffer[] shown = view instanceof VMenuViews.Enchanting en ? en.shown : new EnchantmentOffer[3];
         int button = 0;
@@ -299,13 +299,13 @@ final class MenuEvents {
                 break;
             }
         }
-        Block table = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.EnchantEvent.pos));
-        ItemStack item = WorldEvents.stack(e, SoulEvents.EnchantEvent.item);
+        Block table = WorldEvents.block(w, WorldEvents.pos(e, HybridEvents.EnchantEvent.pos));
+        ItemStack item = WorldEvents.stack(e, HybridEvents.EnchantEvent.item);
         EnchantItemEvent event = new EnchantItemEvent(p, view, table, item, cost, enchants, hint, hintLevel, button);
-        Runnable back = ContainerEvents.stackBack(e, SoulEvents.EnchantEvent.item, event::getItem, item);
+        Runnable back = ContainerEvents.stackBack(e, HybridEvents.EnchantEvent.item, event::getItem, item);
         return EventStates.Fire.of(e, event, () -> {
             back.run();
-            e.set(JAVA_INT, SoulEvents.EnchantEvent.cost, event.getExpLevelCost());
+            e.set(JAVA_INT, HybridEvents.EnchantEvent.cost, event.getExpLevelCost());
         });
     }
 
@@ -313,43 +313,43 @@ final class MenuEvents {
 
     /** A creative player's slot of its inventory menu: the stack (the event's cursor) can be changed. */
     private static Events.State creative(MemorySegment e) {
-        VPlayer p = Layer.server.players.get(uuid(e, SoulEvents.CreativeSlotEvent.player));
+        VPlayer p = Layer.server.players.get(uuid(e, HybridEvents.CreativeSlotEvent.player));
         if (p == null || !Events.listens(InventoryCreativeEvent.class)) {
             return null;
         }
-        int slot = e.get(JAVA_INT, SoulEvents.CreativeSlotEvent.slot);
+        int slot = e.get(JAVA_INT, HybridEvents.CreativeSlotEvent.slot);
         boolean drop = slot < 0;
         InventoryType.SlotType type = drop
                 ? InventoryType.SlotType.OUTSIDE
                 : slot >= 36
                         ? InventoryType.SlotType.QUICKBAR
                         : slot >= 5 && slot < 9 ? InventoryType.SlotType.ARMOR : InventoryType.SlotType.CONTAINER;
-        ItemStack item = WorldEvents.stack(e, SoulEvents.CreativeSlotEvent.item);
+        ItemStack item = WorldEvents.stack(e, HybridEvents.CreativeSlotEvent.item);
         InventoryCreativeEvent event = new InventoryCreativeEvent(p.ownView(), type, drop ? -999 : slot, item.clone());
         return EventStates.Fire.of(
-                e, event, ContainerEvents.stackBack(e, SoulEvents.CreativeSlotEvent.item, event::getCursor, item));
+                e, event, ContainerEvents.stackBack(e, HybridEvents.CreativeSlotEvent.item, event::getCursor, item));
     }
 
     /** The damage is the anvil's next state: 1 chipped, 2 damaged, 3 broken (0 keeps it). */
     private static Events.State anvilDamage(MemorySegment e) {
-        VPlayer p = Layer.server.players.get(uuid(e, SoulEvents.AnvilDamageEvent.player));
+        VPlayer p = Layer.server.players.get(uuid(e, HybridEvents.AnvilDamageEvent.player));
         if (p == null || !(p.getWorld() instanceof VWorld w) || !Events.listens(AnvilDamagedEvent.class)) {
             return null;
         }
-        int[] pos = WorldEvents.pos(e, SoulEvents.AnvilDamageEvent.pos);
-        int state = Math.max(0, e.get(JAVA_INT, SoulEvents.AnvilDamageEvent.state));
+        int[] pos = WorldEvents.pos(e, HybridEvents.AnvilDamageEvent.pos);
+        int state = Math.max(0, e.get(JAVA_INT, HybridEvents.AnvilDamageEvent.state));
         AnvilDamagedEvent event = new AnvilDamagedEvent(
                 VMenuViews.anvilView(p),
                 VBlock.withState(w, pos[0], pos[1], pos[2], state).getBlockData());
         AnvilDamagedEvent.DamageState[] states = AnvilDamagedEvent.DamageState.values();
         event.setDamageState(
-                states[Math.clamp(e.get(JAVA_INT, SoulEvents.AnvilDamageEvent.damage), 0, states.length - 1)]);
+                states[Math.clamp(e.get(JAVA_INT, HybridEvents.AnvilDamageEvent.damage), 0, states.length - 1)]);
         return EventStates.Fire.of(
                 e,
                 event,
                 () -> e.set(
                         JAVA_INT,
-                        SoulEvents.AnvilDamageEvent.damage,
+                        HybridEvents.AnvilDamageEvent.damage,
                         event.getDamageState().ordinal()));
     }
 }

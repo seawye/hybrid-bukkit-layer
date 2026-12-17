@@ -7,7 +7,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 
 /**
- * Soulshale's stand-in for Adventure's Bukkit audiences in Citizens (Adventure's own ones start
+ * Hybrid's stand-in for Adventure's Bukkit audiences in Citizens (Adventure's own ones start
  * facets that need Minecraft's internals): the audiences are the Bukkit senders themselves, which
  * get Citizens' messages as the server's own Adventure text (the bridge's {@code audiences}).
  * Citizens loads Adventure's Bukkit platform under this relocated name; this type comes first in

@@ -3,10 +3,10 @@
 # one server per plugin, with a bot that joins, walks, chats and runs the plugins' commands
 # (scripts/plugin_test.py). Report in build/plugin-test/report.md and report.json.
 # Needs the host (SERVER_CMD, see host_server in env.sh; docs/hosting.md says what it must do), the
-# load bot (tools/loadbot in the Soulshale repository) and EULA=true (you agree to the Minecraft
+# load bot (tools/loadbot in the Hybrid repository) and EULA=true (you agree to the Minecraft
 # EULA for the test servers):
 #   EULA=true SERVER_CMD=<command> LOADBOT_BIN=<loadbot> scripts/plugin-test.sh [options]
-#   EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/plugin-test.sh [options]
+#   EULA=true HYBRID_BIN=<hybrid> LOADBOT_BIN=<loadbot> scripts/plugin-test.sh [options]
 # Options (see scripts/plugin_test.py --help): --top <n> (default 100), --start <n> (skip the first n), --jobs <n> (servers at the
 # same time, default 4), --only <name,...>, --combo <name,...>, --no-combos, --refresh (read the
 # plugin lists again), --ready <regex> (the host's log line once it runs, default "Done ("),
@@ -15,7 +15,7 @@
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
 host_server
-: "${LOADBOT_BIN:?set LOADBOT_BIN to the loadbot binary of the Soulshale repository}"
+: "${LOADBOT_BIN:?set LOADBOT_BIN to the loadbot binary of the Hybrid repository}"
 # The layer's ABI checks (org.openbukkit.jvm.Native.CHECKS) on the test server.
 export OPENBUKKIT_JVM_OPTIONS="${OPENBUKKIT_JVM_OPTIONS:-} -Dopenbukkit.abi.checks=true"
 ARGS=()

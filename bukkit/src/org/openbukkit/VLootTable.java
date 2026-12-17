@@ -17,13 +17,13 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.loot.LootContext;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulLoot;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridLoot;
 import org.openbukkit.jvm.Native;
 
 /**
  * A loot table of the loaded data packs ({@code Server.getLootTable}): rolls go to the host
- * ({@code soulshale.loot}). Unknown tables (and looted entities outside the context's world)
+ * ({@code hybrid.loot}). Unknown tables (and looted entities outside the context's world)
  * roll nothing, like Vanilla's empty table.
  */
 public final class VLootTable extends org.bukkit.craftbukkit.CraftLootTable {
@@ -39,19 +39,19 @@ public final class VLootTable extends org.bukkit.craftbukkit.CraftLootTable {
      * origin before it rolls), else from Vanilla's tables for the minecraft namespace.
      */
     static boolean exists(NamespacedKey key) {
-        if (SoulLoot.available()
+        if (HybridLoot.available()
                 && Ctx.current().address() != 0
                 && org.bukkit.Bukkit.getWorlds().stream().findFirst().orElse(null) instanceof VWorld world) {
             var s = Native.scratch();
-            MemorySegment params = s.alloc(SoulLoot.LootParams.SIZE);
+            MemorySegment params = s.alloc(HybridLoot.LootParams.SIZE);
             params.fill((byte) 0);
-            params.set(JAVA_INT, SoulLoot.LootParams.size, (int) SoulLoot.LootParams.SIZE);
-            params.set(JAVA_DOUBLE, SoulLoot.LootParams.origin + SoulCore.Vec3.x, Double.NaN);
+            params.set(JAVA_INT, HybridLoot.LootParams.size, (int) HybridLoot.LootParams.SIZE);
+            params.set(JAVA_DOUBLE, HybridLoot.LootParams.origin + HybridCore.Vec3.x, Double.NaN);
             int status = Native.forEach(
-                    sink -> SoulLoot.roll(Ctx.current(), Api.world(world.id()), Api.key(key.toString()), params, sink),
+                    sink -> HybridLoot.roll(Ctx.current(), Api.world(world.id()), Api.key(key.toString()), params, sink),
                     item -> Api.take(item.get(JAVA_LONG, 0)));
-            if (status == SoulCore.status.NOT_FOUND || status == SoulCore.status.INVALID_ARGUMENT) {
-                return status == SoulCore.status.INVALID_ARGUMENT;
+            if (status == HybridCore.status.NOT_FOUND || status == HybridCore.status.INVALID_ARGUMENT) {
+                return status == HybridCore.status.INVALID_ARGUMENT;
             }
         }
         if (!NamespacedKey.MINECRAFT.equals(key.getNamespace())) {
@@ -77,45 +77,45 @@ public final class VLootTable extends org.bukkit.craftbukkit.CraftLootTable {
                 || !(context.getLocation().getWorld() instanceof VWorld world)) {
             throw new IllegalArgumentException("LootContext needs a location in a loaded world");
         }
-        if (!SoulLoot.available()) {
-            throw new UnsupportedOperationException("the server does not offer loot tables (soulshale.loot)");
+        if (!HybridLoot.available()) {
+            throw new UnsupportedOperationException("the server does not offer loot tables (hybrid.loot)");
         }
         Location at = context.getLocation();
         var s = Native.scratch();
-        MemorySegment params = s.alloc(SoulLoot.LootParams.SIZE);
+        MemorySegment params = s.alloc(HybridLoot.LootParams.SIZE);
         params.fill((byte) 0);
-        params.set(JAVA_INT, SoulLoot.LootParams.size, (int) SoulLoot.LootParams.SIZE);
+        params.set(JAVA_INT, HybridLoot.LootParams.size, (int) HybridLoot.LootParams.SIZE);
         int flags = 0;
-        params.set(JAVA_DOUBLE, SoulLoot.LootParams.origin + SoulCore.Vec3.x, at.getX());
-        params.set(JAVA_DOUBLE, SoulLoot.LootParams.origin + SoulCore.Vec3.y, at.getY());
-        params.set(JAVA_DOUBLE, SoulLoot.LootParams.origin + SoulCore.Vec3.z, at.getZ());
+        params.set(JAVA_DOUBLE, HybridLoot.LootParams.origin + HybridCore.Vec3.x, at.getX());
+        params.set(JAVA_DOUBLE, HybridLoot.LootParams.origin + HybridCore.Vec3.y, at.getY());
+        params.set(JAVA_DOUBLE, HybridLoot.LootParams.origin + HybridCore.Vec3.z, at.getZ());
         if (context.getLootedEntity() != null) {
-            flags |= SoulLoot.loot_flag.ENTITY;
+            flags |= HybridLoot.loot_flag.ENTITY;
             MemorySegment.copy(
                     s.uuid(context.getLootedEntity().getUniqueId()),
                     0,
                     params,
-                    SoulLoot.LootParams.entity,
-                    SoulCore.Uuid.SIZE);
+                    HybridLoot.LootParams.entity,
+                    HybridCore.Uuid.SIZE);
         }
         if (context.getKiller() != null) {
-            flags |= SoulLoot.loot_flag.KILLER;
+            flags |= HybridLoot.loot_flag.KILLER;
             MemorySegment.copy(
                     s.uuid(context.getKiller().getUniqueId()),
                     0,
                     params,
-                    SoulLoot.LootParams.killer,
-                    SoulCore.Uuid.SIZE);
+                    HybridLoot.LootParams.killer,
+                    HybridCore.Uuid.SIZE);
         }
         if (random != null) {
-            flags |= SoulLoot.loot_flag.SEED;
-            params.set(JAVA_LONG, SoulLoot.LootParams.seed, random.nextLong());
+            flags |= HybridLoot.loot_flag.SEED;
+            params.set(JAVA_LONG, HybridLoot.LootParams.seed, random.nextLong());
         }
-        params.set(JAVA_INT, SoulLoot.LootParams.flags, flags);
-        params.set(JAVA_FLOAT, SoulLoot.LootParams.luck, context.getLuck());
+        params.set(JAVA_INT, HybridLoot.LootParams.flags, flags);
+        params.set(JAVA_FLOAT, HybridLoot.LootParams.luck, context.getLuck());
         List<Long> handles = new ArrayList<>();
         int status = Native.forEach(
-                sink -> SoulLoot.roll(Ctx.current(), Api.world(world.id()), Api.key(key.toString()), params, sink),
+                sink -> HybridLoot.roll(Ctx.current(), Api.world(world.id()), Api.key(key.toString()), params, sink),
                 item -> handles.add(item.get(JAVA_LONG, 0)));
         List<ItemStack> out = new ArrayList<>(handles.size());
         for (long handle : handles) {
@@ -124,7 +124,7 @@ public final class VLootTable extends org.bukkit.craftbukkit.CraftLootTable {
                 out.add(VItemStack.fromSnbt(snbt));
             }
         }
-        if (status != SoulCore.status.OK && status != SoulCore.status.NOT_FOUND) {
+        if (status != HybridCore.status.OK && status != HybridCore.status.NOT_FOUND) {
             Ctx.check(status, "LootTable.populateLoot");
         }
         return out;

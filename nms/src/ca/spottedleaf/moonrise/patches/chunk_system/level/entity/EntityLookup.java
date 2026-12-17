@@ -70,7 +70,7 @@ public final class EntityLookup implements LevelEntityGetter<Entity> {
 
     /**
      * Adds an entity a plugin made to the level without a spawn event (GSit's seats): spawned in
-     * Soulshale's world; false when it is not added (a player, removed, or not of this level).
+     * Hybrid's world; false when it is not added (a player, removed, or not of this level).
      */
     public boolean addNewEntity(Entity entity) {
         return org.openbukkit.nms.PaperMembers.addNewEntity(level, entity);

@@ -21,7 +21,7 @@ import net.minecraft.world.level.levelgen.structure.StructureCheck;
  * The chunk generator of a shadow level, as Mojang's chunk map holds it ({@code WorldGenContext},
  * random state, structure placement state): the dimension's generator of the default world
  * preset, or the plugin generator's wrapper that the host gives ({@link NmsHost#chunkGenerator}).
- * Soulshale generates the chunks itself; plugins read the generator (biome source, structure
+ * Hybrid generates the chunks itself; plugins read the generator (biome source, structure
  * placements, heights) and some replace it with their own (Iris), whose biome source the
  * layer then uses.
  */
@@ -57,7 +57,7 @@ final class ShadowGeneration {
                         task -> Nms.host().runOnServer(task),
                         chunk -> {}));
         // Where structures start and whether the world has them (plugins keep their objects out of
-        // structures, Iris); saved structure data stays Soulshale's, the check reads none.
+        // structures, Iris); saved structure data stays Hybrid's, the check reads none.
         StructureCheck check = new StructureCheck(
                 (pos, visitor) -> java.util.concurrent.CompletableFuture.completedFuture(null),
                 registries,

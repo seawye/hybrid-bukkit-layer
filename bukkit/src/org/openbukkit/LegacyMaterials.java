@@ -93,13 +93,13 @@ public final class LegacyMaterials {
             Files.write(tmp, lines, StandardCharsets.UTF_8);
             Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             Native.log(
-                    SoulCore.log_level.INFO,
+                    HybridCore.log_level.INFO,
                     "Legacy material support: converted the pre-1.13 materials with Minecraft's data fixers in "
                             + (System.nanoTime() - start) / 1_000_000 + " ms (once per Minecraft version)");
             return parse(lines);
         } catch (Throwable e) {
             Native.log(
-                    SoulCore.log_level.WARN,
+                    HybridCore.log_level.WARN,
                     "Legacy material support without Minecraft's data fixers (legacy materials map by name only): "
                             + e);
             return parse(List.of());
@@ -333,7 +333,7 @@ public final class LegacyMaterials {
             try {
                 return org.bukkit.Bukkit.createBlockData(state);
             } catch (IllegalArgumentException e) {
-                // a property Soulshale names otherwise: the block's default state
+                // a property Hybrid names otherwise: the block's default state
             }
         }
         Material m = modern(material, data, false);

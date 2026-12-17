@@ -60,7 +60,7 @@ public final class CommandTrees {
 
     /** An argument type of the layer that is sent to clients as a native argument type. */
     public interface NativeArgument {
-        /** One of {@link SoulCommands.arg}. */
+        /** One of {@link HybridCommands.arg}. */
         int nativeKind();
 
         /** Whether the server answers the client's suggestions (the client has none of its own). */
@@ -95,7 +95,7 @@ public final class CommandTrees {
         }
         List<Node> nodes = new ArrayList<>();
         nodes.add(new Node(
-                -1, SoulCommands.node.LITERAL, label, 0, null, null, root.getCommand() != null, 0, permission));
+                -1, HybridCommands.node.LITERAL, label, 0, null, null, root.getCommand() != null, 0, permission));
         int mark = NUMBERED.size();
         if (!add(nodes, label, root, 0, new ArrayList<>())) {
             NUMBERED.subList(mark, NUMBERED.size()).clear();
@@ -126,9 +126,9 @@ public final class CommandTrees {
                 if (kind == null) {
                     nodes.add(new Node(
                             index,
-                            SoulCommands.node.ARGUMENT,
+                            HybridCommands.node.ARGUMENT,
                             name,
-                            SoulCommands.arg.GREEDY_STRING,
+                            HybridCommands.arg.GREEDY_STRING,
                             null,
                             null,
                             true,
@@ -139,7 +139,7 @@ public final class CommandTrees {
                 boolean ask = kind.ask() || arg.getCustomSuggestions() != null;
                 nodes.add(new Node(
                         index,
-                        SoulCommands.node.ARGUMENT,
+                        HybridCommands.node.ARGUMENT,
                         name,
                         kind.type(),
                         kind.min(),
@@ -147,11 +147,11 @@ public final class CommandTrees {
                         runs,
                         ask ? number(new Provider(label, List.copyOf(path))) : 0,
                         permission));
-                if (kind.type() == SoulCommands.arg.GREEDY_STRING) {
+                if (kind.type() == HybridCommands.arg.GREEDY_STRING) {
                     continue;
                 }
             } else {
-                nodes.add(new Node(index, SoulCommands.node.LITERAL, name, 0, null, null, runs, 0, permission));
+                nodes.add(new Node(index, HybridCommands.node.LITERAL, name, 0, null, null, runs, 0, permission));
             }
             path.add(child);
             boolean ok = add(nodes, label, child, at, path);
@@ -171,9 +171,9 @@ public final class CommandTrees {
         }
         nodes.add(new Node(
                 index,
-                SoulCommands.node.ARGUMENT,
+                HybridCommands.node.ARGUMENT,
                 "args",
-                SoulCommands.arg.GREEDY_STRING,
+                HybridCommands.arg.GREEDY_STRING,
                 null,
                 null,
                 true,
@@ -196,37 +196,37 @@ public final class CommandTrees {
 
     private static Kind kind(ArgumentType<?> type) {
         return switch (type) {
-            case BoolArgumentType b -> new Kind(SoulCommands.arg.BOOL, null, null, false);
+            case BoolArgumentType b -> new Kind(HybridCommands.arg.BOOL, null, null, false);
             case IntegerArgumentType i ->
                 new Kind(
-                        SoulCommands.arg.INTEGER,
+                        HybridCommands.arg.INTEGER,
                         i.getMinimum() == Integer.MIN_VALUE ? null : (double) i.getMinimum(),
                         i.getMaximum() == Integer.MAX_VALUE ? null : (double) i.getMaximum(),
                         false);
             case LongArgumentType l ->
                 new Kind(
-                        SoulCommands.arg.LONG,
+                        HybridCommands.arg.LONG,
                         l.getMinimum() == Long.MIN_VALUE ? null : (double) l.getMinimum(),
                         l.getMaximum() == Long.MAX_VALUE ? null : (double) l.getMaximum(),
                         false);
             case FloatArgumentType f ->
                 new Kind(
-                        SoulCommands.arg.FLOAT,
+                        HybridCommands.arg.FLOAT,
                         f.getMinimum() == -Float.MAX_VALUE ? null : (double) f.getMinimum(),
                         f.getMaximum() == Float.MAX_VALUE ? null : (double) f.getMaximum(),
                         false);
             case DoubleArgumentType d ->
                 new Kind(
-                        SoulCommands.arg.DOUBLE,
+                        HybridCommands.arg.DOUBLE,
                         d.getMinimum() == -Double.MAX_VALUE ? null : d.getMinimum(),
                         d.getMaximum() == Double.MAX_VALUE ? null : d.getMaximum(),
                         false);
             case StringArgumentType s ->
                 new Kind(
                         switch (s.getType()) {
-                            case SINGLE_WORD -> SoulCommands.arg.WORD;
-                            case QUOTABLE_PHRASE -> SoulCommands.arg.STRING;
-                            case GREEDY_PHRASE -> SoulCommands.arg.GREEDY_STRING;
+                            case SINGLE_WORD -> HybridCommands.arg.WORD;
+                            case QUOTABLE_PHRASE -> HybridCommands.arg.STRING;
+                            case GREEDY_PHRASE -> HybridCommands.arg.GREEDY_STRING;
                         },
                         null,
                         null,
@@ -265,16 +265,16 @@ public final class CommandTrees {
             return null;
         }
         StringBuilder line = new StringBuilder(p.label());
-        long count = request.get(JAVA_LONG, SoulCommands.SuggestRequest.args + SoulCore.Items.len);
+        long count = request.get(JAVA_LONG, HybridCommands.SuggestRequest.args + HybridCore.Items.len);
         // The arguments are `size` bytes apart (a newer server's records are longer); none when
         // they are shorter than this layer's.
         MemorySegment first = count == 0
                 ? MemorySegment.NULL
-                : request.get(ADDRESS, SoulCommands.SuggestRequest.args + SoulCore.Items.ptr);
+                : request.get(ADDRESS, HybridCommands.SuggestRequest.args + HybridCore.Items.ptr);
         long stride = count == 0
                 ? 0
-                : Integer.toUnsignedLong(first.reinterpret(4).get(JAVA_INT, SoulCommands.CommandArg.size));
-        if (stride < SoulCommands.CommandArg.SIZE) {
+                : Integer.toUnsignedLong(first.reinterpret(4).get(JAVA_INT, HybridCommands.CommandArg.size));
+        if (stride < HybridCommands.CommandArg.SIZE) {
             count = 0;
         }
         MemorySegment args = count == 0 ? MemorySegment.NULL : first.reinterpret(count * stride);
@@ -313,45 +313,45 @@ public final class CommandTrees {
 
     /** An argument the server parsed, as text the layer's dispatcher reads again. */
     private static String text(Kind kind, MemorySegment arg) {
-        int type = kind == null ? SoulCommands.arg.GREEDY_STRING : kind.type();
+        int type = kind == null ? HybridCommands.arg.GREEDY_STRING : kind.type();
         return switch (type) {
-            case SoulCommands.arg.BOOL -> arg.get(JAVA_LONG, SoulCommands.CommandArg.integer) != 0 ? "true" : "false";
-            case SoulCommands.arg.INTEGER, SoulCommands.arg.LONG ->
-                Long.toString(arg.get(JAVA_LONG, SoulCommands.CommandArg.integer));
-            case SoulCommands.arg.FLOAT, SoulCommands.arg.DOUBLE ->
-                plain(arg.get(JAVA_DOUBLE, SoulCommands.CommandArg.number));
-            case SoulCommands.arg.STRING ->
-                StringArgumentType.escapeIfRequired(Events.str(arg, SoulCommands.CommandArg.text));
-            case SoulCommands.arg.GAME_MODE -> {
-                GameMode mode = GameMode.getByValue((int) arg.get(JAVA_LONG, SoulCommands.CommandArg.integer));
+            case HybridCommands.arg.BOOL -> arg.get(JAVA_LONG, HybridCommands.CommandArg.integer) != 0 ? "true" : "false";
+            case HybridCommands.arg.INTEGER, HybridCommands.arg.LONG ->
+                Long.toString(arg.get(JAVA_LONG, HybridCommands.CommandArg.integer));
+            case HybridCommands.arg.FLOAT, HybridCommands.arg.DOUBLE ->
+                plain(arg.get(JAVA_DOUBLE, HybridCommands.CommandArg.number));
+            case HybridCommands.arg.STRING ->
+                StringArgumentType.escapeIfRequired(Events.str(arg, HybridCommands.CommandArg.text));
+            case HybridCommands.arg.GAME_MODE -> {
+                GameMode mode = GameMode.getByValue((int) arg.get(JAVA_LONG, HybridCommands.CommandArg.integer));
                 yield mode == null ? "survival" : mode.name().toLowerCase(Locale.ROOT);
             }
-            case SoulCommands.arg.TIME -> arg.get(JAVA_LONG, SoulCommands.CommandArg.integer) + "t";
-            case SoulCommands.arg.PLAYER,
-                    SoulCommands.arg.PLAYERS,
-                    SoulCommands.arg.ENTITY,
-                    SoulCommands.arg.ENTITIES -> {
-                long n = arg.get(JAVA_LONG, SoulCommands.CommandArg.entities + SoulCore.Items.len);
+            case HybridCommands.arg.TIME -> arg.get(JAVA_LONG, HybridCommands.CommandArg.integer) + "t";
+            case HybridCommands.arg.PLAYER,
+                    HybridCommands.arg.PLAYERS,
+                    HybridCommands.arg.ENTITY,
+                    HybridCommands.arg.ENTITIES -> {
+                long n = arg.get(JAVA_LONG, HybridCommands.CommandArg.entities + HybridCore.Items.len);
                 if (n == 1) {
-                    MemorySegment uuids = arg.get(ADDRESS, SoulCommands.CommandArg.entities + SoulCore.Items.ptr)
-                            .reinterpret(SoulCore.Uuid.SIZE);
+                    MemorySegment uuids = arg.get(ADDRESS, HybridCommands.CommandArg.entities + HybridCore.Items.ptr)
+                            .reinterpret(HybridCore.Uuid.SIZE);
                     UUID u = org.openbukkit.jvm.Native.uuid(uuids);
                     yield u.toString();
                 }
-                yield type == SoulCommands.arg.PLAYER || type == SoulCommands.arg.PLAYERS ? "@a" : "@e";
+                yield type == HybridCommands.arg.PLAYER || type == HybridCommands.arg.PLAYERS ? "@a" : "@e";
             }
-            case SoulCommands.arg.BLOCK_POS ->
-                arg.get(JAVA_INT, SoulCommands.CommandArg.pos + SoulCore.BlockPos.x) + " "
-                        + arg.get(JAVA_INT, SoulCommands.CommandArg.pos + SoulCore.BlockPos.y) + " "
-                        + arg.get(JAVA_INT, SoulCommands.CommandArg.pos + SoulCore.BlockPos.z);
-            case SoulCommands.arg.VEC3 ->
-                plain(arg.get(JAVA_DOUBLE, SoulCommands.CommandArg.vec + SoulCore.Vec3.x)) + " "
-                        + plain(arg.get(JAVA_DOUBLE, SoulCommands.CommandArg.vec + SoulCore.Vec3.y)) + " "
-                        + plain(arg.get(JAVA_DOUBLE, SoulCommands.CommandArg.vec + SoulCore.Vec3.z));
-            case SoulCommands.arg.ROTATION ->
-                plain(arg.get(JAVA_DOUBLE, SoulCommands.CommandArg.vec + SoulCore.Vec3.x)) + " "
-                        + plain(arg.get(JAVA_DOUBLE, SoulCommands.CommandArg.vec + SoulCore.Vec3.y));
-            default -> Events.str(arg, SoulCommands.CommandArg.text);
+            case HybridCommands.arg.BLOCK_POS ->
+                arg.get(JAVA_INT, HybridCommands.CommandArg.pos + HybridCore.BlockPos.x) + " "
+                        + arg.get(JAVA_INT, HybridCommands.CommandArg.pos + HybridCore.BlockPos.y) + " "
+                        + arg.get(JAVA_INT, HybridCommands.CommandArg.pos + HybridCore.BlockPos.z);
+            case HybridCommands.arg.VEC3 ->
+                plain(arg.get(JAVA_DOUBLE, HybridCommands.CommandArg.vec + HybridCore.Vec3.x)) + " "
+                        + plain(arg.get(JAVA_DOUBLE, HybridCommands.CommandArg.vec + HybridCore.Vec3.y)) + " "
+                        + plain(arg.get(JAVA_DOUBLE, HybridCommands.CommandArg.vec + HybridCore.Vec3.z));
+            case HybridCommands.arg.ROTATION ->
+                plain(arg.get(JAVA_DOUBLE, HybridCommands.CommandArg.vec + HybridCore.Vec3.x)) + " "
+                        + plain(arg.get(JAVA_DOUBLE, HybridCommands.CommandArg.vec + HybridCore.Vec3.y));
+            default -> Events.str(arg, HybridCommands.CommandArg.text);
         };
     }
 

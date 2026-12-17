@@ -8,7 +8,7 @@ import java.util.ArrayDeque;
  * Paper's keep-alive state of a connection, carried by {@code CommonListenerCookie} from one
  * packet listener to the next: when the last keep-alive went out and the average latency over the
  * last minute and the last five seconds. Plugins create one for the connection of a fake player
- * (NpcPlugin's NPC latency option builds its cookie with a new one). Soulshale's core measures the
+ * (NpcPlugin's NPC latency option builds its cookie with a new one). Hybrid's core measures the
  * real players' latency; this object only holds what is put into it.
  */
 public class KeepAlive {

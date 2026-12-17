@@ -5,7 +5,7 @@ with a C foreign function interface can host it. `embedding/` has what such a se
 
 | Path | What |
 |---|---|
-| `embedding/include/soulshale.h` | The C header of the interface, generated from its definition (never edit it) |
+| `embedding/include/hybrid.h` | The C header of the interface, generated from its definition (never edit it) |
 | `embedding/go/` | Go: package `openbukkit` on cgo, example host |
 | `embedding/csharp/` | C# (.NET 10): `OpenBukkit` on ClangSharp's P/Invoke bindings, example host |
 | `embedding/java/` | Java (FFM, Java 25+): `org.openbukkit.embed` on jextract's bindings, example host |
@@ -34,9 +34,9 @@ any removal or change against it.
 Every language does the same five things; the wrappers do the first three for you.
 
 1. **Open the library** (`plugins/openbukkit/native/<target>/`), call its exported
-   `soulshale_plugin_abi()` and check that the returned `SoulPluginInfo` has `abi_major` 1.
+   `hybrid_plugin_abi()` and check that the returned `SoulPluginInfo` has `abi_major` 1.
 2. **Hand it the root table** (`SoulHostRoot`): `interface` returns the table of an interface by
-   name and major version (`soulshale.players` 1, at least minor `min_minor`) or null,
+   name and major version (`hybrid.players` 1, at least minor `min_minor`) or null,
    `log` prints the plugin's messages, `last_error` tells the reason of this thread's last failed
    call.
 3. **Run the hooks**: `load(root, plugin_id)` once, `enable(ctx)` after the worlds exist,
@@ -60,7 +60,7 @@ return an error status.
 
 ## Examples
 
-Each example host offers `soulshale.lifecycle` with one function (`data_dir`), loads a plugin
+Each example host offers `hybrid.lifecycle` with one function (`data_dir`), loads a plugin
 library and runs its hooks. Run them all with `scripts/embedding.sh`; the lines below show the
 interesting part of each.
 
@@ -87,7 +87,7 @@ using var host = new Host((plugin, level, message) => Console.WriteLine(message)
 var lifecycle = host.Table<SoulLifecycle>();
 lifecycle->major = SOUL_LIFECYCLE_MAJOR;
 lifecycle->data_dir = &DataDir;
-host.Provide("soulshale.lifecycle", SOUL_LIFECYCLE_MAJOR, 0, lifecycle);
+host.Provide("hybrid.lifecycle", SOUL_LIFECYCLE_MAJOR, 0, lifecycle);
 var plugin = Plugin.Open(path);
 plugin.Load(host, 1);
 
@@ -103,10 +103,10 @@ libraries this way, but not yet the layer.
 ```java
 try (Host host = new Host((plugin, level, message) -> System.out.println(message))) {
     MemorySegment lifecycle = host.table(SoulLifecycle.layout());
-    SoulLifecycle.major(lifecycle, (short) soulshale_h.SOUL_LIFECYCLE_MAJOR());
+    SoulLifecycle.major(lifecycle, (short) hybrid_h.SOUL_LIFECYCLE_MAJOR());
     SoulLifecycle.data_dir(lifecycle, SoulLifecycle.data_dir.allocate(
             (plugin, out) -> Host.writeText(out, "plugins/hello/"), host.arena()));
-    host.provide("soulshale.lifecycle", (short) 1, (short) 0, lifecycle);
+    host.provide("hybrid.lifecycle", (short) 1, (short) 0, lifecycle);
     Plugin.open(Path.of(path)).load(host, 1);
 }
 ```
@@ -138,8 +138,8 @@ host.provide(abi.SOUL_LIFECYCLE_NAME, abi.SOUL_LIFECYCLE_MAJOR, 0, lifecycle);
 Plugin.open(path).load(host, 1);
 ```
 
-C and C++ servers include `embedding/include/soulshale.h` directly; Rust servers use the
-`soulshale-abi` and `soulshale-plugin-host` crates (see [Host the layer](hosting.md)).
+C and C++ servers include `embedding/include/hybrid.h` directly; Rust servers use the
+`hybrid-abi` and `hybrid-plugin-host` crates (see [Host the layer](hosting.md)).
 
 ## Conformance test
 
@@ -172,10 +172,10 @@ owner on a world's subject):
 
 ```sh
 cc -std=c11 -shared -fPIC -pthread -I embedding/include -DSOUL_TARGET='"x86_64-unknown-linux-gnu"' \
-    -o libsoulshale_host_conformance.so embedding/conformance/conformance.c
+    -o libhybrid_host_conformance.so embedding/conformance/conformance.c
 ```
 
-`SOULSHALE_CONFORMANCE_OUT` names the report file (else `conformance-report.txt` in the
+`HYBRID_CONFORMANCE_OUT` names the report file (else `conformance-report.txt` in the
 plugin's data folder). The plugin runs its cases in `load`, in `enable` and in two tasks it
 schedules (on the global owner and on the owner of the first listed world); then it writes
 `tasks finished`. Stop the server: `disable` writes the summary and the verdict. A host that
@@ -185,7 +185,7 @@ all of this (`EULA=true SERVER_CMD=<command that starts your server> scripts/con
 
 **Declare what you do not offer.** A function the host does not offer (no table for its
 interface, a table of an older minor, or `SOUL_STATUS_UNSUPPORTED`) fails the run unless the
-declaration names it. `SOULSHALE_CONFORMANCE_DECLARED` names the declaration files (separated
+declaration names it. `HYBRID_CONFORMANCE_DECLARED` names the declaration files (separated
 like `PATH`): one `interface.function` per line, `interface.*` for a whole interface, `#` starts
 a comment, and `!threads` when the host cannot take `[global]` calls from other threads while a
 callback of the plugin runs (the thread cases are then skipped). A declared function that does

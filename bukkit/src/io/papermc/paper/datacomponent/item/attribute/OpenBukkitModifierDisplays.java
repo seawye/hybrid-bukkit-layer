@@ -5,7 +5,7 @@ import net.kyori.adventure.text.ComponentLike;
 import org.openbukkit.VUseComponents;
 
 /**
- * The displays of attribute modifiers on Soulshale (found through {@link java.util.ServiceLoader};
+ * The displays of attribute modifiers on Hybrid (found through {@link java.util.ServiceLoader};
  * in the API's package, as the bridge is not public).
  */
 public final class OpenBukkitModifierDisplays implements AttributeModifierDisplayBridge {

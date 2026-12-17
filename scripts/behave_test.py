@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Behaviour comparison: what the Bukkit/Paper API delivers on Soulshale against real Paper (the
+"""Behaviour comparison: what the Bukkit/Paper API delivers on Hybrid against real Paper (the
 build of nms/paper.txt). A side whose server does not start or whose bots do not join makes the
 run fail (exit 1).
 
-Started by scripts/behave-test.sh. A Paper and a Soulshale server (profile paper) run side by side,
+Started by scripts/behave-test.sh. A Paper and a Hybrid server (profile paper) run side by side,
 each with the measurement plugin OpenBukkitBehave (examples/behave) and two bots. Phases:
 
 1. Scenarios (scripts/behave_scenarios.py): from the same reset state, bot actions and API calls;
@@ -79,7 +79,7 @@ IGNORE_CALLS = {
     r"\.(getChunkSnapshot|getChunksTasks|getLoadedChunks|getChunkCount|getEntityCount|getTileEntityCount|getTickableTileEntityCount|getPlayerCount|getEntities|getLivingEntities|getPluginChunkTickets|getEntitiesByClass|getForceLoadedChunks)\(": "chunks and entities outside the test area",
 }
 
-# Known differences that are not gaps of Soulshale: randomness of Vanilla, artefacts of the bots
+# Known differences that are not gaps of Hybrid: randomness of Vanilla, artefacts of the bots
 # and of the harness, faults of Paper. Their events are left out of both recordings before the
 # comparison; where the left-out events differ the scenario gets a "known" entry with the reason,
 # which is not counted.
@@ -128,7 +128,7 @@ KNOWN_EVENTS = [
     (r"^break-survival-exp$", lambda e: e.get("ev") == "EntityTargetLivingEntityEvent"
      and e.get("f", {}).get("getEntityType") == "EXPERIENCE_ORB",
      "Paper handles the bot's dig packet after the world's entities ticked (its equipment and slot events come "
-     "first); Vanilla and Soulshale handle packets at the start of the tick, before the new orbs tick"),
+     "first); Vanilla and Hybrid handle packets at the start of the tick, before the new orbs tick"),
     (r"^spread-grass$", lambda e: e.get("ev") == "BlockSpreadEvent",
      "a grass block's random tick tries random spots around it (Vanilla's random): where it spreads is random"),
     (r"^slime$", lambda e: e.get("ev", "").startswith("Slime")
@@ -155,8 +155,8 @@ UNORDERED_KNOWN = (RANDOM_DROPS | {"advancement"},
                    re.compile(r'"getCriterion": "(has_|get_)'),
                    "inventory criteria that a random pickup of drops granted (in this or an earlier scenario)")
 # Each server's own commands in the command list a player gets: Paper's, Spigot's and spark's,
-# Soulshale's and its layer's.
-OWN_COMMANDS = re.compile(r"^((paper|spigot|spark|soulshale)(:.*)?|restart|soul|vjvm)$")
+# Hybrid's and its layer's.
+OWN_COMMANDS = re.compile(r"^((paper|spigot|spark|hybrid)(:.*)?|restart|soul|vjvm)$")
 # Fields whose value has a random part: compared without it.
 KNOWN_FIELDS = {
     r"^ProjectileLaunchEvent!?\.getLocation$": "a thrown projectile's direction has Vanilla's random spread",
@@ -198,7 +198,7 @@ def split_known(name, a, b):
             ea, eb = [e for e in ea if not pred(e)], [e for e in eb if not pred(e)]
         if json.dumps(ka, sort_keys=True) != json.dumps(kb, sort_keys=True):
             known.append({"kind": "known", "why": why, "paper": [ev_key(e) for e in ka][:20],
-                          "soulshale": [ev_key(e) for e in kb][:20]})
+                          "hybrid": [ev_key(e) for e in kb][:20]})
     return dict(a, events=ea), dict(b, events=eb), known
 
 
@@ -513,7 +513,7 @@ def compare_events(a, b):
     out = []
     if not isinstance(a, dict) or not isinstance(b, dict) or "events" not in a or "events" not in b:
         return [{"kind": "error", "paper": a if not isinstance(a, dict) else a.get("error"),
-                 "soulshale": b if not isinstance(b, dict) else b.get("error")}] if a != b else []
+                 "hybrid": b if not isinstance(b, dict) else b.get("error")}] if a != b else []
     sync_a = [e for e in a["events"] if not e.get("async") and e.get("ev") not in UNORDERED]
     sync_b = [e for e in b["events"] if not e.get("async") and e.get("ev") not in UNORDERED]
     unordered_a = sorted(ev_key(e) + " " + json.dumps(e.get("f"), sort_keys=True) for e in a["events"] if e.get("ev") in UNORDERED)
@@ -523,7 +523,7 @@ def compare_events(a, b):
         names, criteria, why = UNORDERED_KNOWN
         if SCENARIO in names and all(criteria.search(x) or "PlayerAdvancementDoneEvent" in x
                                      or "PlayerRecipeDiscoverEvent" in x for x in missing + extra):
-            out.append({"kind": "known", "why": why, "paper": missing[:20], "soulshale": extra[:20]})
+            out.append({"kind": "known", "why": why, "paper": missing[:20], "hybrid": extra[:20]})
         else:
             out.append({"kind": "unordered", "missing": missing[:20], "extra": extra[:20]})
     async_a = sorted(ev_key(e) for e in a["events"] if e.get("async"))
@@ -542,7 +542,7 @@ def compare_events(a, b):
             if j2 > j1:
                 out.append({"kind": "extra", "events": kb[j1:j2]})
     if async_a != async_b:
-        out.append({"kind": "async", "paper": async_a, "soulshale": async_b})
+        out.append({"kind": "async", "paper": async_a, "hybrid": async_b})
         # Field values of the async events of the same type.
         for name in sorted(set(async_a) & set(async_b)):
             ea = next(e for e in a["events"] if e.get("async") and ev_key(e) == name)
@@ -562,9 +562,9 @@ def compare_events(a, b):
     for x, y in zip(ia, ib):
         if x != y and not ignored_call(x.get("call", "")):
             out.append({"kind": "inside", "call": x.get("call"), "args": x.get("args"), "paper": x.get("r"),
-                        "soulshale": y.get("r")})
+                        "hybrid": y.get("r")})
     if len(ia) != len(ib):
-        out.append({"kind": "inside-count", "paper": len(ia), "soulshale": len(ib)})
+        out.append({"kind": "inside-count", "paper": len(ia), "hybrid": len(ib)})
     return out
 
 
@@ -608,13 +608,13 @@ def compare_calls(a, b, label=""):
     """Per call of an API battery or a seed: the differing calls (first ones of a segment marked)."""
     out = []
     if not isinstance(a, list) or not isinstance(b, list):
-        return [{"call": "_answer", "paper": a, "soulshale": b}] if a != b else []
+        return [{"call": "_answer", "paper": a, "hybrid": b}] if a != b else []
     diverged = set()
     for x, y in zip(a, b):
         if not isinstance(x, dict) or not isinstance(y, dict):
             continue
         if x.get("call") != y.get("call") or x.get("args") != y.get("args"):
-            out.append({"call": x.get("call"), "paper": "different call sequence", "soulshale": y.get("call")})
+            out.append({"call": x.get("call"), "paper": "different call sequence", "hybrid": y.get("call")})
             break
         if ignored_call(x["call"], label):
             continue
@@ -626,11 +626,11 @@ def compare_calls(a, b, label=""):
             x, y = dict(x, r=sorted(x["r"], key=json.dumps)), dict(y, r=sorted(y["r"], key=json.dumps))
         if label.startswith("fuzz:") and x.get("i") == 0 and x.get("ev") != y.get("ev"):
             # what the ticks before a run did lands on its first call
-            out.append({"kind": "known", "why": FUZZ_START_WHY, "paper": x.get("ev"), "soulshale": y.get("ev")})
+            out.append({"kind": "known", "why": FUZZ_START_WHY, "paper": x.get("ev"), "hybrid": y.get("ev")})
             x, y = dict(x, ev=None), dict(y, ev=None)
         if x.get("r") != y.get("r") or x.get("ev") != y.get("ev"):
             seg = x.get("i", 0) // 25 if "i" in x else None
-            d = {"call": x["call"], "args": x.get("args"), "paper": x.get("r"), "soulshale": y.get("r")}
+            d = {"call": x["call"], "args": x.get("args"), "paper": x.get("r"), "hybrid": y.get("r")}
             if y.get("why"):
                 d["why"] = y["why"]
             if x.get("ev") != y.get("ev"):
@@ -642,7 +642,7 @@ def compare_calls(a, b, label=""):
                 diverged.add(seg)
             out.append(d)
     if len(a) != len(b):
-        out.append({"call": "_count", "paper": len(a), "soulshale": len(b)})
+        out.append({"call": "_count", "paper": len(a), "hybrid": len(b)})
     return out
 
 
@@ -681,7 +681,7 @@ def compare(paper, soul):
                     and "events" in b:
                 # Paper's side of the last scenario: the kicked bot's server leaves the command unanswered
                 d = [{"kind": "known", "why": "Paper answers the measurement plugin no more after the kick of the last "
-                      "scenario (a fault on Paper's side of the harness)", "paper": [], "soulshale": []}]
+                      "scenario (a fault on Paper's side of the harness)", "paper": [], "hybrid": []}]
             else:
                 d = known + compare_events(a, b)
             STARTUP = False
@@ -732,23 +732,23 @@ def report(args, paper, soul, diffs):
         "events_recorded_paper": events_compared,
         "event_types_registered": cov.get("events_registered"),
         "event_types_seen_paper": len(cov.get("events_seen", [])),
-        "event_types_seen_soulshale": len(scov.get("events_seen", [])),
+        "event_types_seen_hybrid": len(scov.get("events_seen", [])),
         "api_methods": cov.get("methods"), "api_methods_callable": cov.get("callable"),
         "api_methods_covered": cov.get("covered"), "api_calls": calls,
         "api_signatures_differing": len(by_call),
-        "paper_error": paper.error, "soulshale_error": soul.error,
+        "paper_error": paper.error, "hybrid_error": soul.error,
     }
     with open(os.path.join(args.out, "report.json"), "w") as fh:
-        json.dump({"summary": summary, "diffs": diffs, "paper": paper.results, "soulshale": soul.results,
-                   "paper_errors": paper.errors, "soulshale_errors": soul.errors}, fh, indent=1, ensure_ascii=False)
-    lines = [f"# Behaviour comparison (Paper {args.paper_version} vs. Soulshale)", "",
+        json.dump({"summary": summary, "diffs": diffs, "paper": paper.results, "hybrid": soul.results,
+                   "paper_errors": paper.errors, "hybrid_errors": soul.errors}, fh, indent=1, ensure_ascii=False)
+    lines = [f"# Behaviour comparison (Paper {args.paper_version} vs. Hybrid)", "",
              ", ".join(f"{k}: {v}" for k, v in summary.items() if v is not None), "",
              "## API calls that differ (by method, most first)", "",
-             "| Method | Differences | First in segment | Example (args → Paper / Soulshale) |", "|---|---|---|---|"]
+             "| Method | Differences | First in segment | Example (args → Paper / Hybrid) |", "|---|---|---|---|"]
     for key, items in sorted(by_call.items(), key=lambda kv: (-sum(1 for _, d in kv[1] if d.get("first", True)), kv[0])):
         d = items[0][1]
         lines.append(f"| {key} | {len(items)} | {sum(1 for _, x in items if x.get('first', True))} | "
-                     f"{short(d.get('args'), 120)} → {short(d.get('paper'), 160)} / {short(d.get('soulshale'), 160)} |")
+                     f"{short(d.get('args'), 120)} → {short(d.get('paper'), 160)} / {short(d.get('hybrid'), 160)} |")
     lines += ["", "## Scenarios", ""]
     for name in differing:
         lines.append(f"### {name}")
@@ -762,12 +762,12 @@ def report(args, paper, soul, diffs):
                     lines.append(f"- {x['kind']}: {short({k: v for k, v in x.items() if k != 'kind'}, 1200)}")
             elif part == "state":
                 for k, (x, y) in d.items():
-                    lines.append(f"- state {k}: Paper `{short(x, 600)}` / Soulshale `{short(y, 600)}`")
+                    lines.append(f"- state {k}: Paper `{short(x, 600)}` / Hybrid `{short(y, 600)}`")
             else:
                 lines.append(f"- {part}: {short(d, 1500)}")
         lines.append("")
     lines += ["## Errors in the logs", "", "Paper:", ""] + [f"- `{short(e, 300)}`" for e in paper.errors] + \
-             ["", "Soulshale:", ""] + [f"- `{short(e, 300)}`" for e in soul.errors]
+             ["", "Hybrid:", ""] + [f"- `{short(e, 300)}`" for e in soul.errors]
     with open(os.path.join(args.out, "report.md"), "w") as fh:
         fh.write("\n".join(lines) + "\n")
     print(json.dumps(summary))
@@ -804,25 +804,25 @@ def main():
         wanted = set(args.only.split(","))
         scenarios = [s for s in scenarios if s["name"] in wanted]
     args.paper_template = st.paper_template(args)
-    args.soulshale_template = st.soulshale_template(args)
+    args.hybrid_template = st.hybrid_template(args)
     if args.mojang:
-        # Soulshale keeps Mojang's jar for plugins (the layer's English texts) in its cache.
+        # Hybrid keeps Mojang's jar for plugins (the layer's English texts) in its cache.
         sha = os.path.basename(os.path.dirname(args.mojang[1]))
-        kept = os.path.join(args.soulshale_template, "cache", "vanilla", f"server-{sha}.jar")
+        kept = os.path.join(args.hybrid_template, "cache", "vanilla", f"server-{sha}.jar")
         if os.path.isdir(os.path.dirname(kept)) and not os.path.exists(kept):
             shutil.copy2(args.mojang[1], kept)
     if args.preload:
         # The test servers and bots only, not the downloads of the templates above.
         os.environ["LD_PRELOAD"] = args.preload
     paper = Side("paper", args, args.port)
-    soul = Side("soulshale", args, args.port + 1)
+    soul = Side("hybrid", args, args.port + 1)
     threads = [threading.Thread(target=run_side, args=(s, args, scenarios)) for s in (paper, soul)]
     for t in threads:
         t.start()
     for t in threads:
         t.join()
     report(args, paper, soul, compare(paper, soul))
-    failed = [f"{name} run failed: {side.error}" for name, side in (("Paper", paper), ("Soulshale", soul)) if side.error]
+    failed = [f"{name} run failed: {side.error}" for name, side in (("Paper", paper), ("Hybrid", soul)) if side.error]
     if failed:
         sys.exit("FAILED: " + "; ".join(failed))
 

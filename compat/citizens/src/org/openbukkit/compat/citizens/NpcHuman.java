@@ -19,7 +19,7 @@ import org.openbukkit.VWorld;
 import org.openbukkit.abi.*;
 
 /**
- * A Citizens player NPC: Soulshale's player NPC (a mannequin that clients see as a player with
+ * A Citizens player NPC: Hybrid's player NPC (a mannequin that clients see as a player with
  * the NPC's game profile), as a Bukkit {@code Player} that is not online. Its skin is the
  * profile's {@code textures} property.
  */
@@ -165,11 +165,11 @@ public abstract class NpcHuman extends NpcMob implements SkinnableEntity, Invent
 
     @Override
     public boolean isSneaking() {
-        return Bridge.property(this, SoulEntities.prop.POSE, 0) == 5;
+        return Bridge.property(this, HybridEntities.prop.POSE, 0) == 5;
     }
 
     public void setSneaking(boolean sneak) {
-        Npcs.set(this, SoulEntities.prop.POSE, sneak ? 5 : 0);
+        Npcs.set(this, HybridEntities.prop.POSE, sneak ? 5 : 0);
     }
 
     public boolean isSprinting() {
@@ -191,7 +191,7 @@ public abstract class NpcHuman extends NpcMob implements SkinnableEntity, Invent
     public void setAllowFlight(boolean flight) {}
 
     public boolean isSleeping() {
-        return Bridge.property(this, SoulEntities.prop.POSE, 0) == 2;
+        return Bridge.property(this, HybridEntities.prop.POSE, 0) == 2;
     }
 
     public boolean isBlocking() {

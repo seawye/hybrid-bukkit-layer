@@ -7,7 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 /**
  * Network ids of entities that exist only in plugins' packets. Mojang's code and plugins take
  * them from {@code ServerLevel.ENTITY_COUNTER} (plugins also read that field directly), so the
- * counter is moved into a block of ids reserved from Soulshale's own counter; when most of a
+ * counter is moved into a block of ids reserved from Hybrid's own counter; when most of a
  * block is used, the next is reserved. Checked before every packet a plugin sends and whenever
  * the shadow level hands out an id.
  */

@@ -31,7 +31,7 @@ final class VPotionBrewer implements org.bukkit.potion.PotionBrewer {
 
     @Override
     public synchronized void addPotionMix(io.papermc.paper.potion.PotionMix mix) {
-        if (org.openbukkit.abi.SoulRecipes.hostMinor() < 4) {
+        if (org.openbukkit.abi.HybridRecipes.hostMinor() < 4) {
             throw new UnsupportedOperationException("Potion mixes require recipes 1.4");
         }
         if (!VRecipes.add(new Mix(mix))) throw new IllegalArgumentException("Duplicate recipe " + mix.getKey());

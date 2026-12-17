@@ -57,10 +57,10 @@ import net.minecraft.world.level.storage.PlayerDataStorage;
 import net.minecraft.world.level.validation.DirectoryValidator;
 
 /**
- * NMS mode: Mojang's real classes on top of Soulshale, without a second simulation. Two steps:
- * {@link #bootstrap} (Mojang's built-in registries; no server needed, may run while Soulshale
+ * NMS mode: Mojang's real classes on top of Hybrid, without a second simulation. Two steps:
+ * {@link #bootstrap} (Mojang's built-in registries; no server needed, may run while Hybrid
  * starts) and {@link #start} (the data-driven registries and tags from the same data packs
- * Soulshale loaded, a consistency check against Soulshale's registries, the shadow
+ * Hybrid loaded, a consistency check against Hybrid's registries, the shadow
  * {@code MinecraftServer} with a {@code ServerLevel} per world). Players and entities are
  * {@link Mirrors}; effects go through {@link NmsHost}.
  */
@@ -107,11 +107,11 @@ public final class Nms {
 
     /**
      * Loads the data-driven registries from the world's data packs, checks them against
-     * Soulshale's and creates the shadow server and its levels.
+     * Hybrid's and creates the shadow server and its levels.
      *
      * @param datapacks the world's {@code datapacks} folder
      * @param packs the selected pack ids in load order (as in {@code level.dat})
-     * @return the differences to Soulshale's registries; empty when consistent (only then the
+     * @return the differences to Hybrid's registries; empty when consistent (only then the
      *     shadow server exists)
      */
     public static synchronized List<String> start(Path datapacks, List<String> packs) throws Exception {
@@ -202,7 +202,7 @@ public final class Nms {
         Fields.set(players, PlayerList.class, "registries", layers);
         Fields.set(s, MinecraftServer.class, "playerList", players);
         // Plugins list the saved players by the folder of PlayerList.playerIo (Paper's getPlayerDir())
-        // and load and save offline players through it (Soulshale's files, ShadowPlayerIo).
+        // and load and save offline players through it (Hybrid's files, ShadowPlayerIo).
         PlayerDataStorage io = Fields.allocate(ShadowPlayerIo.class);
         java.io.File playerDir = host.playerDataDir();
         if (playerDir != null) {
@@ -284,7 +284,7 @@ public final class Nms {
 
     /**
      * Paper's chat type {@code minecraft:raw} (the content alone), after the data packs' chat
-     * types: Soulshale's {@code paper} profile sends plugin-formatted chat lines with it at that
+     * types: Hybrid's {@code paper} profile sends plugin-formatted chat lines with it at that
      * network id, and plugins that read chat packets (InteractiveChat) decode them through these
      * registries. Without that profile no packet names it.
      */
@@ -320,14 +320,14 @@ public final class Nms {
         }
     }
 
-    /** Differences between Mojang's registries and Soulshale's (network ids must be equal). */
+    /** Differences between Mojang's registries and Hybrid's (network ids must be equal). */
     @SuppressWarnings("unchecked")
     private static List<String> check() {
         List<String> differences = new ArrayList<>();
         for (RegistryAccess.RegistryEntry<?> entry : registries.registries().toList()) {
             Registry<?> registry = entry.value();
             if (registry.key().equals(Registries.LEVEL_STEM)) {
-                // the baked dimensions of the world preset; Soulshale lists the data packs' only
+                // the baked dimensions of the world preset; Hybrid lists the data packs' only
                 continue;
             }
             String name = registry.key().identifier().toString();
@@ -401,7 +401,7 @@ public final class Nms {
         return server;
     }
 
-    /** {@code PlayerList.playerIo}: player data files through Soulshale ({@link ShadowPlayerIo}). */
+    /** {@code PlayerList.playerIo}: player data files through Hybrid ({@link ShadowPlayerIo}). */
     public static PlayerDataStorage playerIo() {
         return playerIo;
     }
@@ -496,7 +496,7 @@ public final class Nms {
     }
 
     /**
-     * The wire body (packet id and fields) of one of Mojang's play packets, as Soulshale's
+     * The wire body (packet id and fields) of one of Mojang's play packets, as Hybrid's
      * protocol carries it ({@code PacketContainer.fromPacket}); null before the start or for a
      * packet the play protocol cannot encode.
      */
@@ -525,7 +525,7 @@ public final class Nms {
         return host.maxPlayers();
     }
 
-    /** The shadow level of a dimension (created for a world Soulshale loaded later). */
+    /** The shadow level of a dimension (created for a world Hybrid loaded later). */
     public static ShadowLevel level(String dimension) {
         ShadowLevel level = LEVELS.get(dimension);
         if (level != null) {
@@ -550,7 +550,7 @@ public final class Nms {
     }
 
     /**
-     * Forgets the shadow level of a world Soulshale unloaded ({@code MinecraftServer.removeLevel}):
+     * Forgets the shadow level of a world Hybrid unloaded ({@code MinecraftServer.removeLevel}):
      * a world created again later gets a new one.
      */
     @SuppressWarnings("unchecked")
@@ -562,7 +562,7 @@ public final class Nms {
         }
     }
 
-    /** A loaded chunk of a world's shadow level ({@code CraftChunk.getHandle}); null when Soulshale has not loaded it. */
+    /** A loaded chunk of a world's shadow level ({@code CraftChunk.getHandle}); null when Hybrid has not loaded it. */
     public static net.minecraft.world.level.chunk.LevelChunk chunk(String dimension, int x, int z) {
         return ShadowChunk.of(level(dimension), x, z);
     }

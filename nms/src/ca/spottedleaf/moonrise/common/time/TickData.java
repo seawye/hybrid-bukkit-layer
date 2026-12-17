@@ -4,7 +4,7 @@ package ca.spottedleaf.moonrise.common.time;
 /**
  * The tick time statistics of one interval that Paper keeps on its server
  * ({@code MinecraftServer.tickTimes5s}, ...), which tick monitors such as TabTPS read. The values
- * are Soulshale's measured durations of its last ticks (at most 100); without them every tick of
+ * are Hybrid's measured durations of its last ticks (at most 100); without them every tick of
  * the interval shows the average tick time.
  */
 public final class TickData {

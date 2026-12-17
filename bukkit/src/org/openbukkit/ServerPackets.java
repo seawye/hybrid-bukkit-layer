@@ -90,8 +90,8 @@ final class ServerPackets {
     static void install(Set<String> referred) {
         if (referred.contains("org/bukkit/event/player/PlayerCommandSendEvent") || referred.contains(SEND_COMMANDS)) {
             listen(
-                    SoulNetwork.packet_state.PLAY,
-                    SoulNetwork.packet_direction.CLIENTBOUND,
+                    HybridNetwork.packet_state.PLAY,
+                    HybridNetwork.packet_direction.CLIENTBOUND,
                     "minecraft:commands",
                     ServerPackets::commands);
         }
@@ -99,29 +99,29 @@ final class ServerPackets {
         recordTracked = referred.contains(UNTRACK);
         if (track || recordTracked) {
             listen(
-                    SoulNetwork.packet_state.PLAY,
-                    SoulNetwork.packet_direction.CLIENTBOUND,
+                    HybridNetwork.packet_state.PLAY,
+                    HybridNetwork.packet_direction.CLIENTBOUND,
                     "minecraft:add_entity",
                     ServerPackets::track);
         }
         if (recordTracked) {
             listen(
-                    SoulNetwork.packet_state.PLAY,
-                    SoulNetwork.packet_direction.CLIENTBOUND,
+                    HybridNetwork.packet_state.PLAY,
+                    HybridNetwork.packet_direction.CLIENTBOUND,
                     "minecraft:remove_entities",
                     ServerPackets::untrack);
         }
         if (referred.contains(CONDUCT)) {
             listen(
-                    SoulNetwork.packet_state.CONFIGURATION,
-                    SoulNetwork.packet_direction.CLIENTBOUND,
+                    HybridNetwork.packet_state.CONFIGURATION,
+                    HybridNetwork.packet_direction.CLIENTBOUND,
                     "minecraft:code_of_conduct",
                     ServerPackets::conduct);
         }
         if (referred.contains(RECONFIGURE)) {
             listen(
-                    SoulNetwork.packet_state.PLAY,
-                    SoulNetwork.packet_direction.SERVERBOUND,
+                    HybridNetwork.packet_state.PLAY,
+                    HybridNetwork.packet_direction.SERVERBOUND,
                     "minecraft:configuration_acknowledged",
                     ServerPackets::reconfigured);
             reconfigureListened = true;
@@ -134,13 +134,13 @@ final class ServerPackets {
                 // The server's own ping event where it has one, else the status packets.
                 && !(ServerPing.supported() && ServerPing.subscribe())) {
             listen(
-                    SoulNetwork.packet_state.HANDSHAKE,
-                    SoulNetwork.packet_direction.SERVERBOUND,
+                    HybridNetwork.packet_state.HANDSHAKE,
+                    HybridNetwork.packet_direction.SERVERBOUND,
                     "minecraft:intention",
                     ServerPackets::hello);
             listen(
-                    SoulNetwork.packet_state.STATUS,
-                    SoulNetwork.packet_direction.CLIENTBOUND,
+                    HybridNetwork.packet_state.STATUS,
+                    HybridNetwork.packet_direction.CLIENTBOUND,
                     "minecraft:status_response",
                     ServerPackets::status);
         }
@@ -149,31 +149,31 @@ final class ServerPackets {
     static void listen(int state, int direction, String name, Handler handler) {
         var s = Native.scratch();
         MemorySegment idOut = s.alloc(4);
-        if (SoulNetwork.packet_id(Native.plugin, state, direction, s.str(name), idOut) != SoulCore.status.OK) {
+        if (HybridNetwork.packet_id(Native.plugin, state, direction, s.str(name), idOut) != HybridCore.status.OK) {
             Native.log(
-                    SoulCore.log_level.WARN,
+                    HybridCore.log_level.WARN,
                     "The server has no packet " + name + "; its Bukkit event is not delivered");
             return;
         }
         int id = idOut.get(JAVA_INT, 0);
         HANDLERS.add(handler);
-        MemorySegment spec = s.alloc(SoulNetwork.PacketSpec.SIZE);
+        MemorySegment spec = s.alloc(HybridNetwork.PacketSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, SoulNetwork.PacketSpec.size, (int) SoulNetwork.PacketSpec.SIZE);
-        spec.set(JAVA_INT, SoulNetwork.PacketSpec.direction, direction);
-        spec.set(JAVA_INT, SoulNetwork.PacketSpec.state, state);
-        spec.set(JAVA_INT, SoulNetwork.PacketSpec.id, id);
-        spec.set(JAVA_INT, SoulNetwork.PacketSpec.priority, SoulCore.priority.NORMAL);
-        spec.set(JAVA_INT, SoulNetwork.PacketSpec.flags, 0);
+        spec.set(JAVA_INT, HybridNetwork.PacketSpec.size, (int) HybridNetwork.PacketSpec.SIZE);
+        spec.set(JAVA_INT, HybridNetwork.PacketSpec.direction, direction);
+        spec.set(JAVA_INT, HybridNetwork.PacketSpec.state, state);
+        spec.set(JAVA_INT, HybridNetwork.PacketSpec.id, id);
+        spec.set(JAVA_INT, HybridNetwork.PacketSpec.priority, HybridCore.priority.NORMAL);
+        spec.set(JAVA_INT, HybridNetwork.PacketSpec.flags, 0);
         spec.set(
                 ADDRESS,
-                SoulNetwork.PacketSpec.run,
-                Native.upcall(ServerPackets.class, "run", SoulNetwork.Fn.PacketFn));
-        spec.set(ADDRESS, SoulNetwork.PacketSpec.drop, MemorySegment.NULL);
-        spec.set(ADDRESS, SoulNetwork.PacketSpec.user, MemorySegment.ofAddress(HANDLERS.size()));
-        int status = SoulNetwork.subscribe(Native.plugin, spec, s.alloc(8));
-        if (status != SoulCore.status.OK) {
-            Native.log(SoulCore.log_level.ERROR, "Could not listen to " + name + " (status " + status + ")");
+                HybridNetwork.PacketSpec.run,
+                Native.upcall(ServerPackets.class, "run", HybridNetwork.Fn.PacketFn));
+        spec.set(ADDRESS, HybridNetwork.PacketSpec.drop, MemorySegment.NULL);
+        spec.set(ADDRESS, HybridNetwork.PacketSpec.user, MemorySegment.ofAddress(HANDLERS.size()));
+        int status = HybridNetwork.subscribe(Native.plugin, spec, s.alloc(8));
+        if (status != HybridCore.status.OK) {
+            Native.log(HybridCore.log_level.ERROR, "Could not listen to " + name + " (status " + status + ")");
         }
     }
 
@@ -185,53 +185,53 @@ final class ServerPackets {
         try {
             int index = (int) user.address() - 1;
             if (index < 0 || index >= HANDLERS.size()) {
-                return SoulCore.status.OK;
+                return HybridCore.status.OK;
             }
-            MemorySegment ev = event.reinterpret(SoulNetwork.PacketEvent.SIZE);
-            if (ev.get(JAVA_INT, SoulNetwork.PacketEvent.cancelled) != 0) {
-                return SoulCore.status.OK;
+            MemorySegment ev = event.reinterpret(HybridNetwork.PacketEvent.SIZE);
+            if (ev.get(JAVA_INT, HybridNetwork.PacketEvent.cancelled) != 0) {
+                return HybridCore.status.OK;
             }
-            long len = ev.get(JAVA_LONG, SoulNetwork.PacketEvent.body + SoulCore.Bytes.len);
-            byte[] body = ev.get(ADDRESS, SoulNetwork.PacketEvent.body + SoulCore.Bytes.ptr)
+            long len = ev.get(JAVA_LONG, HybridNetwork.PacketEvent.body + HybridCore.Bytes.len);
+            byte[] body = ev.get(ADDRESS, HybridNetwork.PacketEvent.body + HybridCore.Bytes.ptr)
                     .reinterpret(len)
                     .toArray(JAVA_BYTE);
-            UUID player = Native.uuid(ev.asSlice(SoulNetwork.PacketEvent.player, SoulCore.Uuid.SIZE));
-            long connection = ev.get(JAVA_LONG, SoulNetwork.PacketEvent.connection);
-            String address = Native.string(ev.asSlice(SoulNetwork.PacketEvent.address, SoulCore.Str.SIZE));
+            UUID player = Native.uuid(ev.asSlice(HybridNetwork.PacketEvent.player, HybridCore.Uuid.SIZE));
+            long connection = ev.get(JAVA_LONG, HybridNetwork.PacketEvent.connection);
+            String address = Native.string(ev.asSlice(HybridNetwork.PacketEvent.address, HybridCore.Str.SIZE));
             byte[] out = HANDLERS.get(index).handle(connection, player, address, body);
             if (out == CANCEL) {
-                ev.set(JAVA_INT, SoulNetwork.PacketEvent.cancelled, 1);
+                ev.set(JAVA_INT, HybridNetwork.PacketEvent.cancelled, 1);
             } else if (out != null) {
                 replace(ev, out);
             }
         } catch (Throwable t) {
-            RepeatedErrors.log(SoulCore.log_level.ERROR, "A Bukkit network event failed", t);
+            RepeatedErrors.log(HybridCore.log_level.ERROR, "A Bukkit network event failed", t);
         } finally {
             Ctx.set(previous);
             Native.epoch++;
         }
-        return SoulCore.status.OK;
+        return HybridCore.status.OK;
     }
 
     static void replace(MemorySegment ev, byte[] body) throws Throwable {
-        MemorySegment out = ev.get(ADDRESS, SoulNetwork.PacketEvent.out).reinterpret(SoulNetwork.PacketOut.SIZE);
-        long fn = out.get(ADDRESS, SoulNetwork.PacketOut.set).address();
+        MemorySegment out = ev.get(ADDRESS, HybridNetwork.PacketEvent.out).reinterpret(HybridNetwork.PacketOut.SIZE);
+        long fn = out.get(ADDRESS, HybridNetwork.PacketOut.set).address();
         SetBody cached = setBody;
         if (cached == null || cached.address != fn) {
             cached = new SetBody(
-                    fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), SoulNetwork.Fn.PacketSetFn));
+                    fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), HybridNetwork.Fn.PacketSetFn));
             setBody = cached;
         }
         MethodHandle set = cached.handle;
         var s = Native.scratch();
         MemorySegment data = s.alloc(Math.max(body.length, 1));
         MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
-        MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
-        bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
-        bytes.set(JAVA_LONG, SoulCore.Bytes.len, body.length);
-        int status = (int) set.invokeExact(out.get(ADDRESS, SoulNetwork.PacketOut.state), bytes);
-        if (status != SoulCore.status.OK) {
-            Native.log(SoulCore.log_level.WARN, "The server refused a changed packet (status " + status + ")");
+        MemorySegment bytes = s.alloc(HybridCore.Bytes.SIZE);
+        bytes.set(ADDRESS, HybridCore.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, HybridCore.Bytes.len, body.length);
+        int status = (int) set.invokeExact(out.get(ADDRESS, HybridNetwork.PacketOut.state), bytes);
+        if (status != HybridCore.status.OK) {
+            Native.log(HybridCore.log_level.WARN, "The server refused a changed packet (status " + status + ")");
         }
     }
 
@@ -242,29 +242,29 @@ final class ServerPackets {
      * false where the server cannot (not a clientbound play packet).
      */
     static boolean insert(MemorySegment ev, boolean after, byte[] body) {
-        MemorySegment out = ev.get(ADDRESS, SoulNetwork.PacketEvent.out).reinterpret(SoulNetwork.PacketOut.SIZE);
-        long fn = out.get(ADDRESS, SoulNetwork.PacketOut.insert).address();
+        MemorySegment out = ev.get(ADDRESS, HybridNetwork.PacketEvent.out).reinterpret(HybridNetwork.PacketOut.SIZE);
+        long fn = out.get(ADDRESS, HybridNetwork.PacketOut.insert).address();
         if (fn == 0) {
             return false;
         }
         SetBody cached = insertBody;
         if (cached == null || cached.address != fn) {
             cached = new SetBody(
-                    fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), SoulNetwork.Fn.PacketInsertFn));
+                    fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), HybridNetwork.Fn.PacketInsertFn));
             insertBody = cached;
         }
         var s = Native.scratch();
         MemorySegment data = s.alloc(Math.max(body.length, 1));
         MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
-        MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
-        bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
-        bytes.set(JAVA_LONG, SoulCore.Bytes.len, body.length);
+        MemorySegment bytes = s.alloc(HybridCore.Bytes.SIZE);
+        bytes.set(ADDRESS, HybridCore.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, HybridCore.Bytes.len, body.length);
         try {
             return (int) cached.handle.invokeExact(
-                            out.get(ADDRESS, SoulNetwork.PacketOut.state),
-                            after ? SoulNetwork.packet_place.AFTER : SoulNetwork.packet_place.BEFORE,
+                            out.get(ADDRESS, HybridNetwork.PacketOut.state),
+                            after ? HybridNetwork.packet_place.AFTER : HybridNetwork.packet_place.BEFORE,
                             bytes)
-                    == SoulCore.status.OK;
+                    == HybridCore.status.OK;
         } catch (Throwable t) {
             return false;
         }
@@ -412,9 +412,9 @@ final class ServerPackets {
 
     /** Releases the layer's hold on a connection sent back to configuration: the client joins again. */
     static void releaseReconfiguration(long connection) {
-        if (!Native.table(SoulNetwork.NAME, SoulNetwork.MAJOR, 1).equals(MemorySegment.NULL)) {
+        if (!Native.table(HybridNetwork.NAME, HybridNetwork.MAJOR, 1).equals(MemorySegment.NULL)) {
             // NOT_FOUND: the client left meanwhile; a second release changes nothing.
-            SoulNetwork.release_configuration(Native.plugin, connection);
+            HybridNetwork.release_configuration(Native.plugin, connection);
         }
     }
 
@@ -424,7 +424,7 @@ final class ServerPackets {
     private static final Set<Long> LOGIN_TREES = ConcurrentHashMap.newKeySet();
 
     /**
-     * The command tree: the root's children are the commands. Soulshale numbers the nodes
+     * The command tree: the root's children are the commands. Hybrid numbers the nodes
      * breadth-first from the root, so the root is node 0 and its children (literals) follow it;
      * removing a command removes it from the root's children (the client ignores nodes it cannot
      * reach). A tree of another shape is left as it is.

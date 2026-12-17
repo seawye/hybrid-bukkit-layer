@@ -36,8 +36,8 @@ import org.bukkit.inventory.StonecutterInventory;
 import org.bukkit.inventory.StonecuttingRecipe;
 import org.bukkit.inventory.meta.BundleMeta;
 import org.bukkit.potion.PotionEffectType;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEvents;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridEvents;
 
 /**
  * Native player menu events → Bukkit events: the recipe book (clicks, settings, recipes
@@ -48,34 +48,34 @@ final class PlayerMenuEvents {
     private PlayerMenuEvents() {}
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
-        m.put(PlayerRecipeBookClickEvent.class, SoulEvents.event.PLAYER_RECIPE_BOOK_CLICK);
+        m.put(PlayerRecipeBookClickEvent.class, HybridEvents.event.PLAYER_RECIPE_BOOK_CLICK);
         m.put(
                 com.destroystokyo.paper.event.player.PlayerRecipeBookClickEvent.class,
-                SoulEvents.event.PLAYER_RECIPE_BOOK_CLICK);
-        m.put(PlayerRecipeDiscoverEvent.class, SoulEvents.event.RECIPE_DISCOVER);
-        m.put(PlayerInventorySlotChangeEvent.class, SoulEvents.event.INVENTORY_SLOT_CHANGE);
-        m.put(PlayerArmorChangeEvent.class, SoulEvents.event.ARMOR_CHANGE);
-        m.put(PlayerStonecutterRecipeSelectEvent.class, SoulEvents.event.MENU_SELECT);
-        m.put(PlayerLoomPatternSelectEvent.class, SoulEvents.event.MENU_SELECT);
-        m.put(PlayerChangeBeaconEffectEvent.class, SoulEvents.event.BEACON_EFFECT);
-        m.put(PlayerBundleItemSelectEvent.class, SoulEvents.event.BUNDLE_SELECT);
-        m.put(PlayerTakeLecternBookEvent.class, SoulEvents.event.LECTERN_TAKE);
-        m.put(PlayerInsertLecternBookEvent.class, SoulEvents.event.LECTERN_INSERT);
-        m.put(PlayerLecternPageChangeEvent.class, SoulEvents.event.LECTERN_PAGE);
+                HybridEvents.event.PLAYER_RECIPE_BOOK_CLICK);
+        m.put(PlayerRecipeDiscoverEvent.class, HybridEvents.event.RECIPE_DISCOVER);
+        m.put(PlayerInventorySlotChangeEvent.class, HybridEvents.event.INVENTORY_SLOT_CHANGE);
+        m.put(PlayerArmorChangeEvent.class, HybridEvents.event.ARMOR_CHANGE);
+        m.put(PlayerStonecutterRecipeSelectEvent.class, HybridEvents.event.MENU_SELECT);
+        m.put(PlayerLoomPatternSelectEvent.class, HybridEvents.event.MENU_SELECT);
+        m.put(PlayerChangeBeaconEffectEvent.class, HybridEvents.event.BEACON_EFFECT);
+        m.put(PlayerBundleItemSelectEvent.class, HybridEvents.event.BUNDLE_SELECT);
+        m.put(PlayerTakeLecternBookEvent.class, HybridEvents.event.LECTERN_TAKE);
+        m.put(PlayerInsertLecternBookEvent.class, HybridEvents.event.LECTERN_INSERT);
+        m.put(PlayerLecternPageChangeEvent.class, HybridEvents.event.LECTERN_PAGE);
     }
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case SoulEvents.event.PLAYER_RECIPE_BOOK_CLICK ->
-                bookClick(h.reinterpret(SoulEvents.RecipeBookClickEvent.SIZE));
-            case SoulEvents.event.RECIPE_DISCOVER -> discover(h.reinterpret(SoulEvents.RecipeDiscoverEvent.SIZE));
-            case SoulEvents.event.INVENTORY_SLOT_CHANGE, SoulEvents.event.ARMOR_CHANGE ->
-                slot(kind, h.reinterpret(SoulEvents.SlotChangeEvent.SIZE));
-            case SoulEvents.event.MENU_SELECT -> select(h.reinterpret(SoulEvents.MenuSelectEvent.SIZE));
-            case SoulEvents.event.BEACON_EFFECT -> beacon(h.reinterpret(SoulEvents.BeaconEffectEvent.SIZE));
-            case SoulEvents.event.BUNDLE_SELECT -> bundle(h.reinterpret(SoulEvents.BundleSelectEvent.SIZE));
-            case SoulEvents.event.LECTERN_TAKE, SoulEvents.event.LECTERN_INSERT, SoulEvents.event.LECTERN_PAGE ->
-                lectern(kind, h.reinterpret(SoulEvents.LecternEvent.SIZE));
+            case HybridEvents.event.PLAYER_RECIPE_BOOK_CLICK ->
+                bookClick(h.reinterpret(HybridEvents.RecipeBookClickEvent.SIZE));
+            case HybridEvents.event.RECIPE_DISCOVER -> discover(h.reinterpret(HybridEvents.RecipeDiscoverEvent.SIZE));
+            case HybridEvents.event.INVENTORY_SLOT_CHANGE, HybridEvents.event.ARMOR_CHANGE ->
+                slot(kind, h.reinterpret(HybridEvents.SlotChangeEvent.SIZE));
+            case HybridEvents.event.MENU_SELECT -> select(h.reinterpret(HybridEvents.MenuSelectEvent.SIZE));
+            case HybridEvents.event.BEACON_EFFECT -> beacon(h.reinterpret(HybridEvents.BeaconEffectEvent.SIZE));
+            case HybridEvents.event.BUNDLE_SELECT -> bundle(h.reinterpret(HybridEvents.BundleSelectEvent.SIZE));
+            case HybridEvents.event.LECTERN_TAKE, HybridEvents.event.LECTERN_INSERT, HybridEvents.event.LECTERN_PAGE ->
+                lectern(kind, h.reinterpret(HybridEvents.LecternEvent.SIZE));
             default -> null;
         };
     }
@@ -101,15 +101,15 @@ final class PlayerMenuEvents {
      * many as possible are placed. Another recipe cannot be placed instead.
      */
     private static Events.State bookClick(MemorySegment e) {
-        VPlayer p = player(e, SoulEvents.RecipeBookClickEvent.player);
+        VPlayer p = player(e, HybridEvents.RecipeBookClickEvent.player);
         boolean paper = Events.listens(com.destroystokyo.paper.event.player.PlayerRecipeBookClickEvent.class);
         boolean bukkit = Events.listens(PlayerRecipeBookClickEvent.class);
-        String id = str(e, SoulEvents.RecipeBookClickEvent.recipe);
+        String id = str(e, HybridEvents.RecipeBookClickEvent.recipe);
         NamespacedKey key = NamespacedKey.fromString(id);
         if (p == null || key == null || !paper && !bukkit) {
             return null;
         }
-        boolean makeAll = on(e, SoulEvents.RecipeBookClickEvent.make_all);
+        boolean makeAll = on(e, HybridEvents.RecipeBookClickEvent.make_all);
         List<Event> events = new ArrayList<>();
         var first = paper ? new com.destroystokyo.paper.event.player.PlayerRecipeBookClickEvent(p, key, makeAll) : null;
         Recipe recipe = bukkit ? recipe(id) : null;
@@ -136,22 +136,22 @@ final class PlayerMenuEvents {
             if (second != null) {
                 second.setShiftClick(now[0]);
             }
-            e.set(JAVA_INT, SoulEvents.RecipeBookClickEvent.make_all, now[0] ? 1 : 0);
+            e.set(JAVA_INT, HybridEvents.RecipeBookClickEvent.make_all, now[0] ? 1 : 0);
         });
     }
 
     private static Events.State discover(MemorySegment e) {
-        VPlayer p = player(e, SoulEvents.RecipeDiscoverEvent.player);
-        NamespacedKey key = NamespacedKey.fromString(str(e, SoulEvents.RecipeDiscoverEvent.recipe));
+        VPlayer p = player(e, HybridEvents.RecipeDiscoverEvent.player);
+        NamespacedKey key = NamespacedKey.fromString(str(e, HybridEvents.RecipeDiscoverEvent.recipe));
         if (p == null || key == null || !Events.listens(PlayerRecipeDiscoverEvent.class)) {
             return null;
         }
         PlayerRecipeDiscoverEvent event =
-                new PlayerRecipeDiscoverEvent(p, key, on(e, SoulEvents.RecipeDiscoverEvent.notify));
+                new PlayerRecipeDiscoverEvent(p, key, on(e, HybridEvents.RecipeDiscoverEvent.notify));
         return EventStates.Fire.of(
                 e,
                 event,
-                () -> e.set(JAVA_INT, SoulEvents.RecipeDiscoverEvent.notify, event.shouldShowNotification() ? 1 : 0));
+                () -> e.set(JAVA_INT, HybridEvents.RecipeDiscoverEvent.notify, event.shouldShowNotification() ? 1 : 0));
     }
 
     // ----- Slots
@@ -185,14 +185,14 @@ final class PlayerMenuEvents {
     }
 
     private static Events.State slot(int kind, MemorySegment e) {
-        VPlayer p = player(e, SoulEvents.SlotChangeEvent.player);
-        boolean armor = kind == SoulEvents.event.ARMOR_CHANGE;
+        VPlayer p = player(e, HybridEvents.SlotChangeEvent.player);
+        boolean armor = kind == HybridEvents.event.ARMOR_CHANGE;
         if (p == null || !Events.listens(armor ? PlayerArmorChangeEvent.class : PlayerInventorySlotChangeEvent.class)) {
             return null;
         }
-        int slot = e.get(JAVA_INT, SoulEvents.SlotChangeEvent.slot);
-        ItemStack before = WorldEvents.stack(e, SoulEvents.SlotChangeEvent.old_item);
-        ItemStack now = WorldEvents.stack(e, SoulEvents.SlotChangeEvent.new_item);
+        int slot = e.get(JAVA_INT, HybridEvents.SlotChangeEvent.slot);
+        ItemStack before = WorldEvents.stack(e, HybridEvents.SlotChangeEvent.old_item);
+        ItemStack now = WorldEvents.stack(e, HybridEvents.SlotChangeEvent.new_item);
         if (armor) {
             PlayerArmorChangeEvent.SlotType type = switch (slot) {
                 case 5 -> PlayerArmorChangeEvent.SlotType.HEAD;
@@ -204,25 +204,25 @@ final class PlayerMenuEvents {
             return type == null ? null : EventStates.Fire.of(e, new PlayerArmorChangeEvent(p, type, before, now));
         }
         SlotChange event = new SlotChange(p, slot, before, now);
-        event.setShouldTriggerAdvancements(on(e, SoulEvents.SlotChangeEvent.advancements));
+        event.setShouldTriggerAdvancements(on(e, HybridEvents.SlotChangeEvent.advancements));
         return EventStates.Fire.of(
                 e,
                 event,
                 () -> e.set(
-                        JAVA_INT, SoulEvents.SlotChangeEvent.advancements, event.shouldTriggerAdvancements() ? 1 : 0));
+                        JAVA_INT, HybridEvents.SlotChangeEvent.advancements, event.shouldTriggerAdvancements() ? 1 : 0));
     }
 
     // ----- Stonecutters, looms, beacons and bundles
 
     /** A changed recipe or pattern goes back by its id (the menu's list must hold it). */
     private static Events.State select(MemorySegment e) {
-        VPlayer p = player(e, SoulEvents.MenuSelectEvent.player);
+        VPlayer p = player(e, HybridEvents.MenuSelectEvent.player);
         if (p == null) {
             return null;
         }
-        String type = str(e, SoulEvents.MenuSelectEvent.menu_type);
-        String id = str(e, SoulEvents.MenuSelectEvent.key);
-        MemorySegment out = e.get(ADDRESS, SoulEvents.MenuSelectEvent.key_out);
+        String type = str(e, HybridEvents.MenuSelectEvent.menu_type);
+        String id = str(e, HybridEvents.MenuSelectEvent.key);
+        MemorySegment out = e.get(ADDRESS, HybridEvents.MenuSelectEvent.key_out);
         if (type.equals("minecraft:stonecutter")) {
             if (!Events.listens(PlayerStonecutterRecipeSelectEvent.class)
                     || !(recipe(id) instanceof StonecuttingRecipe recipe)
@@ -255,7 +255,7 @@ final class PlayerMenuEvents {
             String v = now.get();
             if (!v.equals(last[0])) {
                 last[0] = v;
-                Events.setText(out, v, SoulCore.text_format.PLAIN);
+                Events.setText(out, v, HybridCore.text_format.PLAIN);
             }
         };
     }
@@ -267,38 +267,38 @@ final class PlayerMenuEvents {
     }
 
     private static int effectKey(PotionEffectType type) {
-        return type == null ? SoulCore.key.NONE : Api.key(type.getKey().toString());
+        return type == null ? HybridCore.key.NONE : Api.key(type.getKey().toString());
     }
 
     private static Events.State beacon(MemorySegment e) {
-        VPlayer p = player(e, SoulEvents.BeaconEffectEvent.player);
+        VPlayer p = player(e, HybridEvents.BeaconEffectEvent.player);
         if (p == null || !(p.getWorld() instanceof VWorld w) || !Events.listens(PlayerChangeBeaconEffectEvent.class)) {
             return null;
         }
-        PotionEffectType primary = effect(e.get(JAVA_INT, SoulEvents.BeaconEffectEvent.primary));
-        PotionEffectType secondary = effect(e.get(JAVA_INT, SoulEvents.BeaconEffectEvent.secondary));
-        Block beacon = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.BeaconEffectEvent.pos));
+        PotionEffectType primary = effect(e.get(JAVA_INT, HybridEvents.BeaconEffectEvent.primary));
+        PotionEffectType secondary = effect(e.get(JAVA_INT, HybridEvents.BeaconEffectEvent.secondary));
+        Block beacon = WorldEvents.block(w, WorldEvents.pos(e, HybridEvents.BeaconEffectEvent.pos));
         var event = new PlayerChangeBeaconEffectEvent(p, primary, secondary, beacon);
-        event.setConsumeItem(on(e, SoulEvents.BeaconEffectEvent.consume));
+        event.setConsumeItem(on(e, HybridEvents.BeaconEffectEvent.consume));
         return EventStates.Fire.of(e, event, () -> {
             if (!Objects.equals(event.getPrimary(), primary) || !Objects.equals(event.getSecondary(), secondary)) {
-                e.set(JAVA_INT, SoulEvents.BeaconEffectEvent.primary, effectKey(event.getPrimary()));
-                e.set(JAVA_INT, SoulEvents.BeaconEffectEvent.secondary, effectKey(event.getSecondary()));
+                e.set(JAVA_INT, HybridEvents.BeaconEffectEvent.primary, effectKey(event.getPrimary()));
+                e.set(JAVA_INT, HybridEvents.BeaconEffectEvent.secondary, effectKey(event.getSecondary()));
             }
-            e.set(JAVA_INT, SoulEvents.BeaconEffectEvent.consume, event.willConsumeItem() ? 1 : 0);
+            e.set(JAVA_INT, HybridEvents.BeaconEffectEvent.consume, event.willConsumeItem() ? 1 : 0);
         });
     }
 
     /** Not changeable (Paper's event has no setter). */
     private static Events.State bundle(MemorySegment e) {
-        VPlayer p = player(e, SoulEvents.BundleSelectEvent.player);
+        VPlayer p = player(e, HybridEvents.BundleSelectEvent.player);
         if (p == null || !Events.listens(PlayerBundleItemSelectEvent.class)) {
             return null;
         }
-        ItemStack bundle = WorldEvents.stack(e, SoulEvents.BundleSelectEvent.bundle);
+        ItemStack bundle = WorldEvents.stack(e, HybridEvents.BundleSelectEvent.bundle);
         List<ItemStack> items = bundle.getItemMeta() instanceof BundleMeta meta ? meta.getItems() : List.of();
-        int previous = e.get(JAVA_INT, SoulEvents.BundleSelectEvent.previous);
-        int selected = e.get(JAVA_INT, SoulEvents.BundleSelectEvent.selected);
+        int previous = e.get(JAVA_INT, HybridEvents.BundleSelectEvent.previous);
+        int selected = e.get(JAVA_INT, HybridEvents.BundleSelectEvent.selected);
         var direction = selected < 0 || previous < 0
                 ? PlayerBundleItemSelectEvent.Direction.UNKNOWN
                 : selected == (previous + 1) % Math.max(1, items.size())
@@ -311,7 +311,7 @@ final class PlayerMenuEvents {
                 new PlayerBundleItemSelectEvent(
                         p.getOpenInventory(),
                         bundle,
-                        e.get(JAVA_INT, SoulEvents.BundleSelectEvent.slot),
+                        e.get(JAVA_INT, HybridEvents.BundleSelectEvent.slot),
                         item(items, previous),
                         item(items, selected),
                         previous,
@@ -326,21 +326,21 @@ final class PlayerMenuEvents {
     // ----- Lecterns
 
     private static Events.State lectern(int kind, MemorySegment e) {
-        VPlayer p = player(e, SoulEvents.LecternEvent.player);
+        VPlayer p = player(e, HybridEvents.LecternEvent.player);
         if (p == null || !(p.getWorld() instanceof VWorld w)) {
             return null;
         }
-        Block block = WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.LecternEvent.pos));
-        ItemStack book = WorldEvents.stack(e, SoulEvents.LecternEvent.book);
-        if (kind == SoulEvents.event.LECTERN_INSERT) {
+        Block block = WorldEvents.block(w, WorldEvents.pos(e, HybridEvents.LecternEvent.pos));
+        ItemStack book = WorldEvents.stack(e, HybridEvents.LecternEvent.book);
+        if (kind == HybridEvents.event.LECTERN_INSERT) {
             if (!Events.listens(PlayerInsertLecternBookEvent.class)) {
                 return null;
             }
             var event = new PlayerInsertLecternBookEvent(p, block, book);
             return EventStates.Fire.of(
-                    e, event, ContainerEvents.stackBack(e, SoulEvents.LecternEvent.book, event::getBook, book));
+                    e, event, ContainerEvents.stackBack(e, HybridEvents.LecternEvent.book, event::getBook, book));
         }
-        boolean take = kind == SoulEvents.event.LECTERN_TAKE;
+        boolean take = kind == HybridEvents.event.LECTERN_TAKE;
         if (!Events.listens(take ? PlayerTakeLecternBookEvent.class : PlayerLecternPageChangeEvent.class)
                 || !(block.getState() instanceof Lectern lectern)
                 || !(lectern.getInventory() instanceof LecternInventory inv)) {
@@ -349,8 +349,8 @@ final class PlayerMenuEvents {
         if (take) {
             return EventStates.Fire.of(e, new PlayerTakeLecternBookEvent(p, inv, lectern));
         }
-        int page = e.get(JAVA_INT, SoulEvents.LecternEvent.page);
-        int next = e.get(JAVA_INT, SoulEvents.LecternEvent.new_page);
+        int page = e.get(JAVA_INT, HybridEvents.LecternEvent.page);
+        int next = e.get(JAVA_INT, HybridEvents.LecternEvent.new_page);
         var event = new PlayerLecternPageChangeEvent(
                 p,
                 inv,
@@ -362,6 +362,6 @@ final class PlayerMenuEvents {
                 page,
                 next);
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, SoulEvents.LecternEvent.new_page, event.getNewPage()));
+                e, event, () -> e.set(JAVA_INT, HybridEvents.LecternEvent.new_page, event.getNewPage()));
     }
 }

@@ -58,8 +58,8 @@ public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
         var state = entity.draft;
         if (state == null || state.handle() == 0) return EntityApi.slot(entity.getUniqueId(), names(slot)[0], snbt);
         var out = Native.scratch().alloc(Long.BYTES);
-        int status = SoulEntities.prepared_slot(Native.plugin, state.prepared, index(slot), out);
-        if (status == SoulCore.status.OK) {
+        int status = HybridEntities.prepared_slot(Native.plugin, state.prepared, index(slot), out);
+        if (status == HybridCore.status.OK) {
             String text = Api.takeInventory(out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0));
             snbt[0] = text.isEmpty() ? "{}" : text;
         }
@@ -72,7 +72,7 @@ public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
         if (state == null || state.handle() == 0) return EntityApi.setSlot(entity.getUniqueId(), names(slot)[0], snbt);
         long stack = Api.inventoryStack(snbt);
         try {
-            return SoulEntities.set_prepared_slot(Native.plugin, state.prepared, index(slot), stack);
+            return HybridEntities.set_prepared_slot(Native.plugin, state.prepared, index(slot), stack);
         } finally {
             Api.release(stack);
         }
@@ -92,14 +92,14 @@ public abstract class VEquipment implements EntityEquipment, VItemStack.Slots {
 
     private String raw(EquipmentSlot slot) {
         String[] snbt = new String[1];
-        return read(slot, snbt) == SoulCore.status.OK ? VItemStack.Slots.raw(VItemStack.fromSnbt(snbt[0])) : null;
+        return read(slot, snbt) == HybridCore.status.OK ? VItemStack.Slots.raw(VItemStack.fromSnbt(snbt[0])) : null;
     }
 
     @Override
     public String writeBack(int slot, VItemStack stack, String before) {
         EquipmentSlot equipment = EquipmentSlot.values()[slot];
         String now = raw(equipment);
-        if (now == null || !now.equals(before) || write(equipment, stack) != SoulCore.status.OK) return null;
+        if (now == null || !now.equals(before) || write(equipment, stack) != HybridCore.status.OK) return null;
         return raw(equipment);
     }
 

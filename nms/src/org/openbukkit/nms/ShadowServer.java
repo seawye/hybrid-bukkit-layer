@@ -17,7 +17,7 @@ import net.minecraft.world.level.GameType;
  * The one {@code MinecraftServer} plugins see ({@code MinecraftServer.getServer()},
  * {@code CraftServer.getServer()}): created without its constructor, with the registries, the
  * levels and the player list filled in. It runs no world and no tick; what it reports comes from
- * Soulshale.
+ * Hybrid.
  */
 final class ShadowServer extends DedicatedServer {
     private volatile ServerScoreboard scoreboard;
@@ -152,7 +152,7 @@ final class ShadowServer extends DedicatedServer {
 
     /**
      * Mojang's saved data store for plugins' own types only: the game's ({@code minecraft:} map
-     * ids, raids, world border) are Soulshale's files, which a second writer would overwrite.
+     * ids, raids, world border) are Hybrid's files, which a second writer would overwrite.
      */
     private static final class PluginDataStorage extends net.minecraft.world.level.storage.SavedDataStorage {
         PluginDataStorage(java.nio.file.Path dir, net.minecraft.core.HolderGetter.Provider registries) {
@@ -189,7 +189,7 @@ final class ShadowServer extends DedicatedServer {
 
     private volatile HostCommandStorage commandStorage;
 
-    /** Soulshale's command storage ({@code /data ... storage}), the one copy of it. */
+    /** Hybrid's command storage ({@code /data ... storage}), the one copy of it. */
     @Override
     public net.minecraft.world.level.storage.CommandStorage getCommandStorage() {
         var c = commandStorage;
@@ -205,8 +205,8 @@ final class ShadowServer extends DedicatedServer {
     }
 
     /**
-     * The command storage of the server: each {@code get} reads the compound from Soulshale, each
-     * {@code set} replaces it there (Soulshale saves it with the world). Changes to a compound
+     * The command storage of the server: each {@code get} reads the compound from Hybrid, each
+     * {@code set} replaces it there (Hybrid saves it with the world). Changes to a compound
      * count once it is {@code set}, as plugins do it on Paper. A host without the command
      * storage calls keeps the compounds in memory only.
      */
@@ -270,7 +270,7 @@ final class ShadowServer extends DedicatedServer {
         return LAZY_FIXER;
     }
 
-    /** Soulshale's average tick time ({@code /tps}, TAB's MSPT). */
+    /** Hybrid's average tick time ({@code /tps}, TAB's MSPT). */
     @Override
     public long getAverageTickTimeNanos() {
         return Math.round(Nms.host().averageTickMillis() * 1_000_000.0);
@@ -305,7 +305,7 @@ final class ShadowServer extends DedicatedServer {
         }
     }
 
-    /** Vanilla's default of {@code sync-chunk-writes}: Soulshale writes its chunks itself. */
+    /** Vanilla's default of {@code sync-chunk-writes}: Hybrid writes its chunks itself. */
     @Override
     public boolean forceSynchronousWrites() {
         return true;
@@ -336,7 +336,7 @@ final class ShadowServer extends DedicatedServer {
     private volatile net.minecraft.world.clock.ServerClockManager clocks;
 
     /**
-     * The world clocks at Soulshale's day time of their dimension (the overworld's and the End's),
+     * The world clocks at Hybrid's day time of their dimension (the overworld's and the End's),
      * read on each call; the shadow server runs no clock of its own.
      */
     @Override
@@ -423,7 +423,7 @@ final class ShadowServer extends DedicatedServer {
                 net.minecraft.server.permissions.PermissionLevel.values()[level]);
     }
 
-    /** Soulshale has chosen who sees what; the trackers of the shadow levels take the ranges as they are. */
+    /** Hybrid has chosen who sees what; the trackers of the shadow levels take the ranges as they are. */
     @Override
     public int getScaledTrackingDistance(int range) {
         return range;

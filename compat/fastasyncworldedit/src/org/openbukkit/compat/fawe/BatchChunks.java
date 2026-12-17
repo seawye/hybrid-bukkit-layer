@@ -18,7 +18,7 @@ import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
 /**
- * Whole chunk sections through the server's batch block functions ({@code soulshale.chunks}
+ * Whole chunk sections through the server's batch block functions ({@code hybrid.chunks}
  * {@code read} and {@code write}): FAWE's threads call their queued forms, the server runs them
  * on the world's owner between its ticks; a callback that owns the world runs them at once.
  */
@@ -40,7 +40,7 @@ final class BatchChunks {
         MemorySegment palettes;
         MemorySegment indices;
         MemorySegment biomes;
-        MemorySegment data = arena.allocate(SoulChunks.ChunkData.SIZE, 8);
+        MemorySegment data = arena.allocate(HybridChunks.ChunkData.SIZE, 8);
         final short[] index = new short[VOLUME];
         final int[] palette = new int[VOLUME];
 
@@ -49,14 +49,14 @@ final class BatchChunks {
                 return;
             }
             sections = count;
-            records = arena.allocate(SoulChunks.ChunkSection.SIZE * count, 8);
+            records = arena.allocate(HybridChunks.ChunkSection.SIZE * count, 8);
             palettes = arena.allocate(4L * VOLUME * count, 8);
             indices = arena.allocate(2L * VOLUME * count, 8);
             biomes = arena.allocate(4L * BIOMES * count, 8);
         }
 
         MemorySegment record(int i) {
-            return records.asSlice(i * SoulChunks.ChunkSection.SIZE, SoulChunks.ChunkSection.SIZE);
+            return records.asSlice(i * HybridChunks.ChunkSection.SIZE, HybridChunks.ChunkSection.SIZE);
         }
     }
 
@@ -65,25 +65,25 @@ final class BatchChunks {
     private static MemorySegment header(Buffers b, int x, int z, int flags, int count) {
         MemorySegment d = b.data;
         d.fill((byte) 0);
-        d.set(JAVA_INT, SoulChunks.ChunkData.size, (int) SoulChunks.ChunkData.SIZE);
-        d.set(JAVA_INT, SoulChunks.ChunkData.x, x);
-        d.set(JAVA_INT, SoulChunks.ChunkData.z, z);
-        d.set(JAVA_INT, SoulChunks.ChunkData.flags, flags);
-        items(d, SoulChunks.ChunkData.sections, b.records, count);
+        d.set(JAVA_INT, HybridChunks.ChunkData.size, (int) HybridChunks.ChunkData.SIZE);
+        d.set(JAVA_INT, HybridChunks.ChunkData.x, x);
+        d.set(JAVA_INT, HybridChunks.ChunkData.z, z);
+        d.set(JAVA_INT, HybridChunks.ChunkData.flags, flags);
+        items(d, HybridChunks.ChunkData.sections, b.records, count);
         return d;
     }
 
     /** Sets an {@code Items} field: {@code len} elements at {@code data}, empty for {@code NULL}. */
     private static void items(MemorySegment rec, long offset, MemorySegment data, long len) {
         boolean none = data.equals(MemorySegment.NULL);
-        rec.set(ADDRESS, offset + SoulCore.Items.ptr, data);
-        rec.set(JAVA_LONG, offset + SoulCore.Items.len, none ? 0 : len);
+        rec.set(ADDRESS, offset + HybridCore.Items.ptr, data);
+        rec.set(JAVA_LONG, offset + HybridCore.Items.len, none ? 0 : len);
     }
 
     /** Fills the size and the section Y of a section record. */
     private static void section(MemorySegment r, int y) {
-        r.set(JAVA_INT, SoulChunks.ChunkSection.size, (int) SoulChunks.ChunkSection.SIZE);
-        r.set(JAVA_INT, SoulChunks.ChunkSection.y, y);
+        r.set(JAVA_INT, HybridChunks.ChunkSection.size, (int) HybridChunks.ChunkSection.SIZE);
+        r.set(JAVA_INT, HybridChunks.ChunkSection.y, y);
     }
 
     /**
@@ -93,11 +93,11 @@ final class BatchChunks {
     private static int call(boolean write, int world, MemorySegment d) {
         MemorySegment handle = Api.world(world);
         int status = write
-                ? SoulChunks.write_queued(Native.plugin, handle, d)
-                : SoulChunks.read_queued(Native.plugin, handle, d);
+                ? HybridChunks.write_queued(Native.plugin, handle, d)
+                : HybridChunks.read_queued(Native.plugin, handle, d);
         MemorySegment ctx = Ctx.current();
-        if (status == SoulCore.status.WRONG_OWNER && !ctx.equals(MemorySegment.NULL)) {
-            status = write ? SoulChunks.write(ctx, handle, d) : SoulChunks.read(ctx, handle, d);
+        if (status == HybridCore.status.WRONG_OWNER && !ctx.equals(MemorySegment.NULL)) {
+            status = write ? HybridChunks.write(ctx, handle, d) : HybridChunks.read(ctx, handle, d);
         }
         return status;
     }
@@ -110,28 +110,28 @@ final class BatchChunks {
         Buffers b = BUFFERS.get();
         b.ensure(1);
         MemorySegment d = header(b, 0, 0, 0, 0);
-        return SoulChunks.read_queued(Native.plugin, Api.world(0), d) == SoulCore.status.WRONG_OWNER;
+        return HybridChunks.read_queued(Native.plugin, Api.world(0), d) == HybridCore.status.WRONG_OWNER;
     }
 
     // A queued read calls the sink on the world's owner, not on the thread waiting for the result.
     private static final ConcurrentHashMap<Long, ByteArrayOutputStream> READS = new ConcurrentHashMap<>();
-    private static final MemorySegment RECEIVE = Native.upcall(BatchChunks.class, "receive", SoulCore.Fn.ByteSinkFn);
+    private static final MemorySegment RECEIVE = Native.upcall(BatchChunks.class, "receive", HybridCore.Fn.ByteSinkFn);
 
     private static void receive(MemorySegment state, MemorySegment bytes) {
-        long len = bytes.get(JAVA_LONG, SoulCore.Bytes.len);
+        long len = bytes.get(JAVA_LONG, HybridCore.Bytes.len);
         ByteArrayOutputStream out = READS.get(state.address());
         if (out != null && len > 0) {
             out.writeBytes(
-                    bytes.get(ADDRESS, SoulCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE));
+                    bytes.get(ADDRESS, HybridCore.Bytes.ptr).reinterpret(len).toArray(JAVA_BYTE));
         }
     }
 
     private static int readWithBlockEntities(int world, MemorySegment data, ByteArrayOutputStream out) {
-        MemorySegment sink = Native.scratch().alloc(SoulCore.ByteSink.SIZE);
-        sink.set(JAVA_INT, SoulCore.ByteSink.size, (int) SoulCore.ByteSink.SIZE);
-        sink.set(ADDRESS, SoulCore.ByteSink.state, sink);
-        sink.set(ADDRESS, SoulCore.ByteSink.write, RECEIVE);
-        data.set(ADDRESS, SoulChunks.ChunkData.block_entities_out, sink);
+        MemorySegment sink = Native.scratch().alloc(HybridCore.ByteSink.SIZE);
+        sink.set(JAVA_INT, HybridCore.ByteSink.size, (int) HybridCore.ByteSink.SIZE);
+        sink.set(ADDRESS, HybridCore.ByteSink.state, sink);
+        sink.set(ADDRESS, HybridCore.ByteSink.write, RECEIVE);
+        data.set(ADDRESS, HybridChunks.ChunkData.block_entities_out, sink);
         READS.put(sink.address(), out);
         try {
             return call(false, world, data);
@@ -155,18 +155,18 @@ final class BatchChunks {
         for (int i = 0; i < count; i++) {
             MemorySegment r = b.record(i);
             section(r, minSection + i);
-            items(r, SoulChunks.ChunkSection.palette, b.palettes.asSlice(4L * VOLUME * i), VOLUME);
-            r.set(JAVA_INT, SoulChunks.ChunkSection.palette_len, 0);
-            items(r, SoulChunks.ChunkSection.indices, b.indices.asSlice(2L * VOLUME * i), VOLUME);
-            items(r, SoulChunks.ChunkSection.biomes, b.biomes.asSlice(4L * BIOMES * i), BIOMES);
+            items(r, HybridChunks.ChunkSection.palette, b.palettes.asSlice(4L * VOLUME * i), VOLUME);
+            r.set(JAVA_INT, HybridChunks.ChunkSection.palette_len, 0);
+            items(r, HybridChunks.ChunkSection.indices, b.indices.asSlice(2L * VOLUME * i), VOLUME);
+            items(r, HybridChunks.ChunkSection.biomes, b.biomes.asSlice(4L * BIOMES * i), BIOMES);
         }
-        MemorySegment d = header(b, x, z, load ? SoulChunks.batch_flag.LOAD : 0, count);
+        MemorySegment d = header(b, x, z, load ? HybridChunks.batch_flag.LOAD : 0, count);
         ByteArrayOutputStream outNbt = blockEntities ? new ByteArrayOutputStream() : null;
         int status = blockEntities ? readWithBlockEntities(world, d, outNbt) : call(false, world, d);
-        if (status == SoulCore.status.NOT_LOADED || status == SoulCore.status.NOT_FOUND) {
+        if (status == HybridCore.status.NOT_LOADED || status == HybridCore.status.NOT_FOUND) {
             return null;
         }
-        if (status != SoulCore.status.OK) {
+        if (status != HybridCore.status.OK) {
             throw new IllegalStateException("chunks.read failed with status " + status);
         }
         if (blockEntities && outNbt.size() == 0) {
@@ -177,7 +177,7 @@ final class BatchChunks {
         int[][] biomes = new int[count][];
         int[] toOrdinal = adapter.idToOrdinal();
         for (int i = 0; i < count; i++) {
-            int len = b.record(i).get(JAVA_INT, SoulChunks.ChunkSection.palette_len);
+            int len = b.record(i).get(JAVA_INT, HybridChunks.ChunkSection.palette_len);
             MemorySegment.copy(b.palettes, JAVA_INT, 4L * VOLUME * i, b.palette, 0, len);
             char[] ordinals = new char[len];
             for (int p = 0; p < len; p++) {
@@ -253,11 +253,11 @@ final class BatchChunks {
                 MemorySegment.copy(b.palette, 0, b.palettes, JAVA_INT, 4L * VOLUME * i, len);
                 MemorySegment.copy(b.index, 0, b.indices, JAVA_SHORT, 2L * VOLUME * i, VOLUME);
             }
-            items(r, SoulChunks.ChunkSection.palette, b.palettes.asSlice(4L * VOLUME * i), len);
-            r.set(JAVA_INT, SoulChunks.ChunkSection.palette_len, len);
+            items(r, HybridChunks.ChunkSection.palette, b.palettes.asSlice(4L * VOLUME * i), len);
+            r.set(JAVA_INT, HybridChunks.ChunkSection.palette_len, len);
             items(
                     r,
-                    SoulChunks.ChunkSection.indices,
+                    HybridChunks.ChunkSection.indices,
                     section == null ? MemorySegment.NULL : b.indices.asSlice(2L * VOLUME * i),
                     VOLUME);
             int[] cells = biomes == null ? null : biomes[i];
@@ -266,18 +266,18 @@ final class BatchChunks {
             }
             items(
                     r,
-                    SoulChunks.ChunkSection.biomes,
+                    HybridChunks.ChunkSection.biomes,
                     cells == null ? MemorySegment.NULL : b.biomes.asSlice(4L * BIOMES * i),
                     BIOMES);
         }
         var s = Native.scratch();
         MemorySegment d =
-                header(b, x, z, SoulChunks.batch_flag.LOAD | (update ? SoulChunks.batch_flag.UPDATE : 0), count);
+                header(b, x, z, HybridChunks.batch_flag.LOAD | (update ? HybridChunks.batch_flag.UPDATE : 0), count);
         if (blockEntities != null && blockEntities.length > 0) {
             MemorySegment bytes = s.alloc(blockEntities.length);
             MemorySegment.copy(blockEntities, 0, bytes, JAVA_BYTE, 0, blockEntities.length);
-            d.set(ADDRESS, SoulChunks.ChunkData.block_entities_in + SoulCore.Bytes.ptr, bytes);
-            d.set(JAVA_LONG, SoulChunks.ChunkData.block_entities_in + SoulCore.Bytes.len, blockEntities.length);
+            d.set(ADDRESS, HybridChunks.ChunkData.block_entities_in + HybridCore.Bytes.ptr, bytes);
+            d.set(JAVA_LONG, HybridChunks.ChunkData.block_entities_in + HybridCore.Bytes.len, blockEntities.length);
         }
         int status = call(true, world, d);
         Ctx.check(status, "chunks.write");

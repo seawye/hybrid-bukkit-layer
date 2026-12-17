@@ -112,7 +112,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     // ----- What LivingEntity asks often (plain public methods, see VEntityBase)
 
     public double getMaxHealth() {
-        return prop(SoulEntities.prop.MAX_HEALTH, 20);
+        return prop(HybridEntities.prop.MAX_HEALTH, 20);
     }
 
     /** As Paper: between 0 and the maximum health. */
@@ -120,7 +120,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         if (health < 0 || health > getMaxHealth() || Double.isNaN(health)) {
             throw new IllegalArgumentException("Health value (" + health + ") must be between 0 and " + getMaxHealth());
         }
-        setProp(SoulEntities.prop.HEALTH, health, "Damageable.setHealth");
+        setProp(HybridEntities.prop.HEALTH, health, "Damageable.setHealth");
     }
 
     /** The base of the {@code max_health} attribute; the health is capped to it. */
@@ -131,7 +131,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         }
         setAttributeBase(org.bukkit.attribute.Attribute.MAX_HEALTH, health);
         if (getHealth() > health) {
-            setProp(SoulEntities.prop.HEALTH, health, "Damageable.setMaxHealth");
+            setProp(HybridEntities.prop.HEALTH, health, "Damageable.setMaxHealth");
         }
     }
 
@@ -141,34 +141,34 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     public double getAbsorptionAmount() {
-        return prop(SoulEntities.prop.ABSORPTION, 0);
+        return prop(HybridEntities.prop.ABSORPTION, 0);
     }
 
     public void setAbsorptionAmount(double amount) {
         if (amount < 0 || !Double.isFinite(amount)) {
             throw new IllegalArgumentException("amount < 0 or non-finite");
         }
-        setProp(SoulEntities.prop.ABSORPTION, amount, "LivingEntity.setAbsorptionAmount");
+        setProp(HybridEntities.prop.ABSORPTION, amount, "LivingEntity.setAbsorptionAmount");
     }
 
     public int getRemainingAir() {
-        return (int) prop(SoulEntities.prop.AIR, 300);
+        return (int) prop(HybridEntities.prop.AIR, 300);
     }
 
     public void setRemainingAir(int ticks) {
-        setProp(SoulEntities.prop.AIR, ticks, "LivingEntity.setRemainingAir");
+        setProp(HybridEntities.prop.AIR, ticks, "LivingEntity.setRemainingAir");
     }
 
     /** Only mobs have an AI (not players or armor stands), as on Paper. */
     public boolean hasAI() {
-        return this instanceof org.bukkit.entity.Mob && prop(SoulEntities.prop.NO_AI, 0) == 0;
+        return this instanceof org.bukkit.entity.Mob && prop(HybridEntities.prop.NO_AI, 0) == 0;
     }
 
     public void setAI(boolean ai) {
         if (!(this instanceof org.bukkit.entity.Mob)) {
             return;
         }
-        setProp(SoulEntities.prop.NO_AI, ai ? 0 : 1, "LivingEntity.setAI");
+        setProp(HybridEntities.prop.NO_AI, ai ? 0 : 1, "LivingEntity.setAI");
     }
 
     /** Leashed: Vanilla saves the holder ({@code leash}: an UUID or a knot's position). */
@@ -181,7 +181,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         return leash(this, holder);
     }
 
-    /** {@code soulshale.entities} 1.6 {@code LEASH}: false for an entity that takes no lead or a dead holder. */
+    /** {@code hybrid.entities} 1.6 {@code LEASH}: false for an entity that takes no lead or a dead holder. */
     static boolean leash(org.bukkit.entity.Entity e, org.bukkit.entity.Entity holder) {
         if (e instanceof VEntity v && v.removedData != null) {
             // Paper's removed mob takes a lead like a live one (no wither)
@@ -202,14 +202,14 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         if (holder != null && (holder.isDead() || !holder.getWorld().equals(e.getWorld()))) {
             return false;
         }
-        MemorySegment out = org.openbukkit.jvm.Native.scratch().alloc(SoulCore.Value.SIZE);
+        MemorySegment out = org.openbukkit.jvm.Native.scratch().alloc(HybridCore.Value.SIZE);
         int status = VEntityActions.act(
-                e, SoulEntities.entity_action.LEASH, 0, holder == null ? null : holder.getUniqueId(), null, out);
-        if (status == SoulCore.status.INVALID_ARGUMENT) {
+                e, HybridEntities.entity_action.LEASH, 0, holder == null ? null : holder.getUniqueId(), null, out);
+        if (status == HybridCore.status.INVALID_ARGUMENT) {
             return false;
         }
         Ctx.check(status, "setLeashHolder");
-        return out.get(java.lang.foreign.ValueLayout.JAVA_LONG, SoulCore.Value.i) != 0;
+        return out.get(java.lang.foreign.ValueLayout.JAVA_LONG, HybridCore.Value.i) != 0;
     }
 
     /** The holder of the leash: the entity of the saved UUID or the knot at the saved position (null until it is loaded). */
@@ -247,24 +247,24 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
             return false;
         }
         before = getPotionEffect(effect.getType());
-        int flags = (effect.isAmbient() ? SoulEntities.effect_flag.AMBIENT : 0)
-                | (effect.hasParticles() ? 0 : SoulEntities.effect_flag.HIDE_PARTICLES)
-                | (effect.hasIcon() ? 0 : SoulEntities.effect_flag.HIDE_ICON);
+        int flags = (effect.isAmbient() ? HybridEntities.effect_flag.AMBIENT : 0)
+                | (effect.hasParticles() ? 0 : HybridEntities.effect_flag.HIDE_PARTICLES)
+                | (effect.hasIcon() ? 0 : HybridEntities.effect_flag.HIDE_ICON);
         int duration = effect.isInfinite() ? -1 : effect.getDuration();
         int amplifier = effect.getAmplifier();
         java.util.function.IntSupplier add = () -> {
             var s = Native.scratch();
-            MemorySegment spec = s.alloc(SoulEntities.EffectSpec.SIZE);
+            MemorySegment spec = s.alloc(HybridEntities.EffectSpec.SIZE);
             spec.fill((byte) 0);
-            spec.set(JAVA_INT, SoulEntities.EffectSpec.size, (int) SoulEntities.EffectSpec.SIZE);
-            spec.set(JAVA_INT, SoulEntities.EffectSpec.effect, key);
-            spec.set(JAVA_INT, SoulEntities.EffectSpec.duration_ticks, duration);
-            spec.set(JAVA_INT, SoulEntities.EffectSpec.amplifier, amplifier);
-            spec.set(JAVA_INT, SoulEntities.EffectSpec.flags, flags);
-            return SoulEntities.add_effect(Ctx.current(), s.uuid(uuid), spec);
+            spec.set(JAVA_INT, HybridEntities.EffectSpec.size, (int) HybridEntities.EffectSpec.SIZE);
+            spec.set(JAVA_INT, HybridEntities.EffectSpec.effect, key);
+            spec.set(JAVA_INT, HybridEntities.EffectSpec.duration_ticks, duration);
+            spec.set(JAVA_INT, HybridEntities.EffectSpec.amplifier, amplifier);
+            spec.set(JAVA_INT, HybridEntities.EffectSpec.flags, flags);
+            return HybridEntities.add_effect(Ctx.current(), s.uuid(uuid), spec);
         };
         int status = add.getAsInt();
-        if (status != SoulCore.status.OK) {
+        if (status != HybridCore.status.OK) {
             return false;
         }
         org.bukkit.potion.PotionEffect after = getPotionEffect(effect.getType());
@@ -285,7 +285,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
             return;
         }
         java.util.function.IntSupplier remove =
-                () -> SoulEntities.remove_effect(Ctx.current(), Native.scratch().uuid(uuid), key);
+                () -> HybridEntities.remove_effect(Ctx.current(), Native.scratch().uuid(uuid), key);
         Ctx.check(remove.getAsInt(), "LivingEntity.removePotionEffect");
     }
 
@@ -301,8 +301,8 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
             int key = Api.key(e.getType().getKey().toString());
             if (key == 0 || !e.equals(getPotionEffect(e.getType()))) continue;
             int status =
-                    SoulEntities.remove_effect(Ctx.current(), Native.scratch().uuid(uuid), key);
-            changed |= status == SoulCore.status.OK && getPotionEffect(e.getType()) == null;
+                    HybridEntities.remove_effect(Ctx.current(), Native.scratch().uuid(uuid), key);
+            changed |= status == HybridCore.status.OK && getPotionEffect(e.getType()) == null;
         }
         return changed;
     }
@@ -480,11 +480,11 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         }
         int key = Api.key(attribute.getKey().toString());
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SoulEntities.AttributeValue.SIZE);
+        MemorySegment out = s.alloc(HybridEntities.AttributeValue.SIZE);
         if (key == 0) return null;
         checkSession();
         int status = readAttribute(key, out);
-        if (status == SoulCore.status.INVALID_ARGUMENT) return null;
+        if (status == HybridCore.status.INVALID_ARGUMENT) return null;
         Ctx.check(status, "Attributable.getAttribute");
         if (touch && draft == null && !inSpawnEvent) {
             touchAttribute(key);
@@ -495,8 +495,8 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     private int readAttribute(int key, MemorySegment out) {
         var state = draft;
         return state != null && state.handle() != 0
-                ? SoulEntities.prepared_attribute(Native.plugin, state.prepared, key, out)
-                : SoulEntities.attribute(Ctx.current(), Native.scratchKept().uuid(uuid), key, out);
+                ? HybridEntities.prepared_attribute(Native.plugin, state.prepared, key, out)
+                : HybridEntities.attribute(Ctx.current(), Native.scratchKept().uuid(uuid), key, out);
     }
 
     /** The attributes whose instance {@link #touchAttribute} made, null before the first. */
@@ -514,11 +514,11 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         int status;
         try {
             status =
-                    SoulEntities.touch_attribute(Ctx.current(), Native.scratch().uuid(uuid), key);
+                    HybridEntities.touch_attribute(Ctx.current(), Native.scratch().uuid(uuid), key);
         } catch (UnsupportedOperationException e) {
-            status = SoulCore.status.OK; // an older server keeps no instances: nothing to make
+            status = HybridCore.status.OK; // an older server keeps no instances: nothing to make
         }
-        if (status == SoulCore.status.WRONG_OWNER) {
+        if (status == HybridCore.status.WRONG_OWNER) {
             // A read-only event supplied the live attribute. Retry instance creation on the next access.
             return;
         }
@@ -537,11 +537,11 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         }
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.getValue");
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SoulEntities.AttributeValue.SIZE);
+        MemorySegment out = s.alloc(HybridEntities.AttributeValue.SIZE);
         Ctx.check(readAttribute(key, out), "AttributeInstance.getValue");
         return new double[] {
-            out.get(JAVA_DOUBLE, SoulEntities.AttributeValue.base),
-            out.get(JAVA_DOUBLE, SoulEntities.AttributeValue.value)
+            out.get(JAVA_DOUBLE, HybridEntities.AttributeValue.base),
+            out.get(JAVA_DOUBLE, HybridEntities.AttributeValue.value)
         };
     }
 
@@ -550,12 +550,12 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         var state = draft;
         if (state != null && state.handle() != 0) {
             Ctx.check(
-                    SoulEntities.set_prepared_base(Native.plugin, state.prepared, key, value),
+                    HybridEntities.set_prepared_base(Native.plugin, state.prepared, key, value),
                     "AttributeInstance.setBaseValue");
             return;
         }
         write(
-                () -> SoulEntities.set_attribute_base(
+                () -> HybridEntities.set_attribute_base(
                         Ctx.current(), Native.scratch().uuid(uuid), key, value),
                 "AttributeInstance.setBaseValue");
     }
@@ -573,11 +573,11 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         List<Modifier> out = new ArrayList<>();
         Ctx.check(
                 Native.forEach(
-                        sink -> SoulEntities.modifiers(Ctx.current(), s.uuid(uuid), key, sink),
+                        sink -> HybridEntities.modifiers(Ctx.current(), s.uuid(uuid), key, sink),
                         m -> out.add(new Modifier(
-                                Native.string(m.asSlice(SoulEntities.AttributeModifier.id, SoulCore.Str.SIZE)),
-                                m.get(JAVA_DOUBLE, SoulEntities.AttributeModifier.amount),
-                                m.get(JAVA_INT, SoulEntities.AttributeModifier.operation)))),
+                                Native.string(m.asSlice(HybridEntities.AttributeModifier.id, HybridCore.Str.SIZE)),
+                                m.get(JAVA_DOUBLE, HybridEntities.AttributeModifier.amount),
+                                m.get(JAVA_INT, HybridEntities.AttributeModifier.operation)))),
                 "AttributeInstance.getModifiers");
         return out;
     }
@@ -595,20 +595,20 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
                 () -> {
                     var s = Native.scratch();
                     if (!add) {
-                        int status = SoulEntities.remove_modifier(Ctx.current(), s.uuid(uuid), key, s.str(name));
-                        if (status == SoulCore.status.NOT_FOUND) {
+                        int status = HybridEntities.remove_modifier(Ctx.current(), s.uuid(uuid), key, s.str(name));
+                        if (status == HybridCore.status.NOT_FOUND) {
                             requirePresent();
-                            return SoulCore.status.OK;
+                            return HybridCore.status.OK;
                         }
                         return status;
                     }
-                    MemorySegment modifier = s.alloc(SoulEntities.AttributeModifier.SIZE);
+                    MemorySegment modifier = s.alloc(HybridEntities.AttributeModifier.SIZE);
                     modifier.fill((byte) 0);
-                    modifier.asSlice(SoulEntities.AttributeModifier.id, SoulCore.Str.SIZE)
+                    modifier.asSlice(HybridEntities.AttributeModifier.id, HybridCore.Str.SIZE)
                             .copyFrom(s.str(name));
-                    modifier.set(JAVA_DOUBLE, SoulEntities.AttributeModifier.amount, amount);
-                    modifier.set(JAVA_INT, SoulEntities.AttributeModifier.operation, operation);
-                    return SoulEntities.add_modifier(Ctx.current(), s.uuid(uuid), key, modifier);
+                    modifier.set(JAVA_DOUBLE, HybridEntities.AttributeModifier.amount, amount);
+                    modifier.set(JAVA_INT, HybridEntities.AttributeModifier.operation, operation);
+                    return HybridEntities.add_modifier(Ctx.current(), s.uuid(uuid), key, modifier);
                 },
                 what);
     }
@@ -618,9 +618,9 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     public org.bukkit.entity.LivingEntity getTarget() {
         if (Ctx.asyncTask()) return onOwner(this::getTarget);
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
-        int status = SoulAi.target(Ctx.current(), s.uuid(uuid), out);
-        if (status == SoulCore.status.NOT_FOUND) {
+        MemorySegment out = s.alloc(HybridCore.Uuid.SIZE);
+        int status = HybridAi.target(Ctx.current(), s.uuid(uuid), out);
+        if (status == HybridCore.status.NOT_FOUND) {
             requirePresent();
             return null;
         }
@@ -634,7 +634,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         write(
                 () -> {
                     var s = Native.scratch();
-                    return SoulAi.set_target(Ctx.current(), s.uuid(uuid), s.uuid(to));
+                    return HybridAi.set_target(Ctx.current(), s.uuid(uuid), s.uuid(to));
                 },
                 "Mob.setTarget");
     }
@@ -666,18 +666,18 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     // ----- The item use of living entities (startUsingItem, stopUsingItem, completeUsingItem)
 
-    /** The hand ({@code SoulCore.hand}) whose item this entity uses, -1 while it uses none. */
+    /** The hand ({@code HybridCore.hand}) whose item this entity uses, -1 while it uses none. */
     private int itemUseHand() {
         // Concurrent packet listeners have no world context and cannot wait for the owner.
-        if (this instanceof VPlayer player && !Ctx.mine() && SoulPlayers.hostMinor() >= 20) {
+        if (this instanceof VPlayer player && !Ctx.mine() && HybridPlayers.hostMinor() >= 20) {
             player.requireSession();
             var s = Native.scratch();
             MemorySegment out = s.alloc(JAVA_INT.byteSize());
-            Ctx.check(SoulPlayers.item_use_hand(Native.plugin, s.uuid(uuid), out), "Player item use hand");
+            Ctx.check(HybridPlayers.item_use_hand(Native.plugin, s.uuid(uuid), out), "Player item use hand");
             player.requireSession();
             return out.get(JAVA_INT, 0);
         }
-        return (int) prop(SoulEntities.prop.ITEM_USE_HAND, -1);
+        return (int) prop(HybridEntities.prop.ITEM_USE_HAND, -1);
     }
 
     public boolean hasActiveItem() {
@@ -690,7 +690,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     public org.bukkit.inventory.EquipmentSlot getActiveItemHand() {
         // Vanilla's getUsedItemHand: the main hand unless the off hand is in use.
-        return itemUseHand() == SoulCore.hand.OFF
+        return itemUseHand() == HybridCore.hand.OFF
                 ? org.bukkit.inventory.EquipmentSlot.OFF_HAND
                 : org.bukkit.inventory.EquipmentSlot.HAND;
     }
@@ -705,7 +705,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
             return org.bukkit.inventory.ItemStack.empty();
         }
         var equipment = getEquipment();
-        return hand == SoulCore.hand.OFF ? equipment.getItemInOffHand() : equipment.getItemInMainHand();
+        return hand == HybridCore.hand.OFF ? equipment.getItemInOffHand() : equipment.getItemInMainHand();
     }
 
     public org.bukkit.inventory.ItemStack getItemInUse() {
@@ -718,7 +718,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
             // Paper's field keeps what a plugin set while nothing is in use
             return (int) kept(KEPT_ITEM_USE_TICKS, 0);
         }
-        return (int) prop(SoulEntities.prop.ITEM_USE_REMAINING, 0);
+        return (int) prop(HybridEntities.prop.ITEM_USE_REMAINING, 0);
     }
 
     /** A kept value that is no server property: the item use ticks a plugin set while nothing was in use. */
@@ -744,25 +744,25 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
             keep(KEPT_ITEM_USE_TICKS, ticks);
             return;
         }
-        setProp(SoulEntities.prop.ITEM_USE_REMAINING, ticks, "LivingEntity.setActiveItemRemainingTime");
+        setProp(HybridEntities.prop.ITEM_USE_REMAINING, ticks, "LivingEntity.setActiveItemRemainingTime");
     }
 
     public void startUsingItem(org.bukkit.inventory.EquipmentSlot hand) {
         int code = switch (hand) {
-            case HAND -> SoulCore.hand.MAIN;
-            case OFF_HAND -> SoulCore.hand.OFF;
+            case HAND -> HybridCore.hand.MAIN;
+            case OFF_HAND -> HybridCore.hand.OFF;
             default -> throw new IllegalArgumentException(hand + " is not a hand");
         };
         // Vanilla sets the remaining ticks anew (and stopUsingItem to 0): a kept value is gone
         keep(KEPT_ITEM_USE_TICKS, 0);
-        setProp(SoulEntities.prop.ITEM_USE_START, code, "LivingEntity.startUsingItem");
+        setProp(HybridEntities.prop.ITEM_USE_START, code, "LivingEntity.startUsingItem");
     }
 
     /** Vanilla's {@code stopUsingItem}: the use stops without the item's effect. */
     public void clearActiveItem() {
         // An idle player's hand needs no world write when reset by a packet listener.
         if (!(this instanceof VPlayer) || Ctx.mine() || Ctx.asyncTask() || hasActiveItem()) {
-            setProp(SoulEntities.prop.ITEM_USE_END, SoulEntities.item_use_end.STOP, "LivingEntity.clearActiveItem");
+            setProp(HybridEntities.prop.ITEM_USE_END, HybridEntities.item_use_end.STOP, "LivingEntity.clearActiveItem");
         }
         keep(KEPT_ITEM_USE_TICKS, 0);
     }
@@ -770,18 +770,18 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     /** Vanilla's {@code completeUsingItem}: the use finishes now (food is eaten). */
     public void completeUsingActiveItem() {
         setProp(
-                SoulEntities.prop.ITEM_USE_END,
-                SoulEntities.item_use_end.COMPLETE,
+                HybridEntities.prop.ITEM_USE_END,
+                HybridEntities.item_use_end.COMPLETE,
                 "LivingEntity.completeUsingActiveItem");
     }
 
     /** Vanilla's {@code persistenceRequired}: the mob never despawns. */
     public boolean isPersistenceRequired() {
-        return prop(SoulEntities.prop.PERSISTENT, 0) != 0;
+        return prop(HybridEntities.prop.PERSISTENT, 0) != 0;
     }
 
     public void setPersistenceRequired(boolean required) {
-        setProp(SoulEntities.prop.PERSISTENT, required ? 1 : 0, "Mob.setPersistenceRequired");
+        setProp(HybridEntities.prop.PERSISTENT, required ? 1 : 0, "Mob.setPersistenceRequired");
     }
 
     /** A mob picks up items (NBT CanPickUpLoot). */
@@ -803,11 +803,11 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     /** The ticks of invulnerability a full hit gives (Vanilla's 20, ABI 1.1). */
     public int getMaximumNoDamageTicks() {
-        return (int) prop(SoulEntities.prop.MAX_NO_DAMAGE_TICKS, 20);
+        return (int) prop(HybridEntities.prop.MAX_NO_DAMAGE_TICKS, 20);
     }
 
     public void setMaximumNoDamageTicks(int ticks) {
-        setProp(SoulEntities.prop.MAX_NO_DAMAGE_TICKS, ticks, "LivingEntity.setMaximumNoDamageTicks");
+        setProp(HybridEntities.prop.MAX_NO_DAMAGE_TICKS, ticks, "LivingEntity.setMaximumNoDamageTicks");
     }
 
     /** Whether players see the entity unless a plugin shows or hides it for one (ABI 1.1). */
@@ -817,7 +817,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
             Boolean visible = Commands.visibleByDefault(player);
             if (visible != null) return visible;
         }
-        return prop(SoulEntities.prop.VISIBLE_BY_DEFAULT, 1) != 0;
+        return prop(HybridEntities.prop.VISIBLE_BY_DEFAULT, 1) != 0;
     }
 
     @Override
@@ -825,7 +825,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         if (!visible && isVisibleByDefault()) {
             ApiEvents.hiddenByDefault(this);
         }
-        setProp(SoulEntities.prop.VISIBLE_BY_DEFAULT, visible ? 1 : 0, "Entity.setVisibleByDefault");
+        setProp(HybridEntities.prop.VISIBLE_BY_DEFAULT, visible ? 1 : 0, "Entity.setVisibleByDefault");
     }
 
     // ----- Creepers (NBT powered, Fuse, ExplosionRadius, ignited)
@@ -887,10 +887,10 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     private int setIgnition(boolean ignited, UUID source) {
         var s = Native.scratch();
-        return SoulEntities.set(
+        return HybridEntities.set(
                 Ctx.current(),
                 s.uuid(getUniqueId()),
-                SoulEntities.prop.CREEPER_IGNITER,
+                HybridEntities.prop.CREEPER_IGNITER,
                 ignited ? NativeProps.uuid(source) : NativeProps.flag(false));
     }
 
@@ -905,7 +905,7 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     public Entity getIgniter() {
         if (removedData != null || VEntityKinds.detached(this) != null) return detachedIgniter;
         if (!VEntityKinds.fieldOperations()) return null;
-        var id = NativeProps.uuidOf(VEntityGameActs.value(this, SoulEntities.prop.CREEPER_IGNITER, "Creeper igniter"));
+        var id = NativeProps.uuidOf(VEntityGameActs.value(this, HybridEntities.prop.CREEPER_IGNITER, "Creeper igniter"));
         return id == null ? null : org.bukkit.Bukkit.getEntity(id);
     }
 

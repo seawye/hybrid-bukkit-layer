@@ -1,7 +1,7 @@
 # Release of the layer: a tag v<version> (the version of package/plugin.toml and Cargo.toml)
 # builds the archive openbukkit-<version>-<target>.tar.gz for each target (Linux, Windows, macOS)
 # and publishes them with SHA256SUMS as a GitHub release. Hosts pin a release with these hashes
-# (Soulshale: crates/soulshale-server/openbukkit.txt) and download it when plugins/ holds Paper or
+# (Hybrid: crates/hybrid-server/openbukkit.txt) and download it when plugins/ holds Paper or
 # Spigot plugins. A manual run is a dry run: the archives become workflow
 # artifacts. A tag also gets build provenance attestations of the archives and a keyless
 # Sigstore signature of SHA256SUMS (SHA256SUMS.sigstore.json). Only a pushed tag publishes (a
@@ -28,11 +28,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Ubuntu 22.04 (glibc 2.35): the library must load next to Soulshale's glibc build
-          # (soulshale-gnu, glibc 2.28) on Debian bookworm (2.36) in the Docker image.
+          # Ubuntu 22.04 (glibc 2.35): the library must load next to Hybrid's glibc build
+          # (hybrid-gnu, glibc 2.28) on Debian bookworm (2.36) in the Docker image.
           - { runner: ubuntu-22.04, target: x86_64-unknown-linux-gnu, library: libopenbukkit_jvm.so }
           - { runner: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, library: libopenbukkit_jvm.so }
-          # The C runtime linked in, like soulshale.exe: no Visual C++ redistributable needed.
+          # The C runtime linked in, like hybrid.exe: no Visual C++ redistributable needed.
           - { runner: windows-latest, target: x86_64-pc-windows-msvc, library: openbukkit_jvm.dll, rustflags: "-C target-feature=+crt-static" }
           - { runner: macos-latest, target: aarch64-apple-darwin, library: libopenbukkit_jvm.dylib }
           - { runner: macos-15-intel, target: x86_64-apple-darwin, library: libopenbukkit_jvm.dylib }

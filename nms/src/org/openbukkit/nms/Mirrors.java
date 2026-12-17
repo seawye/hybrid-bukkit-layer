@@ -33,8 +33,8 @@ import net.minecraft.world.level.GameType;
 
 /**
  * Mirrors: instances of Mojang's real classes ({@code ServerPlayer}, {@code Zombie}, ...) for
- * Soulshale's players and entities, created on first use and refreshed from Soulshale when a
- * plugin asks for one again (at most every {@value #REFRESH_NANOS} ns). Soulshale stays the only
+ * Hybrid's players and entities, created on first use and refreshed from Hybrid when a
+ * plugin asks for one again (at most every {@value #REFRESH_NANOS} ns). Hybrid stays the only
  * source of truth: a mirror is a view, and what a plugin changes in it has no effect except
  * through the hand-over points (packets on its connection, blocks, kicks).
  */
@@ -107,7 +107,7 @@ final class Mirrors {
     /**
      * Has an attribute a plugin puts into a living mirror's attribute map (MythicMobs registers
      * attributes the entity's type lacks this way, then reads them through Bukkit) registered
-     * on Soulshale's entity too.
+     * on Hybrid's entity too.
      */
     @SuppressWarnings("unchecked")
     private static void watchAttributes(Entity e) {
@@ -119,7 +119,7 @@ final class Mirrors {
         }
     }
 
-    /** {@code AttributeMap.attributes} of a living mirror: a new attribute is registered on Soulshale's entity. */
+    /** {@code AttributeMap.attributes} of a living mirror: a new attribute is registered on Hybrid's entity. */
     private static final class WatchedAttributes
             extends Object2ObjectOpenHashMap<Holder<Attribute>, AttributeInstance> {
         private final transient UUID entity;
@@ -197,7 +197,7 @@ final class Mirrors {
         }
     }
 
-    /** A plugin's entity that Soulshale spawned ({@link ShadowEntities}) becomes the mirror of the new entity. */
+    /** A plugin's entity that Hybrid spawned ({@link ShadowEntities}) becomes the mirror of the new entity. */
     static void adopt(Entity e, NmsHost.Entity info) {
         BY_ID.remove(e.getId(), e);
         e.setUUID(info.uuid());
@@ -217,7 +217,7 @@ final class Mirrors {
         Fields.set(listener, ServerCommonPacketListenerImpl.class, "server", Nms.server());
         Fields.set(listener, ServerGamePacketListenerImpl.class, "player", p);
         // The spam counters a plugin may feed (InteractiveChat's detectChatRateSpam) never trip:
-        // Soulshale counts the player's spam itself, and nothing ticks this listener's counters down.
+        // Hybrid counts the player's spam itself, and nothing ticks this listener's counters down.
         for (String counter : List.of("chatSpamThrottler", "dropSpamThrottler", "commandSpamThrottler")) {
             Fields.set(listener, ServerGamePacketListenerImpl.class, counter, new TickThrottler(0, Integer.MAX_VALUE));
         }

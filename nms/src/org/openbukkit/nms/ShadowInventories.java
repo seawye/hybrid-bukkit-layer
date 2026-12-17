@@ -15,12 +15,12 @@ import net.minecraft.world.item.ItemStack;
 /**
  * The inventories of player mirrors while plugins use them. Mojang's code that plugins run (their
  * own menus, InvSee++'s views of other players) reads and changes a mirror's {@code Inventory},
- * cursor, crafting grid and ender chest directly, so these are kept equal to Soulshale's: from a
+ * cursor, crafting grid and ender chest directly, so these are kept equal to Hybrid's: from a
  * player's first {@code getInventory()} on (its ender chest from the first {@code
  * getEnderChestInventory()}), for as long as it is used (in the last {@value #KEEP} ticks, or
  * while any plugin menu is open). A sync first writes what plugins changed in the mirror to
- * Soulshale, then reads what changed in Soulshale into the mirror; it runs every tick and around
- * every packet of a plugin menu. Soulshale stays the source of truth: only a slot that both
+ * Hybrid, then reads what changed in Hybrid into the mirror; it runs every tick and around
+ * every packet of a plugin menu. Hybrid stays the source of truth: only a slot that both
  * changed within one tick keeps the plugin's change.
  */
 final class ShadowInventories {
@@ -31,7 +31,7 @@ final class ShadowInventories {
 
     private static final int CURSOR = 41;
     private static final int CRAFT = 42;
-    /** Soulshale's names ({@code /item}) of the synced slots: the inventory part, then the ender chest. */
+    /** Hybrid's names ({@code /item}) of the synced slots: the inventory part, then the ender chest. */
     private static final String[] SLOTS = new String[INVENTORY + 27];
     /** Ticks a player stays synced after its last use (while no plugin menu is open). */
     private static final int KEEP = 20;
@@ -54,7 +54,7 @@ final class ShadowInventories {
         }
     }
 
-    /** A synced player: per slot what the mirror and Soulshale held at the last sync. */
+    /** A synced player: per slot what the mirror and Hybrid held at the last sync. */
     private static final class Synced {
         final ServerPlayer player;
         final Inventory inventory;
@@ -62,7 +62,7 @@ final class ShadowInventories {
         final List<ItemStack> craft;
         /** {@link Items#snapshot} of the mirror's stack. */
         final Object[] seen = new Object[SLOTS.length];
-        /** Soulshale's SNBT; null before the slot was first read. */
+        /** Hybrid's SNBT; null before the slot was first read. */
         final String[] snbt = new String[SLOTS.length];
 
         boolean withEnder;
@@ -159,7 +159,7 @@ final class ShadowInventories {
         return SYNCED.isEmpty();
     }
 
-    /** A player left: Soulshale has its items (the cursor too, which Soulshale puts back itself). */
+    /** A player left: Hybrid has its items (the cursor too, which Hybrid puts back itself). */
     static void quit(UUID player) {
         SYNCED.remove(player);
     }
@@ -169,7 +169,7 @@ final class ShadowInventories {
         try {
             UUID uuid = s.player.getUUID();
             int n = s.withEnder ? SLOTS.length : INVENTORY;
-            // A player has no body armour or saddle slot in Soulshale: what a plugin put there
+            // A player has no body armour or saddle slot in Hybrid: what a plugin put there
             // goes back into the inventory (once there is room).
             for (int slot = 41; slot <= 42; slot++) {
                 if (!s.inventory.getItem(slot).isEmpty() && s.inventory.getFreeSlot() != -1) {
@@ -191,7 +191,7 @@ final class ShadowInventories {
                 if (now == null || now.equals(s.snbt[i])) {
                     continue;
                 }
-                // A change of the plugin's that Soulshale did not take yet wins (it is written next).
+                // A change of the plugin's that Hybrid did not take yet wins (it is written next).
                 if (s.snbt[i] == null || !Items.changed(s.get(i), s.seen[i])) {
                     s.put(i, now.equals("{}") ? ItemStack.EMPTY : Values.item(now));
                     s.seen[i] = Items.snapshot(s.get(i));

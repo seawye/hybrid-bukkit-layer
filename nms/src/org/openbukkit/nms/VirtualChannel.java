@@ -18,7 +18,7 @@ import java.util.UUID;
  * The channel of a player mirror's {@code Connection}: Mojang's own pipeline (frame encoder,
  * packet encoder, bundle unpacker, the connection as {@code packet_handler}) runs on it, so a
  * packet a plugin sends is encoded exactly as by a Vanilla server, and plugins may add their
- * handlers as on Paper. What reaches the head of the pipeline goes to Soulshale as the
+ * handlers as on Paper. What reaches the head of the pipeline goes to Hybrid as the
  * player's packet. All mirror channels share one event loop thread (started with the first).
  */
 final class VirtualChannel extends AbstractChannel {
@@ -191,7 +191,7 @@ final class VirtualChannel extends AbstractChannel {
         }
     }
 
-    /** A frame ({@code VarInt} length, packet id, fields) to Soulshale without its length. */
+    /** A frame ({@code VarInt} length, packet id, fields) to Hybrid without its length. */
     private void send(ByteBuf frame) {
         int i = frame.readerIndex();
         while ((frame.getByte(i) & 0x80) != 0) {

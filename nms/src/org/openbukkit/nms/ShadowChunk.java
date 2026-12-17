@@ -15,8 +15,8 @@ import net.minecraft.world.level.material.FluidState;
 
 /**
  * A loaded chunk of a shadow level as Paper's {@code ServerLevel.getChunkIfLoaded} returns it,
- * made for each call: its block entities ({@code blockEntities}, copies of Soulshale's, see
- * {@link ShadowLevel#getBlockEntity}) and its blocks read from Soulshale, also through its
+ * made for each call: its block entities ({@code blockEntities}, copies of Hybrid's, see
+ * {@link ShadowLevel#getBlockEntity}) and its blocks read from Hybrid, also through its
  * sections ({@link ShadowSection}). It has no palettes, heightmaps or ticks of its own.
  */
 final class ShadowChunk extends LevelChunk {
@@ -27,7 +27,7 @@ final class ShadowChunk extends LevelChunk {
         throw new AssertionError("allocated, never constructed");
     }
 
-    /** The chunk at {@code x, z}; null when Soulshale has not loaded it. */
+    /** The chunk at {@code x, z}; null when Hybrid has not loaded it. */
     static ShadowChunk of(ShadowLevel level, int x, int z) {
         return Nms.host().readWorld(level.dimensionName(), () -> read(level, x, z));
     }
@@ -65,7 +65,7 @@ final class ShadowChunk extends LevelChunk {
     /**
      * The chunk at {@code x, z} with its blocks read at once, as they are now ({@code
      * ServerChunkCache.getChunkNow}: Orebfuscator reads whole sections of it from its own
-     * threads); null when Soulshale has not loaded it.
+     * threads); null when Hybrid has not loaded it.
      */
     static ShadowChunk withBlocks(ShadowLevel level, int x, int z) {
         return Nms.host().readWorld(level.dimensionName(), () -> readWithBlocks(level, x, z));
@@ -103,7 +103,7 @@ final class ShadowChunk extends LevelChunk {
         return getLevel().getBlockState(pos);
     }
 
-    /** Sections that read their blocks from Soulshale (Geyser reads blocks through them). */
+    /** Sections that read their blocks from Hybrid (Geyser reads blocks through them). */
     @Override
     public LevelChunkSection[] getSections() {
         LevelChunkSection[] sections = shadowSections;
@@ -128,7 +128,7 @@ final class ShadowChunk extends LevelChunk {
         return getSections()[index];
     }
 
-    /** A section of a {@link ShadowChunk}: its blocks read from Soulshale, no palette of its own. */
+    /** A section of a {@link ShadowChunk}: its blocks read from Hybrid, no palette of its own. */
     static final class ShadowSection extends LevelChunkSection {
         private Level level;
         private int x;

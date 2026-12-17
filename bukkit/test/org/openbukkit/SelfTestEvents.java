@@ -24,7 +24,7 @@ final class SelfTestEvents {
      * their own native kind where the server has it, and a refusal there ends the login.
      */
     static void protectionEvents() {
-        int action = org.openbukkit.abi.SoulEvents.event.GAMEPLAY_ACTION;
+        int action = org.openbukkit.abi.HybridEvents.event.GAMEPLAY_ACTION;
         java.util.Map<Class<?>, Integer> expected = java.util.Map.ofEntries(
                 java.util.Map.entry(org.bukkit.event.hanging.HangingPlaceEvent.class, action),
                 java.util.Map.entry(org.bukkit.event.hanging.HangingBreakEvent.class, action),
@@ -36,7 +36,7 @@ final class SelfTestEvents {
                 java.util.Map.entry(org.bukkit.event.entity.LingeringPotionSplashEvent.class, action),
                 java.util.Map.entry(
                         org.bukkit.event.player.PlayerDropItemEvent.class,
-                        org.openbukkit.abi.SoulEvents.event.PLAYER_DROP_ITEM),
+                        org.openbukkit.abi.HybridEvents.event.PLAYER_DROP_ITEM),
                 java.util.Map.entry(org.bukkit.event.player.AsyncPlayerPreLoginEvent.class, PreLogin.KIND),
                 java.util.Map.entry(org.bukkit.event.player.PlayerPreLoginEvent.class, PreLogin.KIND));
         boolean all = true;
@@ -85,53 +85,53 @@ final class SelfTestEvents {
         java.util.Map<Class<?>, Integer> expected = java.util.Map.ofEntries(
                 java.util.Map.entry(
                         org.bukkit.event.vehicle.VehicleMoveEvent.class,
-                        org.openbukkit.abi.SoulEvents.event.VEHICLE_MOVE),
+                        org.openbukkit.abi.HybridEvents.event.VEHICLE_MOVE),
                 java.util.Map.entry(
                         org.bukkit.event.vehicle.VehicleCollisionEvent.class,
-                        org.openbukkit.abi.SoulEvents.event.VEHICLE_ENTITY_COLLISION),
+                        org.openbukkit.abi.HybridEvents.event.VEHICLE_ENTITY_COLLISION),
                 java.util.Map.entry(
                         org.bukkit.event.inventory.PrepareInventoryResultEvent.class,
-                        org.openbukkit.abi.SoulEvents.event.PREPARE_RESULT),
+                        org.openbukkit.abi.HybridEvents.event.PREPARE_RESULT),
                 java.util.Map.entry(
                         org.bukkit.event.inventory.PrepareAnvilEvent.class,
-                        org.openbukkit.abi.SoulEvents.event.ANVIL_PREPARE),
+                        org.openbukkit.abi.HybridEvents.event.ANVIL_PREPARE),
                 java.util.Map.entry(
                         org.bukkit.event.enchantment.PrepareItemEnchantEvent.class,
-                        org.openbukkit.abi.SoulEvents.event.ENCHANT_PREPARE),
+                        org.openbukkit.abi.HybridEvents.event.ENCHANT_PREPARE),
                 java.util.Map.entry(
                         org.bukkit.event.inventory.SmithItemEvent.class,
-                        org.openbukkit.abi.SoulEvents.event.INVENTORY_CLICK),
+                        org.openbukkit.abi.HybridEvents.event.INVENTORY_CLICK),
                 java.util.Map.entry(
-                        org.bukkit.event.block.BlockCookEvent.class, org.openbukkit.abi.SoulEvents.event.CAMPFIRE_COOK),
+                        org.bukkit.event.block.BlockCookEvent.class, org.openbukkit.abi.HybridEvents.event.CAMPFIRE_COOK),
                 java.util.Map.entry(
                         io.papermc.paper.event.player.PlayerPurchaseEvent.class,
-                        org.openbukkit.abi.SoulEvents.event.PLAYER_TRADE),
+                        org.openbukkit.abi.HybridEvents.event.PLAYER_TRADE),
                 java.util.Map.entry(
                         io.papermc.paper.event.inventory.ItemCraftedEvent.class,
-                        org.openbukkit.abi.SoulEvents.event.CRAFT_ITEM),
+                        org.openbukkit.abi.HybridEvents.event.CRAFT_ITEM),
                 java.util.Map.entry(
                         com.destroystokyo.paper.event.player.PlayerRecipeBookClickEvent.class,
-                        org.openbukkit.abi.SoulEvents.event.PLAYER_RECIPE_BOOK_CLICK),
+                        org.openbukkit.abi.HybridEvents.event.PLAYER_RECIPE_BOOK_CLICK),
                 java.util.Map.entry(
                         io.papermc.paper.event.player.PlayerLecternPageChangeEvent.class,
-                        org.openbukkit.abi.SoulEvents.event.LECTERN_PAGE));
+                        org.openbukkit.abi.HybridEvents.event.LECTERN_PAGE));
         boolean all = true;
         for (var e : expected.entrySet()) {
             all &= e.getValue().equals(Events.KINDS.get(e.getKey().getName().replace('.', '/')));
         }
         check(all, "vehicle, menu and container event classes map to their native events");
         java.util.Set<Integer> kinds = new java.util.HashSet<>(java.util.Set.of(
-                org.openbukkit.abi.SoulEvents.event.PREPARE_RESULT,
-                org.openbukkit.abi.SoulEvents.event.CAMPFIRE_COOK,
-                org.openbukkit.abi.SoulEvents.event.BREWING_START));
+                org.openbukkit.abi.HybridEvents.event.PREPARE_RESULT,
+                org.openbukkit.abi.HybridEvents.event.CAMPFIRE_COOK,
+                org.openbukkit.abi.HybridEvents.event.BREWING_START));
         WorldEvents.implied(kinds);
         check(
-                kinds.contains(org.openbukkit.abi.SoulEvents.event.ANVIL_PREPARE)
-                        && kinds.contains(org.openbukkit.abi.SoulEvents.event.FURNACE_SMELT)
-                        && kinds.contains(org.openbukkit.abi.SoulEvents.event.FURNACE_START_SMELT)
-                        && kinds.contains(org.openbukkit.abi.SoulEvents.event.INVENTORY_OPEN)
-                        && kinds.contains(org.openbukkit.abi.SoulEvents.event.CRAFT_ITEM)
-                        && !kinds.contains(org.openbukkit.abi.SoulEvents.event.VEHICLE_MOVE),
+                kinds.contains(org.openbukkit.abi.HybridEvents.event.ANVIL_PREPARE)
+                        && kinds.contains(org.openbukkit.abi.HybridEvents.event.FURNACE_SMELT)
+                        && kinds.contains(org.openbukkit.abi.HybridEvents.event.FURNACE_START_SMELT)
+                        && kinds.contains(org.openbukkit.abi.HybridEvents.event.INVENTORY_OPEN)
+                        && kinds.contains(org.openbukkit.abi.HybridEvents.event.CRAFT_ITEM)
+                        && !kinds.contains(org.openbukkit.abi.HybridEvents.event.VEHICLE_MOVE),
                 "shared handler lists imply their kinds");
     }
 
@@ -139,16 +139,16 @@ final class SelfTestEvents {
     static void eventKinds() {
         java.util.Map<Class<?>, Integer> expected = java.util.Map.of(
                 org.bukkit.event.player.PlayerToggleSneakEvent.class,
-                        org.openbukkit.abi.SoulEvents.event.PLAYER_TOGGLE_SNEAK,
-                org.bukkit.event.player.PlayerBedEnterEvent.class, org.openbukkit.abi.SoulEvents.event.PLAYER_BED_ENTER,
-                org.bukkit.event.entity.ProjectileHitEvent.class, org.openbukkit.abi.SoulEvents.event.PROJECTILE_HIT,
-                org.bukkit.event.vehicle.VehicleEnterEvent.class, org.openbukkit.abi.SoulEvents.event.VEHICLE_ENTER,
-                org.bukkit.event.block.BlockGrowEvent.class, org.openbukkit.abi.SoulEvents.event.BLOCK_GROW,
-                org.bukkit.event.world.ChunkLoadEvent.class, org.openbukkit.abi.SoulEvents.event.CHUNK_LOAD,
-                org.bukkit.event.weather.ThunderChangeEvent.class, org.openbukkit.abi.SoulEvents.event.WEATHER_CHANGE,
-                org.bukkit.event.inventory.FurnaceSmeltEvent.class, org.openbukkit.abi.SoulEvents.event.FURNACE_SMELT,
-                org.bukkit.event.inventory.CraftItemEvent.class, org.openbukkit.abi.SoulEvents.event.CRAFT_ITEM,
-                org.bukkit.event.block.BlockPlaceEvent.class, org.openbukkit.abi.SoulEvents.event.BLOCK_PLACE);
+                        org.openbukkit.abi.HybridEvents.event.PLAYER_TOGGLE_SNEAK,
+                org.bukkit.event.player.PlayerBedEnterEvent.class, org.openbukkit.abi.HybridEvents.event.PLAYER_BED_ENTER,
+                org.bukkit.event.entity.ProjectileHitEvent.class, org.openbukkit.abi.HybridEvents.event.PROJECTILE_HIT,
+                org.bukkit.event.vehicle.VehicleEnterEvent.class, org.openbukkit.abi.HybridEvents.event.VEHICLE_ENTER,
+                org.bukkit.event.block.BlockGrowEvent.class, org.openbukkit.abi.HybridEvents.event.BLOCK_GROW,
+                org.bukkit.event.world.ChunkLoadEvent.class, org.openbukkit.abi.HybridEvents.event.CHUNK_LOAD,
+                org.bukkit.event.weather.ThunderChangeEvent.class, org.openbukkit.abi.HybridEvents.event.WEATHER_CHANGE,
+                org.bukkit.event.inventory.FurnaceSmeltEvent.class, org.openbukkit.abi.HybridEvents.event.FURNACE_SMELT,
+                org.bukkit.event.inventory.CraftItemEvent.class, org.openbukkit.abi.HybridEvents.event.CRAFT_ITEM,
+                org.bukkit.event.block.BlockPlaceEvent.class, org.openbukkit.abi.HybridEvents.event.BLOCK_PLACE);
         boolean all = true;
         for (var e : expected.entrySet()) {
             all &= e.getValue().equals(Events.KINDS.get(e.getKey().getName().replace('.', '/')));
@@ -206,7 +206,7 @@ final class SelfTestEvents {
      */
     static void abi2Areas() {
         var s = org.openbukkit.jvm.Native.scratch();
-        var at = s.alloc(org.openbukkit.abi.SoulRecipes.RecipeIngredient.SIZE);
+        var at = s.alloc(org.openbukkit.abi.HybridRecipes.RecipeIngredient.SIZE);
         VRecipes.ingredient(s, at, org.bukkit.inventory.RecipeChoice.empty());
         check(VRecipes.choice(at) == org.bukkit.inventory.RecipeChoice.empty(), "empty recipe ingredient as a record");
         var styled = io.papermc.paper.scoreboard.numbers.NumberFormat.styled(
@@ -869,12 +869,12 @@ final class SelfTestEvents {
             // An unavailable mob is distinct from a successful search without a path.
         }
         var input = new VPlayerMore.Input(
-                org.openbukkit.abi.SoulPlayers.input_key.FORWARD | org.openbukkit.abi.SoulPlayers.input_key.SHIFT);
+                org.openbukkit.abi.HybridPlayers.input_key.FORWARD | org.openbukkit.abi.HybridPlayers.input_key.SHIFT);
         check(input.isForward() && input.isSneak() && !input.isJump() && !input.isBackward(), "player input keys");
     }
 
     /**
-     * API calls that threw on Soulshale where Paper answers (#683) and the player inventory's
+     * API calls that threw on Hybrid where Paper answers (#683) and the player inventory's
      * body and saddle slots (#685), as far as they need no server.
      */
     static void unsupported683(VWorld world) {

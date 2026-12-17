@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""What Paper plugins cost on Soulshale through this layer (scripts/plugin-cost.sh): memory, tick
+"""What Paper plugins cost on Hybrid through this layer (scripts/plugin-cost.sh): memory, tick
 time and the cost of a synchronous, cancellable event, one server after the other on one machine.
 
-Cases (--cases): ``bare`` Soulshale without the layer and without plugins; ``layer`` Soulshale
-with the layer and VBench only; ``mix`` Soulshale with the layer, a typical plugin mix (--mix,
+Cases (--cases): ``bare`` Hybrid without the layer and without plugins; ``layer`` Hybrid
+with the layer and VBench only; ``mix`` Hybrid with the layer, a typical plugin mix (--mix,
 from scripts/plugins.lock.json) and VBench; ``paper`` and ``paper-mix`` the same on Paper.
 
 Each case: the server starts in the template world of the scenario test (the probe's bot checks
@@ -44,9 +44,9 @@ MIX = ("LuckPerms,Vault,EssentialsX,EssentialsX Chat,PlaceholderAPI,WorldEdit,Wo
        "CommandPanels")
 # case: (server kind, with the layer, with the plugin mix)
 CASES = {
-    "bare": ("soulshale", False, False),
-    "layer": ("soulshale", True, False),
-    "mix": ("soulshale", True, True),
+    "bare": ("hybrid", False, False),
+    "layer": ("hybrid", True, False),
+    "mix": ("hybrid", True, True),
     "paper": ("paper", True, False),
     "paper-mix": ("paper", True, True),
 }
@@ -68,14 +68,14 @@ class CostSide(st.Side):
     def prepare(self, jars):
         super().prepare(jars)
         plugins = os.path.join(self.work, "plugins")
-        if self.kind == "soulshale" and not self.layer:
+        if self.kind == "hybrid" and not self.layer:
             shutil.rmtree(os.path.join(plugins, "openbukkit"))
             for f in os.listdir(plugins):
                 if f.endswith(".jar"):
                     os.remove(os.path.join(plugins, f))
-            with open(os.path.join(self.work, "soulshale.toml"), "w") as fh:
+            with open(os.path.join(self.work, "hybrid.toml"), "w") as fh:
                 fh.write('profile = "paper"\n')
-        elif self.kind == "soulshale" and self.args.heap:
+        elif self.kind == "hybrid" and self.args.heap:
             with open(os.path.join(plugins, "openbukkit", "config.toml"), "w") as fh:
                 fh.write(f"[jvm]\nmax-heap = {self.args.heap}\n")
         with open(os.path.join(self.work, "server.properties"), "a") as fh:
@@ -99,7 +99,7 @@ class CostSide(st.Side):
                                             stderr=subprocess.STDOUT, text=True)
 
     def ready(self):
-        if self.kind == "soulshale" and not self.layer:
+        if self.kind == "hybrid" and not self.layer:
             if not self.server.wait_for(self.args.ready, self.args.start_timeout):
                 self.error = "server did not start"
                 return False
@@ -177,7 +177,7 @@ def vbench(side, word, done, timeout):
 
 
 def heap(side, args):
-    if side.kind == "soulshale" and not side.layer:
+    if side.kind == "hybrid" and not side.layer:
         return None
     m = MEM.search(vbench(side, "mem", r"vbench mem:", 60))
     return {"used_mib": float(m.group(1)), "live_mib": float(m.group(2)), "committed_mib": float(m.group(3)),
@@ -383,8 +383,8 @@ def main():
         mix.append(plugin_lock.jar(name, entry, args.cache, args.java_home))
     if any(CASES[c][0] == "paper" for c in args.cases):
         args.paper_template = st.paper_template(args)
-    if any(CASES[c][0] == "soulshale" for c in args.cases):
-        args.soulshale_template = st.soulshale_template(args)
+    if any(CASES[c][0] == "hybrid" for c in args.cases):
+        args.hybrid_template = st.hybrid_template(args)
 
     runs = {"machine": machine(), "args": {k: v for k, v in vars(args).items() if k != "paper_template"},
             "results": {}}

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generates the Python (cffi) and TypeScript (koffi) bindings of the plugin ABI from its C header.
 
-    python3 generate.py python <soulshale.h> <out dir>       # _soulshale_cffi.py, soulshale_constants.py
-    python3 generate.py typescript <soulshale.h> <out dir>   # soulshale.ts
+    python3 generate.py python <hybrid.h> <out dir>       # _hybrid_cffi.py, hybrid_constants.py
+    python3 generate.py typescript <hybrid.h> <out dir>   # hybrid.ts
 
 Both read the header the way a C compiler does (pycparser, after dropping the preprocessor
 lines): every record, function type and integer constant; the interface names (string macros)
@@ -43,13 +43,13 @@ def python(header, out):
 
     decls, ints, strings = read(header)
     ffi = cffi.FFI()
-    # The entry point every plugin library exports (`SoulEntryFn`).
-    entry = "const SoulPluginInfo *soulshale_plugin_abi(void);\n"
+    # The entry point every plugin library exports (`HybridEntryFn`).
+    entry = "const HybridPluginInfo *hybrid_plugin_abi(void);\n"
     ffi.cdef(decls + "\n" + entry + "".join(f"#define {k} {v}\n" for k, v in ints.items()))
-    ffi.set_source("_soulshale_cffi", None)
-    ffi.emit_python_code(str(out / "_soulshale_cffi.py"))
+    ffi.set_source("_hybrid_cffi", None)
+    ffi.emit_python_code(str(out / "_hybrid_cffi.py"))
     consts = "".join(f"{k} = {v!r}\n" for k, v in [*ints.items(), *sorted(strings.items())])
-    (out / "soulshale_constants.py").write_text(
+    (out / "hybrid_constants.py").write_text(
         f'"""Constants and interface names of the plugin ABI. Generated from {Path(header).name}."""\n'
         f"{consts}", encoding="utf-8")
 
@@ -181,7 +181,7 @@ def typescript(header, out):
         elif isinstance(node, c_ast.Typedef):
             k.add(node.name, t)
             order.append(node.name)
-    # Records the header only declares are opaque handles (`SoulContext`).
+    # Records the header only declares are opaque handles (`HybridContext`).
     opaque = [n for n in declared if n not in k.entries]
     k.known.update(opaque)
     for name in order:
@@ -195,7 +195,7 @@ def typescript(header, out):
         + "".join(f"koffi.opaque('{n}');\n" for n in opaque)
         + "\n".join(k.lines) + "\n\n" + consts
     )
-    (out / "soulshale.ts").write_text(text, encoding="utf-8")
+    (out / "hybrid.ts").write_text(text, encoding="utf-8")
 
 
 def main():

@@ -357,7 +357,7 @@ public final class OpenBukkitFaweAdapter extends CachedBukkitAdapter implements 
         Map<String, Integer> ids = biomeIds;
         if (ids == null) {
             java.lang.foreign.MemorySegment registry = Native.scratch().str("minecraft:worldgen/biome");
-            List<String> entries = Native.strings(sink -> SoulData.registry_entries(Native.plugin, registry, sink));
+            List<String> entries = Native.strings(sink -> HybridData.registry_entries(Native.plugin, registry, sink));
             if (entries == null) {
                 throw new IllegalStateException("Cannot read biome registry");
             }

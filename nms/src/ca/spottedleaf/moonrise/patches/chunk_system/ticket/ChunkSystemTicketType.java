@@ -6,7 +6,7 @@ import net.minecraft.server.level.TicketType;
 
 /**
  * Ticket types of Paper's chunk system, as plugins make their own (Iris' pregenerator retains
- * the chunks it generates with one). A plain Mojang ticket type: Soulshale's chunk system takes
+ * the chunks it generates with one). A plain Mojang ticket type: Hybrid's chunk system takes
  * no such tickets ({@code ChunkHolderManager.addTicketAtLevel}).
  */
 public interface ChunkSystemTicketType<T> {

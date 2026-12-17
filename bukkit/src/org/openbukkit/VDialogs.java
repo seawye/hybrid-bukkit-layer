@@ -63,7 +63,7 @@ import org.bukkit.inventory.meta.trim.TrimPattern;
 /**
  * Paper's dialog API: {@code Dialog.create} and the dialog parts' factories build plain values;
  * a dialog goes to the client as Vanilla's dialog definition in SNBT
- * ({@code soulshale.players} {@code show_dialog}), a registered dialog by its id. Callbacks of
+ * ({@code hybrid.players} {@code show_dialog}), a registered dialog by its id. Callbacks of
  * {@code DialogAction.customClick(callback, options)} run when the player's custom click
  * (`PLAYER_CUSTOM_CLICK`) names them.
  */

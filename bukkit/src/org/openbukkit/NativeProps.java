@@ -10,14 +10,14 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
-import org.openbukkit.abi.SoulBlocks;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEntities;
-import org.openbukkit.abi.SoulEvents;
-import org.openbukkit.abi.SoulPlayers;
-import org.openbukkit.abi.SoulRecipes;
-import org.openbukkit.abi.SoulServer;
-import org.openbukkit.abi.SoulWorlds;
+import org.openbukkit.abi.HybridBlocks;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridEntities;
+import org.openbukkit.abi.HybridEvents;
+import org.openbukkit.abi.HybridPlayers;
+import org.openbukkit.abi.HybridRecipes;
+import org.openbukkit.abi.HybridServer;
+import org.openbukkit.abi.HybridWorlds;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -30,26 +30,26 @@ final class NativeProps {
 
     /** Which of the interface versions the server has (asked once). */
     private static final class Has {
-        static final boolean ENTITIES = on(SoulEntities.NAME, SoulEntities.MAJOR, 11);
-        static final boolean ENTITIES_16 = on(SoulEntities.NAME, SoulEntities.MAJOR, 16);
-        static final boolean BLOCKS = on(SoulBlocks.NAME, SoulBlocks.MAJOR, 6);
-        static final boolean BLOCKS_8 = on(SoulBlocks.NAME, SoulBlocks.MAJOR, 8);
-        static final boolean WORLDS = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 8);
-        static final boolean PLAYERS = on(SoulPlayers.NAME, SoulPlayers.MAJOR, 8);
-        static final boolean SERVER = on(SoulServer.NAME, SoulServer.MAJOR, 4);
-        static final boolean RECIPES = on(SoulRecipes.NAME, SoulRecipes.MAJOR, 2);
-        static final boolean DIFFICULTY = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 11);
-        static final boolean WEATHER_FLAGS = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 12);
-        static final boolean TNT_LIMIT = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 13);
-        static final boolean LOCATE_MANY = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 15);
-        static final boolean EVENT_CAUSES = on(SoulEvents.NAME, SoulEvents.MAJOR, 17);
-        static final boolean EVENTS_18 = on(SoulEvents.NAME, SoulEvents.MAJOR, 18);
-        static final boolean EVENTS_19 = on(SoulEvents.NAME, SoulEvents.MAJOR, 19);
-        static final boolean EVENTS_20 = on(SoulEvents.NAME, SoulEvents.MAJOR, 20);
-        static final boolean EVENTS_21 = on(SoulEvents.NAME, SoulEvents.MAJOR, 21);
-        static final boolean EVENTS_22 = on(SoulEvents.NAME, SoulEvents.MAJOR, 22);
-        static final boolean EVENTS_23 = on(SoulEvents.NAME, SoulEvents.MAJOR, 23);
-        static final boolean EVENTS_24 = on(SoulEvents.NAME, SoulEvents.MAJOR, 24);
+        static final boolean ENTITIES = on(HybridEntities.NAME, HybridEntities.MAJOR, 11);
+        static final boolean ENTITIES_16 = on(HybridEntities.NAME, HybridEntities.MAJOR, 16);
+        static final boolean BLOCKS = on(HybridBlocks.NAME, HybridBlocks.MAJOR, 6);
+        static final boolean BLOCKS_8 = on(HybridBlocks.NAME, HybridBlocks.MAJOR, 8);
+        static final boolean WORLDS = on(HybridWorlds.NAME, HybridWorlds.MAJOR, 8);
+        static final boolean PLAYERS = on(HybridPlayers.NAME, HybridPlayers.MAJOR, 8);
+        static final boolean SERVER = on(HybridServer.NAME, HybridServer.MAJOR, 4);
+        static final boolean RECIPES = on(HybridRecipes.NAME, HybridRecipes.MAJOR, 2);
+        static final boolean DIFFICULTY = on(HybridWorlds.NAME, HybridWorlds.MAJOR, 11);
+        static final boolean WEATHER_FLAGS = on(HybridWorlds.NAME, HybridWorlds.MAJOR, 12);
+        static final boolean TNT_LIMIT = on(HybridWorlds.NAME, HybridWorlds.MAJOR, 13);
+        static final boolean LOCATE_MANY = on(HybridWorlds.NAME, HybridWorlds.MAJOR, 15);
+        static final boolean EVENT_CAUSES = on(HybridEvents.NAME, HybridEvents.MAJOR, 17);
+        static final boolean EVENTS_18 = on(HybridEvents.NAME, HybridEvents.MAJOR, 18);
+        static final boolean EVENTS_19 = on(HybridEvents.NAME, HybridEvents.MAJOR, 19);
+        static final boolean EVENTS_20 = on(HybridEvents.NAME, HybridEvents.MAJOR, 20);
+        static final boolean EVENTS_21 = on(HybridEvents.NAME, HybridEvents.MAJOR, 21);
+        static final boolean EVENTS_22 = on(HybridEvents.NAME, HybridEvents.MAJOR, 22);
+        static final boolean EVENTS_23 = on(HybridEvents.NAME, HybridEvents.MAJOR, 23);
+        static final boolean EVENTS_24 = on(HybridEvents.NAME, HybridEvents.MAJOR, 24);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
@@ -76,7 +76,7 @@ final class NativeProps {
      * {@code Block.setType} (blocks 1.8); 0 on older servers, which drop as Vanilla.
      */
     static int skipBlockEntityDrops() {
-        return Has.BLOCKS_8 ? SoulBlocks.set_mode.SKIP_BLOCK_ENTITY_DROPS : 0;
+        return Has.BLOCKS_8 ? HybridBlocks.set_mode.SKIP_BLOCK_ENTITY_DROPS : 0;
     }
 
     static boolean hasBlocks() {
@@ -174,43 +174,43 @@ final class NativeProps {
     // ----- Values
 
     static MemorySegment flag(boolean v) {
-        MemorySegment rec = Native.scratchKept().alloc(SoulCore.Value.SIZE);
+        MemorySegment rec = Native.scratchKept().alloc(HybridCore.Value.SIZE);
         rec.fill((byte) 0);
-        rec.set(JAVA_INT, SoulCore.Value.tag, SoulCore.value_tag.BOOL);
-        rec.set(JAVA_LONG, SoulCore.Value.i, v ? 1 : 0);
+        rec.set(JAVA_INT, HybridCore.Value.tag, HybridCore.value_tag.BOOL);
+        rec.set(JAVA_LONG, HybridCore.Value.i, v ? 1 : 0);
         return rec;
     }
 
     static MemorySegment integer(long v) {
-        MemorySegment rec = Native.scratchKept().alloc(SoulCore.Value.SIZE);
+        MemorySegment rec = Native.scratchKept().alloc(HybridCore.Value.SIZE);
         rec.fill((byte) 0);
-        rec.set(JAVA_INT, SoulCore.Value.tag, SoulCore.value_tag.INT);
-        rec.set(JAVA_LONG, SoulCore.Value.i, v);
-        rec.set(JAVA_DOUBLE, SoulCore.Value.f, v);
+        rec.set(JAVA_INT, HybridCore.Value.tag, HybridCore.value_tag.INT);
+        rec.set(JAVA_LONG, HybridCore.Value.i, v);
+        rec.set(JAVA_DOUBLE, HybridCore.Value.f, v);
         return rec;
     }
 
     static MemorySegment real(double v) {
-        MemorySegment rec = Native.scratchKept().alloc(SoulCore.Value.SIZE);
+        MemorySegment rec = Native.scratchKept().alloc(HybridCore.Value.SIZE);
         rec.fill((byte) 0);
-        rec.set(JAVA_INT, SoulCore.Value.tag, SoulCore.value_tag.FLOAT);
-        rec.set(JAVA_DOUBLE, SoulCore.Value.f, v);
+        rec.set(JAVA_INT, HybridCore.Value.tag, HybridCore.value_tag.FLOAT);
+        rec.set(JAVA_DOUBLE, HybridCore.Value.f, v);
         return rec;
     }
 
     static MemorySegment uuid(UUID id) {
-        MemorySegment rec = Native.scratchKept().alloc(SoulCore.Value.SIZE);
+        MemorySegment rec = Native.scratchKept().alloc(HybridCore.Value.SIZE);
         rec.fill((byte) 0);
-        rec.set(JAVA_INT, SoulCore.Value.tag, SoulCore.value_tag.UUID);
+        rec.set(JAVA_INT, HybridCore.Value.tag, HybridCore.value_tag.UUID);
         if (id != null) {
-            MemorySegment.copy(Native.scratchKept().uuid(id), 0, rec, SoulCore.Value.uuid, SoulCore.Uuid.SIZE);
+            MemorySegment.copy(Native.scratchKept().uuid(id), 0, rec, HybridCore.Value.uuid, HybridCore.Uuid.SIZE);
         }
         return rec;
     }
 
     /** The UUID of a {@code Value}; null for the nil UUID. */
     static UUID uuidOf(MemorySegment v) {
-        UUID id = Native.uuid(v.asSlice(SoulCore.Value.uuid, SoulCore.Uuid.SIZE));
+        UUID id = Native.uuid(v.asSlice(HybridCore.Value.uuid, HybridCore.Uuid.SIZE));
         return id.getMostSignificantBits() == 0 && id.getLeastSignificantBits() == 0 ? null : id;
     }
 
@@ -218,16 +218,16 @@ final class NativeProps {
 
     /** An action record with the action's text ({@code ActionSpec.data}). */
     private static MemorySegment spec(Native.Scratch s, int action, long arg, UUID target, String data) {
-        MemorySegment spec = s.alloc(SoulEntities.ActionSpec.SIZE);
+        MemorySegment spec = s.alloc(HybridEntities.ActionSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, SoulEntities.ActionSpec.size, (int) SoulEntities.ActionSpec.SIZE);
-        spec.set(JAVA_INT, SoulEntities.ActionSpec.action, action);
-        spec.set(JAVA_LONG, SoulEntities.ActionSpec.arg, arg);
+        spec.set(JAVA_INT, HybridEntities.ActionSpec.size, (int) HybridEntities.ActionSpec.SIZE);
+        spec.set(JAVA_INT, HybridEntities.ActionSpec.action, action);
+        spec.set(JAVA_LONG, HybridEntities.ActionSpec.arg, arg);
         if (target != null) {
-            MemorySegment.copy(s.uuid(target), 0, spec, SoulEntities.ActionSpec.target, SoulCore.Uuid.SIZE);
+            MemorySegment.copy(s.uuid(target), 0, spec, HybridEntities.ActionSpec.target, HybridCore.Uuid.SIZE);
         }
         if (data != null) {
-            MemorySegment.copy(s.str(data), 0, spec, SoulEntities.ActionSpec.data, SoulCore.Str.SIZE);
+            MemorySegment.copy(s.str(data), 0, spec, HybridEntities.ActionSpec.data, HybridCore.Str.SIZE);
         }
         return spec;
     }
@@ -237,9 +237,9 @@ final class NativeProps {
         entities(what);
         var s = Native.scratch();
         MemorySegment spec = spec(s, action, arg, target, data);
-        MemorySegment out = s.alloc(SoulCore.Value.SIZE);
-        int status = SoulEntities.act(Ctx.current(), s.uuid(e.getUniqueId()), spec, out);
-        if (status == SoulCore.status.INVALID_ARGUMENT) {
+        MemorySegment out = s.alloc(HybridCore.Value.SIZE);
+        int status = HybridEntities.act(Ctx.current(), s.uuid(e.getUniqueId()), spec, out);
+        if (status == HybridCore.status.INVALID_ARGUMENT) {
             throw new IllegalArgumentException(what + ": not possible for this entity or argument");
         }
         Ctx.check(status, what);
@@ -247,7 +247,7 @@ final class NativeProps {
     }
 
     static long actInt(Entity e, int action, long arg, String what) {
-        return act(e, action, arg, null, null, what).get(JAVA_LONG, SoulCore.Value.i);
+        return act(e, action, arg, null, null, what).get(JAVA_LONG, HybridCore.Value.i);
     }
 
     /** Runs a text action of entities 1.11 ({@code act_text}). */
@@ -262,7 +262,7 @@ final class NativeProps {
         MemorySegment spec = spec(s, action, arg, null, null);
         MemorySegment id = s.uuid(e.getUniqueId());
         int[] status = {0};
-        String text = Native.readString(buf -> status[0] = SoulEntities.act_text(Ctx.current(), id, spec, buf));
+        String text = Native.readString(buf -> status[0] = HybridEntities.act_text(Ctx.current(), id, spec, buf));
         if (text == null) {
             Ctx.check(status[0], what);
         }
@@ -284,9 +284,9 @@ final class NativeProps {
     private static MemorySegment blockValue(World world, int x, int y, int z, int prop, String what) {
         blocks(what);
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SoulCore.Value.SIZE);
+        MemorySegment out = s.alloc(HybridCore.Value.SIZE);
         Ctx.check(
-                SoulBlocks.prop(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), s.pos(x, y, z), prop, out),
+                HybridBlocks.prop(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), s.pos(x, y, z), prop, out),
                 what);
         return out;
     }
@@ -295,7 +295,7 @@ final class NativeProps {
         if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(block.world.id, block::getTemperature);
         NativeAccess.requireChunk(block.world, block.x >> 4, block.z >> 4);
         return Api.number(blockValue(
-                block.world, block.x, block.y, block.z, SoulBlocks.block_prop.TEMPERATURE, "Block.getTemperature"));
+                block.world, block.x, block.y, block.z, HybridBlocks.block_prop.TEMPERATURE, "Block.getTemperature"));
     }
 
     private static <T> T withBlock(org.bukkit.block.BlockState state, String what, Supplier<T> operation) {
@@ -332,7 +332,7 @@ final class NativeProps {
         var s = Native.scratch();
         MemorySegment handle = s.world(Api.handle(((VWorld) world).id));
         MemorySegment pos = s.pos(x, y, z);
-        return SoulBlocks.set_prop(Ctx.current(), handle, pos, prop, value.get());
+        return HybridBlocks.set_prop(Ctx.current(), handle, pos, prop, value.get());
     }
 
     // ----- Worlds
@@ -343,8 +343,8 @@ final class NativeProps {
             return Layer.server.scheduler.onWorldAndWait(((VWorld) world).id, () -> worldNumber(world, prop, what));
         }
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SoulCore.Value.SIZE);
-        Ctx.check(SoulWorlds.prop(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), prop, out), what);
+        MemorySegment out = s.alloc(HybridCore.Value.SIZE);
+        Ctx.check(HybridWorlds.prop(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), prop, out), what);
         return Api.number(out);
     }
 
@@ -363,6 +363,6 @@ final class NativeProps {
     private static int setWorldNow(World world, int prop, Supplier<MemorySegment> value) {
         var s = Native.scratch();
         MemorySegment handle = s.world(Api.handle(((VWorld) world).id));
-        return SoulWorlds.set_prop(Ctx.current(), handle, prop, value.get());
+        return HybridWorlds.set_prop(Ctx.current(), handle, prop, value.get());
     }
 }

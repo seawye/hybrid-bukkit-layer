@@ -72,7 +72,7 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
 
     @Override
     public boolean isBanned() {
-        return onList(SoulServer.access_list.BAN, uuid, name);
+        return onList(HybridServer.access_list.BAN, uuid, name);
     }
 
     @Override
@@ -86,7 +86,7 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
         Native.scratch();
         Ctx.check(
                 Native.forEach(
-                        sink -> SoulServer.access_list(Native.plugin, SoulServer.access_list.WHITELIST, sink),
+                        sink -> HybridServer.access_list(Native.plugin, HybridServer.access_list.WHITELIST, sink),
                         item -> found[0] |= uuid.equals(Native.uuid(item))),
                 "whitelist lookup");
         return found[0];
@@ -94,15 +94,15 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
 
     @Override
     public void setWhitelisted(boolean value) {
-        setOnList(SoulServer.access_list.WHITELIST, uuid, getName(), value, "");
+        setOnList(HybridServer.access_list.WHITELIST, uuid, getName(), value, "");
     }
 
-    /** Whether a player is on one of the server's access lists ({@link SoulServer.access_list}). */
+    /** Whether a player is on one of the server's access lists ({@link HybridServer.access_list}). */
     static boolean onList(int list, UUID uuid, String name) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         Ctx.check(
-                SoulServer.access_get(Native.plugin, list, s.uuid(uuid), s.str(name == null ? "" : name), out),
+                HybridServer.access_get(Native.plugin, list, s.uuid(uuid), s.str(name == null ? "" : name), out),
                 "access list lookup");
         return out.get(JAVA_INT, 0) != 0;
     }
@@ -154,7 +154,7 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
 
     @Override
     public boolean isOp() {
-        return onList(SoulServer.access_list.OPERATOR, uuid, name);
+        return onList(HybridServer.access_list.OPERATOR, uuid, name);
     }
 
     /** As Paper: the operator list by the player's profile, also one without a known name. */
@@ -166,7 +166,7 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
             return;
         }
         String n = getName();
-        setOnList(SoulServer.access_list.OPERATOR, uuid, n == null ? "" : n, value, "");
+        setOnList(HybridServer.access_list.OPERATOR, uuid, n == null ? "" : n, value, "");
     }
 
     /**
@@ -195,11 +195,11 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
             return Layer.server.scheduler.onWorldAndWait(world.id, () -> respawnPosition(world, at, forced));
         }
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SoulCore.Location.SIZE);
+        MemorySegment out = s.alloc(HybridCore.Location.SIZE);
         MemorySegment from = WorldApi.location(world.id, at);
         int status =
-                SoulWorlds.respawn_position(Ctx.current(), s.world(Api.handle(world.id)), from, forced ? 1 : 0, out);
-        if (status == SoulCore.status.NOT_FOUND) {
+                HybridWorlds.respawn_position(Ctx.current(), s.world(Api.handle(world.id)), from, forced ? 1 : 0, out);
+        if (status == HybridCore.status.NOT_FOUND) {
             return null;
         }
         Ctx.check(status, "OfflinePlayer.getRespawnLocation");
@@ -221,7 +221,7 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
     /** The player's saved data, null for a player without any. */
     private Map<String, Object> saved() {
         var s = Native.scratch();
-        if (!Ctx.found(SoulPlayers.saved_data(Native.plugin, s.uuid(uuid), Native.sink(s)), "saved player data")) {
+        if (!Ctx.found(HybridPlayers.saved_data(Native.plugin, s.uuid(uuid), Native.sink(s)), "saved player data")) {
             return null;
         }
         return BinaryNbt.read(Native.sunkBytes());
@@ -549,17 +549,17 @@ public abstract class VOfflinePlayer extends org.bukkit.craftbukkit.CraftOffline
      */
     static long[] playTimes(UUID uuid) {
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SoulPlayers.PlayTimes.SIZE);
-        out.set(JAVA_INT, SoulPlayers.PlayTimes.size, (int) SoulPlayers.PlayTimes.SIZE);
-        if (!Ctx.found(SoulPlayers.play_times(Native.plugin, s.uuid(uuid), out), "player times")) {
+        MemorySegment out = s.alloc(HybridPlayers.PlayTimes.SIZE);
+        out.set(JAVA_INT, HybridPlayers.PlayTimes.size, (int) HybridPlayers.PlayTimes.SIZE);
+        if (!Ctx.found(HybridPlayers.play_times(Native.plugin, s.uuid(uuid), out), "player times")) {
             return null;
         }
         return new long[] {
-            out.get(JAVA_INT, SoulPlayers.PlayTimes.played_before),
-            out.get(JAVA_LONG, SoulPlayers.PlayTimes.first_played),
-            out.get(JAVA_LONG, SoulPlayers.PlayTimes.last_played),
-            out.get(JAVA_LONG, SoulPlayers.PlayTimes.last_login),
-            out.get(JAVA_LONG, SoulPlayers.PlayTimes.last_seen),
+            out.get(JAVA_INT, HybridPlayers.PlayTimes.played_before),
+            out.get(JAVA_LONG, HybridPlayers.PlayTimes.first_played),
+            out.get(JAVA_LONG, HybridPlayers.PlayTimes.last_played),
+            out.get(JAVA_LONG, HybridPlayers.PlayTimes.last_login),
+            out.get(JAVA_LONG, HybridPlayers.PlayTimes.last_seen),
         };
     }
 

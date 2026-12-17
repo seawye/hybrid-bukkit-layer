@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the release archive of the layer for a target:
 # build/release/openbukkit-<version>-<target>.tar.gz with the directory openbukkit/ (the
-# Soulshale plugin package). Soulshale's plugins.openbukkit.auto-setup downloads it from the GitHub
+# Hybrid plugin package). Hybrid's plugins.openbukkit.auto-setup downloads it from the GitHub
 # release and unpacks it into plugins/.
 # Usage: scripts/package.sh [<target> [<library>]]
 #   <target>   Rust target triple of the archive (default: this machine's)

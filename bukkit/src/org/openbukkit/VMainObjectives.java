@@ -25,12 +25,12 @@ import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.RenderType;
 import org.bukkit.scoreboard.Score;
 import org.bukkit.scoreboard.Scoreboard;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulScoreboard;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridScoreboard;
 import org.openbukkit.jvm.Native;
 
 /**
- * The objectives and scores of the server's main scoreboard ({@code soulshale.scoreboard} 1.1):
+ * The objectives and scores of the server's main scoreboard ({@code hybrid.scoreboard} 1.1):
  * objectives and scores are live views by name, as CraftBukkit's are, so commands and plugins
  * see the same values.
  */
@@ -47,11 +47,11 @@ final class VMainObjectives {
     record ScoreInfo(String holder, int value, boolean locked, Component display, NumberFormat format) {}
 
     static boolean available() {
-        return SoulScoreboard.hostMinor() >= 1;
+        return HybridScoreboard.hostMinor() >= 1;
     }
 
     private static String str(MemorySegment rec, long offset) {
-        return Native.string(rec.asSlice(offset, SoulCore.Str.SIZE));
+        return Native.string(rec.asSlice(offset, HybridCore.Str.SIZE));
     }
 
     private static Component text(String json) {
@@ -68,22 +68,22 @@ final class VMainObjectives {
     static NumberFormat format(int kind, String value) {
         Component c = text(value);
         return switch (kind) {
-            case SoulScoreboard.number_format.BLANK -> NumberFormat.blank();
-            case SoulScoreboard.number_format.STYLED ->
+            case HybridScoreboard.number_format.BLANK -> NumberFormat.blank();
+            case HybridScoreboard.number_format.STYLED ->
                 NumberFormat.styled(c == null ? net.kyori.adventure.text.format.Style.empty() : c.style());
-            case SoulScoreboard.number_format.FIXED -> NumberFormat.fixed(c == null ? Component.empty() : c);
+            case HybridScoreboard.number_format.FIXED -> NumberFormat.fixed(c == null ? Component.empty() : c);
             default -> null;
         };
     }
 
     static int formatKind(NumberFormat f) {
         if (f == null) {
-            return SoulScoreboard.number_format.NONE;
+            return HybridScoreboard.number_format.NONE;
         }
         if (f instanceof StyledFormat) {
-            return SoulScoreboard.number_format.STYLED;
+            return HybridScoreboard.number_format.STYLED;
         }
-        return f instanceof FixedFormat ? SoulScoreboard.number_format.FIXED : SoulScoreboard.number_format.BLANK;
+        return f instanceof FixedFormat ? HybridScoreboard.number_format.FIXED : HybridScoreboard.number_format.BLANK;
     }
 
     static Component formatValue(NumberFormat f) {
@@ -96,24 +96,24 @@ final class VMainObjectives {
     /** Every objective of the main scoreboard. */
     static List<Info> objectives() {
         List<Info> out = new ArrayList<>();
-        int status = Native.forEach(sink -> SoulScoreboard.objectives(Native.plugin, sink), rec -> {
+        int status = Native.forEach(sink -> HybridScoreboard.objectives(Native.plugin, sink), rec -> {
             List<Integer> slots = new ArrayList<>();
-            MemorySegment items = rec.asSlice(SoulScoreboard.ObjectiveInfo.slots, SoulCore.Items.SIZE);
-            long n = items.get(JAVA_LONG, SoulCore.Items.len);
+            MemorySegment items = rec.asSlice(HybridScoreboard.ObjectiveInfo.slots, HybridCore.Items.SIZE);
+            long n = items.get(JAVA_LONG, HybridCore.Items.len);
             if (n > 0) {
-                MemorySegment data = items.get(ADDRESS, SoulCore.Items.ptr).reinterpret(n * JAVA_INT.byteSize());
+                MemorySegment data = items.get(ADDRESS, HybridCore.Items.ptr).reinterpret(n * JAVA_INT.byteSize());
                 for (long i = 0; i < n; i++) {
                     slots.add(data.getAtIndex(JAVA_INT, i));
                 }
             }
             out.add(new Info(
-                    str(rec, SoulScoreboard.ObjectiveInfo.name),
-                    str(rec, SoulScoreboard.ObjectiveInfo.criterion),
-                    text(str(rec, SoulScoreboard.ObjectiveInfo.display)),
-                    rec.get(JAVA_INT, SoulScoreboard.ObjectiveInfo.render_type),
+                    str(rec, HybridScoreboard.ObjectiveInfo.name),
+                    str(rec, HybridScoreboard.ObjectiveInfo.criterion),
+                    text(str(rec, HybridScoreboard.ObjectiveInfo.display)),
+                    rec.get(JAVA_INT, HybridScoreboard.ObjectiveInfo.render_type),
                     format(
-                            rec.get(JAVA_INT, SoulScoreboard.ObjectiveInfo.number_format),
-                            str(rec, SoulScoreboard.ObjectiveInfo.format_value)),
+                            rec.get(JAVA_INT, HybridScoreboard.ObjectiveInfo.number_format),
+                            str(rec, HybridScoreboard.ObjectiveInfo.format_value)),
                     slots));
         });
         Ctx.check(status, "list objectives");
@@ -135,22 +135,22 @@ final class VMainObjectives {
         List<ScoreInfo> out = new ArrayList<>();
         var s = Native.scratch();
         int status = Native.forEach(
-                sink -> SoulScoreboard.scores(Native.plugin, s.str(objective), sink),
+                sink -> HybridScoreboard.scores(Native.plugin, s.str(objective), sink),
                 rec -> out.add(new ScoreInfo(
-                        str(rec, SoulScoreboard.ScoreInfo.holder),
-                        rec.get(JAVA_INT, SoulScoreboard.ScoreInfo.value),
-                        rec.get(JAVA_INT, SoulScoreboard.ScoreInfo.locked) != 0,
-                        text(str(rec, SoulScoreboard.ScoreInfo.display)),
+                        str(rec, HybridScoreboard.ScoreInfo.holder),
+                        rec.get(JAVA_INT, HybridScoreboard.ScoreInfo.value),
+                        rec.get(JAVA_INT, HybridScoreboard.ScoreInfo.locked) != 0,
+                        text(str(rec, HybridScoreboard.ScoreInfo.display)),
                         format(
-                                rec.get(JAVA_INT, SoulScoreboard.ScoreInfo.number_format),
-                                str(rec, SoulScoreboard.ScoreInfo.format_value)))));
+                                rec.get(JAVA_INT, HybridScoreboard.ScoreInfo.number_format),
+                                str(rec, HybridScoreboard.ScoreInfo.format_value)))));
         Ctx.check(status, "list scores");
         return out;
     }
 
     /** Every holder with a score. */
     static List<String> holders() {
-        return Ctx.strings(sink -> SoulScoreboard.holders(Native.plugin, sink), "list score holders");
+        return Ctx.strings(sink -> HybridScoreboard.holders(Native.plugin, sink), "list score holders");
     }
 
     /** The display slot of a slot id; null for an unknown one. */
@@ -164,10 +164,10 @@ final class VMainObjectives {
     }
 
     static void check(int status, String what) {
-        if (status == SoulCore.status.NOT_FOUND) {
+        if (status == HybridCore.status.NOT_FOUND) {
             throw new IllegalStateException("Unregistered scoreboard component");
         }
-        if (status != SoulCore.status.OK) {
+        if (status != HybridCore.status.OK) {
             throw new IllegalArgumentException(what + " failed with status " + status);
         }
     }
@@ -183,7 +183,7 @@ final class VMainObjectives {
         }
         var s = Native.scratch();
         check(
-                SoulScoreboard.objective_add(
+                HybridScoreboard.objective_add(
                         Native.plugin,
                         s.str(name),
                         s.str(criteria.getName()),
@@ -224,13 +224,13 @@ final class VMainObjectives {
         private void set(Component display, RenderType render) {
             var s = Native.scratch();
             check(
-                    SoulScoreboard.objective_set(
+                    HybridScoreboard.objective_set(
                             Native.plugin,
                             s.str(name),
                             json(display),
                             render == RenderType.HEARTS
-                                    ? SoulScoreboard.render_type.HEARTS
-                                    : SoulScoreboard.render_type.INTEGER),
+                                    ? HybridScoreboard.render_type.HEARTS
+                                    : HybridScoreboard.render_type.INTEGER),
                     "Objective " + name);
         }
 
@@ -285,7 +285,7 @@ final class VMainObjectives {
         @Override
         public void unregister() {
             var s = Native.scratch();
-            check(SoulScoreboard.objective_remove(Native.plugin, s.str(name)), "Objective " + name);
+            check(HybridScoreboard.objective_remove(Native.plugin, s.str(name)), "Objective " + name);
         }
 
         @Override
@@ -293,13 +293,13 @@ final class VMainObjectives {
             var s = Native.scratch();
             if (slot == null) {
                 for (int id : info().slots()) {
-                    check(SoulScoreboard.objective_display(Native.plugin, id, s.str("")), "Display slot");
+                    check(HybridScoreboard.objective_display(Native.plugin, id, s.str("")), "Display slot");
                 }
                 return;
             }
             info();
             check(
-                    SoulScoreboard.objective_display(Native.plugin, VPluginScoreboard.slotId(slot), s.str(name)),
+                    HybridScoreboard.objective_display(Native.plugin, VPluginScoreboard.slotId(slot), s.str(name)),
                     "Display slot");
         }
 
@@ -317,7 +317,7 @@ final class VMainObjectives {
 
         @Override
         public RenderType getRenderType() {
-            return info().render() == SoulScoreboard.render_type.HEARTS ? RenderType.HEARTS : RenderType.INTEGER;
+            return info().render() == HybridScoreboard.render_type.HEARTS ? RenderType.HEARTS : RenderType.INTEGER;
         }
 
         @Override
@@ -364,7 +364,7 @@ final class VMainObjectives {
         public void numberFormat(NumberFormat f) {
             var s = Native.scratch();
             check(
-                    SoulScoreboard.objective_set_format(
+                    HybridScoreboard.objective_set_format(
                             Native.plugin, s.str(name), formatKind(f), json(formatValue(f))),
                     "Objective " + name);
         }
@@ -425,7 +425,7 @@ final class VMainObjectives {
             var s = Native.scratch();
             MemorySegment out = s.alloc(4);
             return Ctx.found(
-                            SoulScoreboard.score(Native.plugin, s.str(objective.name), s.str(entry), out),
+                            HybridScoreboard.score(Native.plugin, s.str(objective.name), s.str(entry), out),
                             "score lookup")
                     ? out.get(JAVA_INT, 0)
                     : 0;
@@ -434,7 +434,7 @@ final class VMainObjectives {
         @Override
         public void setScore(int score) {
             var s = Native.scratch();
-            check(SoulScoreboard.score_set(Native.plugin, s.str(objective.name), s.str(entry), score), "Score");
+            check(HybridScoreboard.score_set(Native.plugin, s.str(objective.name), s.str(entry), score), "Score");
         }
 
         @Override
@@ -442,7 +442,7 @@ final class VMainObjectives {
             objective.info();
             var s = Native.scratch();
             return Ctx.found(
-                    SoulScoreboard.score(Native.plugin, s.str(objective.name), s.str(entry), s.alloc(4)),
+                    HybridScoreboard.score(Native.plugin, s.str(objective.name), s.str(entry), s.alloc(4)),
                     "score lookup");
         }
 
@@ -454,7 +454,7 @@ final class VMainObjectives {
         @Override
         public void resetScore() {
             var s = Native.scratch();
-            check(SoulScoreboard.score_reset(Native.plugin, s.str(objective.name), s.str(entry)), "Score");
+            check(HybridScoreboard.score_reset(Native.plugin, s.str(objective.name), s.str(entry)), "Score");
         }
 
         @Override
@@ -473,7 +473,7 @@ final class VMainObjectives {
             }
             var s = Native.scratch();
             check(
-                    SoulScoreboard.score_set_locked(
+                    HybridScoreboard.score_set_locked(
                             Native.plugin, s.str(objective.name), s.str(entry), triggerable ? 0 : 1),
                     "Score");
         }
@@ -488,7 +488,7 @@ final class VMainObjectives {
         public void customName(Component name) {
             var s = Native.scratch();
             check(
-                    SoulScoreboard.score_set_display(Native.plugin, s.str(objective.name), s.str(entry), json(name)),
+                    HybridScoreboard.score_set_display(Native.plugin, s.str(objective.name), s.str(entry), json(name)),
                     "Score");
         }
 
@@ -502,7 +502,7 @@ final class VMainObjectives {
         public void numberFormat(NumberFormat f) {
             var s = Native.scratch();
             check(
-                    SoulScoreboard.score_set_format(
+                    HybridScoreboard.score_set_format(
                             Native.plugin, s.str(objective.name), s.str(entry), formatKind(f), json(formatValue(f))),
                     "Score");
         }

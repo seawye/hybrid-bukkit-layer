@@ -1,0 +1,10 @@
+[package]
+name = "hybrid-abi"
+description = "The stable C ABI for Hybrid plugins and providers."
+version = "0.1.0-beta.34"
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0"
+authors = ["Hybrid Contributors"]
+repository = "https://github.com/seawye/hybrid"
+homepage = "https://github.com/seawye/hybrid"

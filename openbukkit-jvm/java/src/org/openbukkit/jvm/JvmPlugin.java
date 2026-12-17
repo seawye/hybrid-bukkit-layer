@@ -3,7 +3,7 @@ package org.openbukkit.jvm;
 
 import java.lang.foreign.MemorySegment;
 
-/** The Java side of a native Soulshale plugin hosted by openbukkit-jvm. */
+/** The Java side of a native Hybrid plugin hosted by openbukkit-jvm. */
 public interface JvmPlugin {
     /** Called once while the server loads plugins: register commands, events, services. */
     void load() throws Exception;

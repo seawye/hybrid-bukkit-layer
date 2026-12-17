@@ -103,7 +103,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
         player.requireSession();
         Native.scratch();
         int[] status = new int[1];
-        double slot = Api.prop(player.getUniqueId(), SoulEntities.prop.PLAYER_SELECTED_SLOT, status);
+        double slot = Api.prop(player.getUniqueId(), HybridEntities.prop.PLAYER_SELECTED_SLOT, status);
         MenuStates.checkInventory(status[0], "PlayerInventory.getHeldItemSlot");
         return (int) slot;
     }
@@ -116,7 +116,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
         player.requireSession();
         Native.scratch();
         MenuStates.checkInventory(
-                Api.setProp(player.getUniqueId(), SoulEntities.prop.PLAYER_SELECTED_SLOT, slot),
+                Api.setProp(player.getUniqueId(), HybridEntities.prop.PLAYER_SELECTED_SLOT, slot),
                 "PlayerInventory.setHeldItemSlot");
     }
 }

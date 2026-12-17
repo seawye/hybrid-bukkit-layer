@@ -30,7 +30,7 @@ import org.openbukkit.jvm.Native;
 /**
  * Paper's {@code RegistryEntryAddEvent}: plugins change entries of the data-driven registries
  * before they are frozen. The handlers of the bootstrap are handed to the server at the end of
- * the layer's load ({@code soulshale.data} 1.7 {@code modify_registry}); the server calls them
+ * the layer's load ({@code hybrid.data} 1.7 {@code modify_registry}); the server calls them
  * once per start while it loads its data packs, with each entry as merged from every pack (with
  * the plugins' own composed entries). Handlers run by priority (monitor last), then in order of
  * registration; each gets the entry's builder filled from its JSON, and a changed entry goes back
@@ -52,14 +52,14 @@ final class RegistryModifications {
         String registry = config.registry().key().asString();
         if (installed) {
             Native.log(
-                    SoulCore.log_level.WARN,
+                    HybridCore.log_level.WARN,
                     plugin.getName() + " registered a handler of registry_entry_add:" + registry
                             + " after the bootstrap: it never runs");
             return;
         }
         if (RegistryEntries.builder(config.registry()) == null) {
             Native.log(
-                    SoulCore.log_level.WARN,
+                    HybridCore.log_level.WARN,
                     "Open Bukkit Layer: plugins cannot change entries of " + registry
                             + " (it is not loaded from data packs); the handler of " + plugin.getName()
                             + " never runs");
@@ -80,24 +80,24 @@ final class RegistryModifications {
         if (HANDLERS.isEmpty()) {
             return;
         }
-        MemorySegment run = Native.upcall(RegistryModifications.class, "modify", SoulData.Fn.RegistryEntryFn);
+        MemorySegment run = Native.upcall(RegistryModifications.class, "modify", HybridData.Fn.RegistryEntryFn);
         for (var e : HANDLERS.entrySet()) {
             for (String entry : entries(e.getValue())) {
                 var s = Native.scratchKept();
-                MemorySegment spec = s.alloc(SoulData.RegistryModifierSpec.SIZE);
+                MemorySegment spec = s.alloc(HybridData.RegistryModifierSpec.SIZE);
                 spec.fill((byte) 0);
-                spec.set(JAVA_INT, SoulData.RegistryModifierSpec.size, (int) SoulData.RegistryModifierSpec.SIZE);
-                spec.asSlice(SoulData.RegistryModifierSpec.registry, SoulCore.Str.SIZE)
+                spec.set(JAVA_INT, HybridData.RegistryModifierSpec.size, (int) HybridData.RegistryModifierSpec.SIZE);
+                spec.asSlice(HybridData.RegistryModifierSpec.registry, HybridCore.Str.SIZE)
                         .copyFrom(s.str(e.getKey()));
-                spec.asSlice(SoulData.RegistryModifierSpec.entry, SoulCore.Str.SIZE)
+                spec.asSlice(HybridData.RegistryModifierSpec.entry, HybridCore.Str.SIZE)
                         .copyFrom(s.str(entry));
-                spec.set(ADDRESS, SoulData.RegistryModifierSpec.run, run);
-                int status = SoulData.modify_registry(Native.plugin, spec);
-                if (status != SoulCore.status.OK) {
+                spec.set(ADDRESS, HybridData.RegistryModifierSpec.run, run);
+                int status = HybridData.modify_registry(Native.plugin, spec);
+                if (status != HybridCore.status.OK) {
                     Native.log(
-                            SoulCore.log_level.WARN,
+                            HybridCore.log_level.WARN,
                             "Open Bukkit Layer: the entries of " + e.getKey() + " cannot be changed ("
-                                    + (status == SoulCore.status.UNSUPPORTED
+                                    + (status == HybridCore.status.UNSUPPORTED
                                             ? "the server is too old, it needs data 1.7"
                                             : String.valueOf(Native.lastError()))
                                     + "); the plugins' changes are left out");
@@ -136,9 +136,9 @@ final class RegistryModifications {
                 Events.setText(out, changed, 0);
             }
         } catch (Throwable t) {
-            Native.log(SoulCore.log_level.ERROR, "Changing a registry entry failed: " + Native.trace(t));
+            Native.log(HybridCore.log_level.ERROR, "Changing a registry entry failed: " + Native.trace(t));
         }
-        return SoulCore.status.OK;
+        return HybridCore.status.OK;
     }
 
     /** The entry {@code id} of {@code registry} as the handlers change it; null when unchanged. */
@@ -162,7 +162,7 @@ final class RegistryModifications {
                 config.run(event);
             } catch (Throwable t) {
                 Native.log(
-                        SoulCore.log_level.ERROR,
+                        HybridCore.log_level.ERROR,
                         "registry_entry_add:" + registry + " of " + h.plugin.getName() + " failed for " + id + ": "
                                 + Native.trace(t));
             }

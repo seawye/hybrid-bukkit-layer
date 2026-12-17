@@ -174,7 +174,7 @@ public final class VFolia {
                 () -> task.runOnce(body),
                 delay,
                 period,
-                callbackOwner(world, org.openbukkit.abi.SoulMenuTargets.available()));
+                callbackOwner(world, org.openbukkit.abi.HybridMenuTargets.available()));
         task.cancel = host::cancel;
         return task;
     }

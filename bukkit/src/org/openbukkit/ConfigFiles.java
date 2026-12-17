@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.HybridCore;
 import org.openbukkit.jvm.Native;
 import org.yaml.snakeyaml.error.MarkedYAMLException;
 
@@ -60,7 +60,7 @@ public final class ConfigFiles {
             String path = file.getPath();
             Long modified = file.lastModified();
             if (!modified.equals(REPORTED.put(path, modified))) {
-                Native.log(SoulCore.log_level.ERROR, message(path, e));
+                Native.log(HybridCore.log_level.ERROR, message(path, e));
             }
             return new YamlConfiguration();
         }

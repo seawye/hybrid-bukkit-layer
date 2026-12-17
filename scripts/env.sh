@@ -372,17 +372,17 @@ javac_classes() {
 }
 
 # The host the test scripts run: SERVER_CMD (any host, an absolute command; it runs in the test
-# server's folder) or SOULSHALE_BIN (a Soulshale binary). Needs EULA=true (or SOULSHALE_EULA=true):
+# server's folder) or HYBRID_BIN (a Hybrid binary). Needs EULA=true (or HYBRID_EULA=true):
 # you agree to the Minecraft EULA for the test servers. Sets SERVER.
 host_server() {
     if [[ -n "${SERVER_CMD:-}" ]]; then
         SERVER="$SERVER_CMD"
-    elif [[ -n "${SOULSHALE_BIN:-}" ]]; then
-        SERVER="$(realpath "$SOULSHALE_BIN")"
+    elif [[ -n "${HYBRID_BIN:-}" ]]; then
+        SERVER="$(realpath "$HYBRID_BIN")"
     else
-        echo "set SERVER_CMD to the command that starts your host (or SOULSHALE_BIN to a Soulshale binary)" >&2
+        echo "set SERVER_CMD to the command that starts your host (or HYBRID_BIN to a Hybrid binary)" >&2
         exit 1
     fi
-    [[ "${EULA:-${SOULSHALE_EULA:-}}" == true ]] || { echo "set EULA=true to agree to the Minecraft EULA for the test servers" >&2; exit 1; }
-    export SOULSHALE_EULA=true
+    [[ "${EULA:-${HYBRID_EULA:-}}" == true ]] || { echo "set EULA=true to agree to the Minecraft EULA for the test servers" >&2; exit 1; }
+    export HYBRID_EULA=true
 }

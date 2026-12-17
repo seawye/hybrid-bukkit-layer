@@ -1,6 +1,6 @@
 [package]
 name = "openbukkit-jvm"
-description = "The JVM host of the Open Bukkit Layer: a native plugin for the C plugin interface defined in soulshale-abi that hosts a Java virtual machine, with generated Java bindings for the interface."
+description = "The JVM host of the Open Bukkit Layer: a native plugin for the C plugin interface defined in hybrid-abi that hosts a Java virtual machine, with generated Java bindings for the interface."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -20,8 +20,7 @@ name = "openbukkit-jvm-bindgen"
 path = "src/bin/bindgen.rs"
 
 [dependencies]
-# Pinned by commit; a newer ABI: set rev to that commit of dev.
-soulshale-abi = { git = "https://github.com/hthoene/soulshale", rev = "4260f3a66475a5a2b4afed8d3f70a5e1963c12bf" }
+hybrid-abi = { path = "../vendor/hybrid-abi" }
 libloading = "0.8"
 jni-sys = "0.4"
 

@@ -13,11 +13,11 @@ import net.minecraft.world.level.chunk.LevelChunk;
 public final class FeatureHooks {
     private FeatureHooks() {}
 
-    /** Starts ticking the entities of a new level: Soulshale ticks the entities of its worlds itself. */
+    /** Starts ticking the entities of a new level: Hybrid ticks the entities of its worlds itself. */
     public static void tickEntityManager(ServerLevel level) {}
 
     /**
-     * Sends the chunk again to the players: Soulshale sends a chunk again to all the players that
+     * Sends the chunk again to the players: Hybrid sends a chunk again to all the players that
      * see it ({@code World.refreshChunk}), with their next chunk batch.
      */
     public static void sendChunkRefreshPackets(List<ServerPlayer> players, LevelChunk chunk) {

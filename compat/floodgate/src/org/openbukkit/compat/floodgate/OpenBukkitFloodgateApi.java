@@ -24,8 +24,8 @@ import org.openbukkit.jvm.Native;
 /** {@link FloodgateApi} on the server's Bedrock frontend. */
 public final class OpenBukkitFloodgateApi implements FloodgateApi {
     static final OpenBukkitFloodgateApi INSTANCE = new OpenBukkitFloodgateApi();
-    /** Whether the server reports Bedrock players (its {@code soulshale.bedrock} interface). */
-    static final boolean SUPPORTED = SoulBedrock.available();
+    /** Whether the server reports Bedrock players (its {@code hybrid.bedrock} interface). */
+    static final boolean SUPPORTED = HybridBedrock.available();
 
     /** Online players looked up so far: the Bedrock player, or empty for a Java player. */
     private final Map<UUID, Optional<BedrockPlayer>> players = new ConcurrentHashMap<>();
@@ -44,7 +44,7 @@ public final class OpenBukkitFloodgateApi implements FloodgateApi {
         if (p == null) {
             var s = Native.scratch();
             String rule =
-                    Native.readString(buf -> SoulData.server_rule(Native.plugin, s.str("bedrock.name-prefix"), buf));
+                    Native.readString(buf -> HybridData.server_rule(Native.plugin, s.str("bedrock.name-prefix"), buf));
             p = rule == null ? "." : rule.strip();
             if (p.length() >= 2 && p.startsWith("\"") && p.endsWith("\"")) {
                 p = p.substring(1, p.length() - 1);

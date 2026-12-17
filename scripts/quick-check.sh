@@ -86,7 +86,7 @@ step names "" bash scripts/names.sh
 step rustfmt "" cargo fmt --all -- --check
 step clippy "" cargo clippy --workspace --all-targets -- -D warnings
 step bindgen "" cargo run -q -p openbukkit-jvm --bin openbukkit-jvm-bindgen -- --check --baseline embedding/abi \
-    --header embedding/include/soulshale.h --conformance embedding/conformance openbukkit-jvm/java/src
+    --header embedding/include/hybrid.h --conformance embedding/conformance openbukkit-jvm/java/src
 step abi-offsets "" python3 scripts/abi_offsets.py
 step capabilities "" python3 scripts/capabilities.py --check-bindings
 

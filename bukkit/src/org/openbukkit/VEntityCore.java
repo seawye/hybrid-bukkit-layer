@@ -16,8 +16,8 @@ import org.bukkit.entity.Projectile;
 import org.bukkit.entity.SpawnCategory;
 import org.bukkit.potion.PotionData;
 import org.bukkit.potion.PotionType;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulData;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridData;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -46,14 +46,14 @@ final class VEntityCore {
             NamespacedKey key = t.getKey();
             int kind = key == null ? 0 : Api.key(key.toString());
             var s = Native.scratch();
-            MemorySegment info = s.alloc(SoulData.EntityTypeInfo.SIZE);
-            info.set(JAVA_INT, SoulData.EntityTypeInfo.size, (int) SoulData.EntityTypeInfo.SIZE);
-            if (kind == 0 || SoulData.entity_type(Native.plugin, kind, info) != SoulCore.status.OK) {
+            MemorySegment info = s.alloc(HybridData.EntityTypeInfo.SIZE);
+            info.set(JAVA_INT, HybridData.EntityTypeInfo.size, (int) HybridData.EntityTypeInfo.SIZE);
+            if (kind == 0 || HybridData.entity_type(Native.plugin, kind, info) != HybridCore.status.OK) {
                 return NO_DIMENSIONS;
             }
             return new float[] {
-                info.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, SoulData.EntityTypeInfo.height),
-                info.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, SoulData.EntityTypeInfo.eye_height)
+                info.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, HybridData.EntityTypeInfo.height),
+                info.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, HybridData.EntityTypeInfo.eye_height)
             };
         });
         return dims.length == 0 ? null : dims;
@@ -68,19 +68,19 @@ final class VEntityCore {
                 return SpawnCategory.MISC;
             }
             var s = Native.scratch();
-            MemorySegment info = s.alloc(SoulData.EntityTypeInfo.SIZE);
-            info.set(JAVA_INT, SoulData.EntityTypeInfo.size, (int) SoulData.EntityTypeInfo.SIZE);
-            if (SoulData.entity_type(Native.plugin, kind, info) != SoulCore.status.OK) {
+            MemorySegment info = s.alloc(HybridData.EntityTypeInfo.SIZE);
+            info.set(JAVA_INT, HybridData.EntityTypeInfo.size, (int) HybridData.EntityTypeInfo.SIZE);
+            if (HybridData.entity_type(Native.plugin, kind, info) != HybridCore.status.OK) {
                 return SpawnCategory.MISC;
             }
-            return switch (info.get(JAVA_INT, SoulData.EntityTypeInfo.category)) {
-                case SoulData.mob_category.MONSTER -> SpawnCategory.MONSTER;
-                case SoulData.mob_category.CREATURE -> SpawnCategory.ANIMAL;
-                case SoulData.mob_category.AMBIENT -> SpawnCategory.AMBIENT;
-                case SoulData.mob_category.AXOLOTLS -> SpawnCategory.AXOLOTL;
-                case SoulData.mob_category.UNDERGROUND_WATER_CREATURE -> SpawnCategory.WATER_UNDERGROUND_CREATURE;
-                case SoulData.mob_category.WATER_CREATURE -> SpawnCategory.WATER_ANIMAL;
-                case SoulData.mob_category.WATER_AMBIENT -> SpawnCategory.WATER_AMBIENT;
+            return switch (info.get(JAVA_INT, HybridData.EntityTypeInfo.category)) {
+                case HybridData.mob_category.MONSTER -> SpawnCategory.MONSTER;
+                case HybridData.mob_category.CREATURE -> SpawnCategory.ANIMAL;
+                case HybridData.mob_category.AMBIENT -> SpawnCategory.AMBIENT;
+                case HybridData.mob_category.AXOLOTLS -> SpawnCategory.AXOLOTL;
+                case HybridData.mob_category.UNDERGROUND_WATER_CREATURE -> SpawnCategory.WATER_UNDERGROUND_CREATURE;
+                case HybridData.mob_category.WATER_CREATURE -> SpawnCategory.WATER_ANIMAL;
+                case HybridData.mob_category.WATER_AMBIENT -> SpawnCategory.WATER_AMBIENT;
                 default -> SpawnCategory.MISC;
             };
         });
@@ -95,12 +95,12 @@ final class VEntityCore {
         }
         int key = Api.key(name);
         var s = Native.scratch();
-        MemorySegment info = s.alloc(SoulData.AttributeInfo.SIZE);
-        info.set(JAVA_INT, SoulData.AttributeInfo.size, (int) SoulData.AttributeInfo.SIZE);
+        MemorySegment info = s.alloc(HybridData.AttributeInfo.SIZE);
+        info.set(JAVA_INT, HybridData.AttributeInfo.size, (int) HybridData.AttributeInfo.SIZE);
         Ctx.check(
-                key == 0 ? SoulCore.status.NOT_FOUND : SoulData.attribute(Native.plugin, key, info),
+                key == 0 ? HybridCore.status.NOT_FOUND : HybridData.attribute(Native.plugin, key, info),
                 "Attribute " + name);
-        double value = info.get(JAVA_DOUBLE, SoulData.AttributeInfo.default_value);
+        double value = info.get(JAVA_DOUBLE, HybridData.AttributeInfo.default_value);
         ATTRIBUTE_DEFAULTS.put(name, value);
         return value;
     }

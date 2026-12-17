@@ -4,7 +4,7 @@ package org.openbukkit.compat.fawe;
 import com.fastasyncworldedit.core.extent.processor.lighting.Relighter;
 import java.util.concurrent.locks.ReentrantLock;
 
-/** FAWE's relighter on Soulshale: nothing to do, the server relights every changed block itself. */
+/** FAWE's relighter on Hybrid: nothing to do, the server relights every changed block itself. */
 final class ServerRelighter implements Relighter {
     static final ServerRelighter INSTANCE = new ServerRelighter();
 

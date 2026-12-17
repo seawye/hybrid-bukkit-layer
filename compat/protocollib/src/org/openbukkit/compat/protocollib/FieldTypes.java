@@ -6,7 +6,7 @@ import java.util.EnumMap;
 import java.util.Map;
 
 /**
- * The reflective fields {@code StructureModifier.getField} returns: Soulshale's packets have no
+ * The reflective fields {@code StructureModifier.getField} returns: Hybrid's packets have no
  * Java fields, so each kind of packet field has one here with the type the generic modifier
  * reads (plugins that pick a packet's text field by its type, as InteractiveChat).
  */

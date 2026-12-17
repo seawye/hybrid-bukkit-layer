@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the layer. Output in build/dist/plugins/: bukkit/ (the Soulshale plugin package:
+# Builds the layer. Output in build/dist/plugins/: bukkit/ (the Hybrid plugin package:
 # plugin.toml, the library (libopenbukkit_jvm.so/.dylib, openbukkit_jvm.dll), openbukkit-jvm.jar, openbukkit.jar, nms.jar) and the example
 # plugins HelloBukkit.jar and VBench.jar. Copy the contents into a server's plugins/ directory.
 # Sourced (scripts/check.sh), it only declares its steps (BUILD_STEPS: their names) and

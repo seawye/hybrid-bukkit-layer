@@ -11,7 +11,7 @@ import net.minecraft.world.entity.player.Player;
 /**
  * The shadow server's {@code PlayerList}: its player list and map hold the mirrors of the online
  * players (kept by {@link Mirrors}), so Mojang's own lookups and broadcasts work on them.
- * Statistics and advancements stay with Soulshale; mirrors get empty ones.
+ * Statistics and advancements stay with Hybrid; mirrors get empty ones.
  */
 final class ShadowPlayerList extends DedicatedPlayerList {
     private ShadowPlayerList() {
@@ -39,7 +39,7 @@ final class ShadowPlayerList extends DedicatedPlayerList {
 
     /**
      * A player's world (border, time, weather) after a plugin's own respawn packet (skin plugins):
-     * Soulshale resends it with the rest of the player's state ({@link NmsHost#resendState}, once
+     * Hybrid resends it with the rest of the player's state ({@link NmsHost#resendState}, once
      * a tick); the mirror's server has no clocks or weather of its own.
      */
     @Override
@@ -51,7 +51,7 @@ final class ShadowPlayerList extends DedicatedPlayerList {
         }
     }
 
-    /** The player's inventory, selected slot and health from Soulshale (the mirror's may lag behind), as {@link #sendLevelInfo}. */
+    /** The player's inventory, selected slot and health from Hybrid (the mirror's may lag behind), as {@link #sendLevelInfo}. */
     @Override
     public void sendAllPlayerInfo(ServerPlayer player) {
         if (Mirrors.byUuid(player.getUUID()) == player) {

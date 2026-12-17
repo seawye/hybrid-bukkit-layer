@@ -5,15 +5,15 @@
 # Report in build/scenario-test/report.md and report.json (with --older-host <version> in
 # build/scenario-test-older-<version>/).
 # Needs the host (SERVER_CMD, see host_server in env.sh; docs/hosting.md says what it must do), the
-# load bot (tools/loadbot in the Soulshale repository, with --log-chat) and EULA=true (you agree to
+# load bot (tools/loadbot in the Hybrid repository, with --log-chat) and EULA=true (you agree to
 # the Minecraft EULA for the test servers):
 #   EULA=true SERVER_CMD=<command> LOADBOT_BIN=<loadbot> scripts/scenario-test.sh [options]
-#   EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/scenario-test.sh [options]
+#   EULA=true HYBRID_BIN=<hybrid> LOADBOT_BIN=<loadbot> scripts/scenario-test.sh [options]
 # Options: --only <scenario,...>, --ready <regex> (the host's log line once it runs), --jobs <n> (scenarios at the same time, two servers each,
 # default 3), --port <first port> (default 30900; uses up to 2 + 2 * jobs ports), --no-build,
 # --suite (the fixed set of scripts/scenarios.py SUITE with the jars pinned in
 # scripts/plugins.lock.json only, checksums verified; exits 1 unless every scenario passes or,
-# where its scenario names a reference_gap, passes on Soulshale alone, or is unsupported by its
+# where its scenario names a reference_gap, passes on Hybrid alone, or is unsupported by its
 # plugin on both servers; scenarios with such a marker are re-tested with the newest Paper build
 # and plugin versions, and the run fails once the marker no longer holds there),
 # --pin (renews scripts/plugins.lock.json, see scripts/plugin_lock.py), --older-host <version> (the
@@ -24,7 +24,7 @@
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
 host_server
-: "${LOADBOT_BIN:?set LOADBOT_BIN to the loadbot binary of the Soulshale repository}"
+: "${LOADBOT_BIN:?set LOADBOT_BIN to the loadbot binary of the Hybrid repository}"
 ARGS=()
 BUILD_LAYER=1
 OLDER_HOST=""

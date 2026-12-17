@@ -7,7 +7,7 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 
 /**
- * #1134: the client views of {@code soulshale.client}. Without a server the interface is absent:
+ * #1134: the client views of {@code hybrid.client}. Without a server the interface is absent:
  * the Bukkit methods keep Vanilla's packets, and every call of {@link ClientApi} builds its records
  * and reaches its function of the interface's table (which refuses here, as a server without it).
  */
@@ -32,12 +32,12 @@ final class SelfTest1134 {
     }
 
     static void run(VWorld world) {
-        check(!ClientApi.on(), "without a server no soulshale.client: the layer writes the packets");
+        check(!ClientApi.on(), "without a server no hybrid.client: the layer writes the packets");
         var bar = new VBossBars.PluginBar("x", org.bukkit.boss.BarColor.RED, org.bukkit.boss.BarStyle.SOLID);
         bar.setProgress(0.5);
-        check(bar.getProgress() == 0.5, "a boss bar without soulshale.client keeps its state");
+        check(bar.getProgress() == 0.5, "a boss bar without hybrid.client keeps its state");
         var board = new VPluginScoreboard();
-        check(board.handle == 0, "a plugin scoreboard without soulshale.client has no host board");
+        check(board.handle == 0, "a plugin scoreboard without hybrid.client has no host board");
         board.registerNewObjective("o", org.bukkit.scoreboard.Criteria.DUMMY, Component.text("O"))
                 .getScore("a")
                 .setScore(3);
@@ -92,17 +92,17 @@ final class SelfTest1134 {
             {"tab_listed", (Runnable) () -> ClientApi.tabListed(p, UUID.randomUUID(), false)},
         };
         for (Object[] call : calls) {
-            check(reaches((Runnable) call[1]), "soulshale.client " + call[0] + " is wired");
+            check(reaches((Runnable) call[1]), "hybrid.client " + call[0] + " is wired");
         }
         // The key lookups of effects and block entity types need a server before the call.
         check(
                 reaches(() -> ClientApi.showEffect(p, 7, "minecraft:speed", 1, 20, 0))
                         && reaches(() -> ClientApi.hideEffect(p, 7, "minecraft:speed"))
                         && reaches(() -> ClientApi.showBlockEntity(p, at, "minecraft:sign", new byte[] {10, 0, 0, 0})),
-                "soulshale.client show_effect, hide_effect and show_block_entity are wired");
+                "hybrid.client show_effect, hide_effect and show_block_entity are wired");
         ClientApi.animate(7, ClientApi.Animation.swing(true), List.of());
         check(
                 reaches(() -> ClientApi.animate(7, ClientApi.Animation.hurt(90), List.of(p))),
-                "animate without soulshale.client falls back to Vanilla's packet (network interface reached)");
+                "animate without hybrid.client falls back to Vanilla's packet (network interface reached)");
     }
 }

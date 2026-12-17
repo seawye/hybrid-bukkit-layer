@@ -26,7 +26,7 @@ import org.openbukkit.compat.protocollib.Kind;
 import org.openbukkit.compat.protocollib.Packets;
 
 /**
- * Typed access to the fields of a packet. On Soulshale the fields are those Soulshale maps for the
+ * Typed access to the fields of a packet. On Hybrid the fields are those Hybrid maps for the
  * packet type (see {@code Codecs}); an accessor for a type the packet has no field of is empty,
  * and reading from it fails with a {@link com.comphenix.protocol.reflect.FieldAccessException}
  * that names the packet.

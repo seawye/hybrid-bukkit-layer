@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
 # Behaviour comparison with real Paper: the same scenarios, API calls and seeded random calls on
-# Paper and on Soulshale with this layer, every event, return value and state compared
+# Paper and on Hybrid with this layer, every event, return value and state compared
 # (scripts/behave_test.py, scenarios in scripts/behave_scenarios.py, measurement plugin in
 # examples/behave). Report in build/behave-test/report.md and report.json.
-# Needs a Soulshale server binary, its load bot (tools/loadbot) and SOULSHALE_EULA=true (you agree
+# Needs a Hybrid server binary, its load bot (tools/loadbot) and HYBRID_EULA=true (you agree
 # to the Minecraft EULA for the test servers):
-#   SOULSHALE_EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/behave-test.sh [options]
+#   HYBRID_EULA=true HYBRID_BIN=<hybrid> LOADBOT_BIN=<loadbot> scripts/behave-test.sh [options]
 # Options: --only <scenario,...> (only these scenarios), --only-fuzz <seed> (only this random seed),
 # --no-scenarios (only the API battery and the random calls),
 # --seed <first seed> (default 1), --seeds <count> (default 6), --calls <per seed> (default 400),
 # --port <first port> (default 30880, uses two), --no-build.
 # Exits 1 when a server of either side does not start or its bots do not join.
 # Paper is the build of nms/paper.txt (the Minecraft version the load bot speaks; its API may be
-# newer than the layer's), downloaded at test time into the cache. SOULSHALE_TEST_PRELOAD, if set,
+# newer than the layer's), downloaded at test time into the cache. HYBRID_TEST_PRELOAD, if set,
 # becomes LD_PRELOAD of the test servers and bots only (for example a library that blocks
 # connections to other hosts).
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
-: "${SOULSHALE_BIN:?set SOULSHALE_BIN to the soulshale server binary}"
-: "${LOADBOT_BIN:?set LOADBOT_BIN to the loadbot binary of the Soulshale repository}"
-[[ "${SOULSHALE_EULA:-}" == true ]] || { echo "set SOULSHALE_EULA=true to agree to the Minecraft EULA for the test servers" >&2; exit 1; }
-export SOULSHALE_EULA
+: "${HYBRID_BIN:?set HYBRID_BIN to the hybrid server binary}"
+: "${LOADBOT_BIN:?set LOADBOT_BIN to the loadbot binary of the Hybrid repository}"
+[[ "${HYBRID_EULA:-}" == true ]] || { echo "set HYBRID_EULA=true to agree to the Minecraft EULA for the test servers" >&2; exit 1; }
+export HYBRID_EULA
 # The layer's ABI checks (org.openbukkit.jvm.Native.CHECKS) on the test server.
 export OPENBUKKIT_JVM_OPTIONS="${OPENBUKKIT_JVM_OPTIONS:-} -Dopenbukkit.abi.checks=true"
 ARGS=()
@@ -54,8 +54,8 @@ cp -r examples/behave/resources/. "$BUILD/classes/behave/"
 "$JAR" --create --file "$BUILD/OpenBukkitBehave.jar" -C "$BUILD/classes/behave" .
 fetch_paper_jar
 exec python3 "$ROOT/scripts/behave_test.py" \
-    --server "$(realpath "$SOULSHALE_BIN")" --loadbot "$(realpath "$LOADBOT_BIN")" --layer "$BUILD/dist/plugins/openbukkit" \
+    --server "$(realpath "$HYBRID_BIN")" --loadbot "$(realpath "$LOADBOT_BIN")" --layer "$BUILD/dist/plugins/openbukkit" \
     --probe "$BUILD/OpenBukkitBehave.jar" --paper "$PAPER_JAR" --paper-version "$PAPER_VERSION" --java-home "$JAVA_HOME" \
-    --out "$BUILD/behave-test" --cache "$CACHE" --preload "${SOULSHALE_TEST_PRELOAD:-}" \
+    --out "$BUILD/behave-test" --cache "$CACHE" --preload "${HYBRID_TEST_PRELOAD:-}" \
     --mojang "$PAPER_VERSION" "$(find "$CACHE/minecraft/$(grep -v '^#' nms/minecraft.txt | cut -d' ' -f3)" -maxdepth 1 -name server.jar)" \
     "${ARGS[@]}"

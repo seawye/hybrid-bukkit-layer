@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Iris check: an Iris world through a layer upgrade, on Soulshale and on Paper for comparison.
+"""Iris check: an Iris world through a layer upgrade, on Hybrid and on Paper for comparison.
 
-Started by scripts/iris-test.sh. Per server (Soulshale, and Paper unless --no-paper), in a fresh
+Started by scripts/iris-test.sh. Per server (Hybrid, and Paper unless --no-paper), in a fresh
 directory under <out>:
-1. create: the previous layer release (--prev, Soulshale only) and Iris; /iris create, a bot joins
+1. create: the previous layer release (--prev, Hybrid only) and Iris; /iris create, a bot joins
    the new world and walks, Iris pregenerates around the spawn (structures such as pyramids and
    ocean monuments with it), the bot goes far away and back (chunks unload and load again).
 2. reopen: the layer of this build; the server starts on the same world, Iris reopens it, the bot
    walks in it again, goes away and back.
 Every ERROR line and every exception of Iris, the layer ([bukkit]) or the JVM's stderr is
-collected. The check fails when Soulshale, on the layer of this build, shows one that Paper does not
+collected. The check fails when Hybrid, on the layer of this build, shows one that Paper does not
 show for the same steps; the create phase on a previous layer is only listed. Two runs check both
 paths: the default (create on the previous release, reopen on this build) and --prev '' (create
 and reopen on this build). Report in <out>/report.md.
@@ -71,7 +71,7 @@ def previous_layer(version, cache):
     root = os.path.join(cache, "iris-test", f"layer-{version}")
     if not os.path.isdir(os.path.join(root, "openbukkit")):
         os.makedirs(root, exist_ok=True)
-        tgz = download(f"https://github.com/hthoene/open-bukkit-layer/releases/download/v{version}/"
+        tgz = download(f"https://github.com/seawye/hybrid-bukkit-layer/releases/download/v{version}/"
                        f"openbukkit-{version}-x86_64-unknown-linux-gnu.tar.gz", os.path.join(root, "layer.tgz"))
         with tarfile.open(tgz) as t:
             t.extractall(root, filter="data")
@@ -190,8 +190,8 @@ def run_phase(args, target, work, phase, port, layer):
                 os.makedirs(dst, exist_ok=True)
                 shutil.copy2(src, dst)
     env = dict(os.environ)
-    if target == "soulshale":
-        env["SOULSHALE_PLUGINS__OPENBUKKIT__AUTO_SETUP"] = "false"
+    if target == "hybrid":
+        env["HYBRID_PLUGINS__OPENBUKKIT__AUTO_SETUP"] = "false"
         # The same Java heap as Paper's, so both pregenerate under the same memory pressure.
         env["OPENBUKKIT_JVM_OPTIONS"] = f"-Xmx{args.heap}M"
         cmd = [args.server]
@@ -250,7 +250,7 @@ def problems(path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--server", required=True, help="soulshale binary")
+    ap.add_argument("--server", required=True, help="hybrid binary")
     ap.add_argument("--loadbot", required=True)
     ap.add_argument("--layer", required=True, help="openbukkit/ folder of this build")
     ap.add_argument("--iris", required=True, help="the Iris plugin jar")
@@ -270,7 +270,7 @@ def main():
     args = ap.parse_args()
     args.bukkit_world = f"world_iris_{WORLD}"
     args.failures = []
-    targets = ["soulshale"] + ([] if args.no_paper else ["paper"])
+    targets = ["hybrid"] + ([] if args.no_paper else ["paper"])
     if not args.no_paper:
         args.paper_jar = paper_jar(args.cache, args.paper)
     prev = previous_layer(args.prev, args.cache) if args.prev else None
@@ -286,13 +286,13 @@ def main():
             fh.write(PROPERTIES.format(port=port))
         with open(os.path.join(work, "eula.txt"), "w") as fh:
             fh.write("eula=true\n")
-        soulshale = target == "soulshale"
+        hybrid = target == "hybrid"
         # Iris' overworld pack: downloaded once (a run of its own, Iris needs a restart after it).
         pack = os.path.join(args.cache, "iris-test", "packs", "overworld")
         mine = os.path.join(work, "plugins", "Iris", "packs", "overworld")
         if not os.path.isdir(pack):
             log(f"{target}: downloading Iris' overworld pack (port {port})")
-            run_phase(args, target, work, "setup", port, (prev or args.layer) if soulshale else None)
+            run_phase(args, target, work, "setup", port, (prev or args.layer) if hybrid else None)
             if os.path.isdir(mine) and not os.path.isdir(pack):
                 shutil.copytree(mine, pack + f".{target}")
                 try:
@@ -302,9 +302,9 @@ def main():
         elif not os.path.isdir(mine):
             shutil.copytree(pack, mine)
         log(f"{target}: create (port {port})")
-        run_phase(args, target, work, "create", port, (prev or args.layer) if soulshale else None)
+        run_phase(args, target, work, "create", port, (prev or args.layer) if hybrid else None)
         log(f"{target}: reopen")
-        run_phase(args, target, work, "reopen", port, args.layer if soulshale else None)
+        run_phase(args, target, work, "reopen", port, args.layer if hybrid else None)
 
     threads = [threading.Thread(target=one, args=(i, t)) for i, t in enumerate(targets)]
     for t in threads:
@@ -326,10 +326,10 @@ def main():
             if not lines:
                 report.append("no problem lines")
             for line, n in sorted(lines.items()):
-                also = t == "soulshale" and line in paper
+                also = t == "hybrid" and line in paper
                 known = next((r for k, r in KNOWN.items() if k in line), None)
-                old = t == "soulshale" and phase == "create" and bool(args.prev)
-                failed |= t == "soulshale" and not also and known is None and not old
+                old = t == "hybrid" and phase == "create" and bool(args.prev)
+                failed |= t == "hybrid" and not also and known is None and not old
                 note = ("(also on Paper) " if also else f"(known: {known}) " if known
                         else f"(layer {args.prev}, not this build) " if old else "")
                 report.append(f"- {n}x {note}`{line[:300]}`")
@@ -337,7 +337,7 @@ def main():
     if args.failures:
         failed = True
         report += ["## Runs that did not do their part", ""] + [f"- {f}" for f in args.failures] + [""]
-    report.append("**FAILED**: Soulshale shows problems Paper does not, or a run did not do its part."
+    report.append("**FAILED**: Hybrid shows problems Paper does not, or a run did not do its part."
                   if failed else "**PASSED**")
     with open(os.path.join(args.out, "report.md"), "w") as fh:
         fh.write("\n".join(report) + "\n")

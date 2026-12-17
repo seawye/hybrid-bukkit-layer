@@ -21,7 +21,7 @@ import org.bukkit.entity.Player;
 import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
-/** A Soulshale world (dimension) as a Bukkit {@link World}: a wrapper bound to one loaded generation. */
+/** A Hybrid world (dimension) as a Bukkit {@link World}: a wrapper bound to one loaded generation. */
 public abstract class VWorld extends VWorldActions implements VWorldMore {
     static final MethodHandle NEW = Impl.constructor(VWorld.class, long.class, String.class, String.class);
 
@@ -97,8 +97,8 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     @Override
     public Location getSpawnLocation() {
         if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(id, this::getSpawnLocation);
-        MemorySegment out = Native.scratch().alloc(SoulCore.Location.SIZE);
-        Ctx.check(SoulWorlds.spawn(Ctx.current(), nativeWorld(), out), "World.getSpawnLocation");
+        MemorySegment out = Native.scratch().alloc(HybridCore.Location.SIZE);
+        Ctx.check(HybridWorlds.spawn(Ctx.current(), nativeWorld(), out), "World.getSpawnLocation");
         Location at = Events.location(out, 0);
         at.checkFinite();
         at.setWorld(this);
@@ -113,7 +113,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         Native.scratch();
         MemorySegment at = WorldApi.location(id, location);
         try {
-            if (SoulWorlds.set_spawn(Ctx.current(), nativeWorld(), at) != SoulCore.status.OK) {
+            if (HybridWorlds.set_spawn(Ctx.current(), nativeWorld(), at) != HybridCore.status.OK) {
                 return false;
             }
         } catch (UnsupportedOperationException e) {
@@ -203,10 +203,10 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     private Environment hostEnvironment() {
         WorldApi.Info info = WorldApi.info(id);
         return switch (info.environment()) {
-            case SoulWorlds.environment.NETHER -> Environment.NETHER;
-            case SoulWorlds.environment.THE_END -> Environment.THE_END;
-            case SoulWorlds.environment.CUSTOM -> Environment.CUSTOM;
-            case SoulWorlds.environment.NORMAL -> Environment.NORMAL;
+            case HybridWorlds.environment.NETHER -> Environment.NETHER;
+            case HybridWorlds.environment.THE_END -> Environment.THE_END;
+            case HybridWorlds.environment.CUSTOM -> Environment.CUSTOM;
+            case HybridWorlds.environment.NORMAL -> Environment.NORMAL;
             default -> throw new IllegalStateException("Unknown world environment");
         };
     }
@@ -242,7 +242,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     @Override
     public boolean isChunkLoaded(int x, int z) {
-        return VChunk.state(this, x, z) != SoulChunks.chunk_state.UNLOADED;
+        return VChunk.state(this, x, z) != HybridChunks.chunk_state.UNLOADED;
     }
 
     @Override
@@ -269,7 +269,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulChunks.is_force_loaded(Ctx.current(), nativeWorld(), x, z, out), "World.isChunkForceLoaded");
+        Ctx.check(HybridChunks.is_force_loaded(Ctx.current(), nativeWorld(), x, z, out), "World.isChunkForceLoaded");
         return out.get(JAVA_INT, 0) != 0;
     }
 
@@ -281,7 +281,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         List<Long> packed = new ArrayList<>();
         Ctx.check(
                 Native.forEach(
-                        sink -> SoulChunks.force_loaded(Ctx.current(), nativeWorld(), sink),
+                        sink -> HybridChunks.force_loaded(Ctx.current(), nativeWorld(), sink),
                         item -> packed.add(item.get(JAVA_LONG, 0))),
                 "World.getForceLoadedChunks");
         for (long p : packed) {
@@ -299,7 +299,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     public boolean unloadChunk(int x, int z, boolean save) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulChunks.unload(Ctx.current(), nativeWorld(), x, z, save ? 1 : 0, out), "World.unloadChunk");
+        Ctx.check(HybridChunks.unload(Ctx.current(), nativeWorld(), x, z, save ? 1 : 0, out), "World.unloadChunk");
         return out.get(JAVA_INT, 0) != 0;
     }
 
@@ -316,7 +316,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     public boolean refreshChunk(int x, int z) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulChunks.refresh(Ctx.current(), nativeWorld(), x, z, out), "World.refreshChunk");
+        Ctx.check(HybridChunks.refresh(Ctx.current(), nativeWorld(), x, z, out), "World.refreshChunk");
         return out.get(JAVA_INT, 0) != 0;
     }
 
@@ -506,7 +506,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     public long getFullTime() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        Ctx.check(SoulWorlds.time(Native.plugin, nativeWorld(), out), "World.getFullTime");
+        Ctx.check(HybridWorlds.time(Native.plugin, nativeWorld(), out), "World.getFullTime");
         return out.get(JAVA_LONG, 0);
     }
 
@@ -520,7 +520,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     public long getGameTime() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        Ctx.check(SoulWorlds.game_time(Ctx.current(), nativeWorld(), out), "World.getGameTime");
+        Ctx.check(HybridWorlds.game_time(Ctx.current(), nativeWorld(), out), "World.getGameTime");
         return out.get(JAVA_LONG, 0);
     }
 
@@ -531,7 +531,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulWorlds.sky_darken(Ctx.current(), nativeWorld(), out), "World sky darkness");
+        Ctx.check(HybridWorlds.sky_darken(Ctx.current(), nativeWorld(), out), "World sky darkness");
         return out.get(JAVA_INT, 0);
     }
 
@@ -563,9 +563,9 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
             time = now + skip.getSkipAmount();
         }
         Native.scratch();
-        int status = SoulWorlds.set_time(Native.plugin, nativeWorld(), time);
+        int status = HybridWorlds.set_time(Native.plugin, nativeWorld(), time);
         // A dimension without a clock (the Nether, the End) has no time to set: Paper ignores it.
-        if (status != SoulCore.status.NOT_FOUND) {
+        if (status != HybridCore.status.NOT_FOUND) {
             Ctx.check(status, "World.setFullTime");
         }
     }
@@ -675,7 +675,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         if (!(x0 <= x1 && y0 <= y1 && z0 <= z1)) {
             return;
         }
-        double side = SoulEntities.entity_limits.MAX_BOX_SIDE;
+        double side = HybridEntities.entity_limits.MAX_BOX_SIDE;
         if (x1 - x0 > side || y1 - y0 > side || z1 - z0 > side) {
             if (getMaxHeight() - getMinHeight() > side) {
                 throw new IllegalStateException("World exceeds the entity query height");
@@ -702,16 +702,16 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         List<double[]> at = new ArrayList<>();
         Ctx.check(
                 Native.forEach(
-                        each -> SoulEntities.in_box(Ctx.current(), world, area, SoulCore.key.NONE, each), item -> {
-                            found.add(Native.uuid(item.asSlice(SoulEntities.EntityInfo.uuid, SoulCore.Uuid.SIZE)));
-                            kinds.add(item.get(JAVA_INT, SoulEntities.EntityInfo.kind));
-                            long pos = SoulEntities.EntityInfo.pos;
+                        each -> HybridEntities.in_box(Ctx.current(), world, area, HybridCore.key.NONE, each), item -> {
+                            found.add(Native.uuid(item.asSlice(HybridEntities.EntityInfo.uuid, HybridCore.Uuid.SIZE)));
+                            kinds.add(item.get(JAVA_INT, HybridEntities.EntityInfo.kind));
+                            long pos = HybridEntities.EntityInfo.pos;
                             at.add(new double[] {
-                                item.get(JAVA_DOUBLE, pos + SoulCore.Vec3.x),
-                                item.get(JAVA_DOUBLE, pos + SoulCore.Vec3.y),
-                                item.get(JAVA_DOUBLE, pos + SoulCore.Vec3.z),
-                                item.get(JAVA_FLOAT, SoulEntities.EntityInfo.yaw),
-                                item.get(JAVA_FLOAT, SoulEntities.EntityInfo.pitch)
+                                item.get(JAVA_DOUBLE, pos + HybridCore.Vec3.x),
+                                item.get(JAVA_DOUBLE, pos + HybridCore.Vec3.y),
+                                item.get(JAVA_DOUBLE, pos + HybridCore.Vec3.z),
+                                item.get(JAVA_FLOAT, HybridEntities.EntityInfo.yaw),
+                                item.get(JAVA_FLOAT, HybridEntities.EntityInfo.pitch)
                             });
                         }),
                 "getNearbyEntities");
@@ -722,7 +722,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
             UUID uuid = found.get(i);
             VPlayer player = Layer.server.players.get(uuid);
             // Typed (an item is an Item), so plugins' instanceof checks work.
-            if (kinds.get(i) == SoulCore.key.NONE) throw new IllegalStateException("Missing entity type");
+            if (kinds.get(i) == HybridCore.key.NONE) throw new IllegalStateException("Missing entity type");
             Entity e = player != null ? player : VEntity.create(this, uuid, VEntity.typeOfKind(kinds.get(i)));
             if (mine && e instanceof VEntityBase v) {
                 double[] a = at.get(i);
@@ -835,7 +835,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
             value = event.getValue();
         }
         var s = Native.scratch();
-        Ctx.check(SoulWorlds.set_game_rule(Native.plugin, nativeWorld(), s.str("pvp"), s.str(value)), "World.setPVP");
+        Ctx.check(HybridWorlds.set_game_rule(Native.plugin, nativeWorld(), s.str("pvp"), s.str(value)), "World.setPVP");
     }
 
     @Override
@@ -862,13 +862,13 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         }
         var s = Native.scratch();
         MemorySegment entity = s.uuid(uuid);
-        MemorySegment at = s.alloc(SoulCore.Location.SIZE);
+        MemorySegment at = s.alloc(HybridCore.Location.SIZE);
         MemorySegment kind = s.alloc(4);
-        int status = SoulEntities.location(Ctx.current(), entity, at);
-        if (status == SoulCore.status.NOT_FOUND) return null;
+        int status = HybridEntities.location(Ctx.current(), entity, at);
+        if (status == HybridCore.status.NOT_FOUND) return null;
         Ctx.check(status, "World.getEntity location");
-        if (Native.handle(at, SoulCore.Location.world) != handle) return null;
-        Ctx.check(SoulEntities.kind(Ctx.current(), entity, kind), "World.getEntity type");
+        if (Native.handle(at, HybridCore.Location.world) != handle) return null;
+        Ctx.check(HybridEntities.kind(Ctx.current(), entity, kind), "World.getEntity type");
         String name = Api.keyName(kind.get(JAVA_INT, 0));
         if (name == null) throw new IllegalStateException("World.getEntity: unknown entity type");
         return VEntity.create(this, uuid, VEntity.typeOf(name));
@@ -889,8 +889,8 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         if (!Ctx.mine() || Layer.server.world(id) != this) {
             throw new IllegalStateException("World.save requires a loaded world and an exclusive callback");
         }
-        if (SoulWorlds.hostMinor() < 19) throw new UnsupportedOperationException("World.save requires worlds 1.19");
-        Ctx.check(SoulWorlds.save_now(Ctx.current(), Native.scratch().world(handle), flush ? 1 : 0), "World.save");
+        if (HybridWorlds.hostMinor() < 19) throw new UnsupportedOperationException("World.save requires worlds 1.19");
+        Ctx.check(HybridWorlds.save_now(Ctx.current(), Native.scratch().world(handle), flush ? 1 : 0), "World.save");
     }
 
     @Override
@@ -900,13 +900,13 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     @Override
     public boolean getAllowAnimals() {
-        return (spawnFlags() & SoulWorlds.spawn_flag.ANIMALS) != 0;
+        return (spawnFlags() & HybridWorlds.spawn_flag.ANIMALS) != 0;
     }
 
     @Override
     public boolean getAllowMonsters() {
         // the spawn_monsters game rule (server.properties' spawn-monsters before) turns them off too
-        return (spawnFlags() & SoulWorlds.spawn_flag.MONSTERS) != 0 && booleanRule("spawn_monsters");
+        return (spawnFlags() & HybridWorlds.spawn_flag.MONSTERS) != 0 && booleanRule("spawn_monsters");
     }
 
     @Override
@@ -926,14 +926,14 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     public int getViewDistance() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulWorlds.view_distance(Native.plugin, nativeWorld(), out), "World.getViewDistance");
+        Ctx.check(HybridWorlds.view_distance(Native.plugin, nativeWorld(), out), "World.getViewDistance");
         return out.get(JAVA_INT, 0);
     }
 
     @Override
     public void setViewDistance(int viewDistance) {
         checkDistance(viewDistance, "View");
-        Ctx.check(SoulWorlds.set_view_distance(Native.plugin, nativeWorld(), viewDistance), "World.setViewDistance");
+        Ctx.check(HybridWorlds.set_view_distance(Native.plugin, nativeWorld(), viewDistance), "World.setViewDistance");
     }
 
     @Override
@@ -953,7 +953,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     public int getSimulationDistance() {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulWorlds.simulation_distance(Native.plugin, nativeWorld(), out), "World.getSimulationDistance");
+        Ctx.check(HybridWorlds.simulation_distance(Native.plugin, nativeWorld(), out), "World.getSimulationDistance");
         return out.get(JAVA_INT, 0);
     }
 
@@ -961,15 +961,15 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     public void setSimulationDistance(int simulationDistance) {
         checkDistance(simulationDistance, "Simulation");
         Ctx.check(
-                SoulWorlds.set_simulation_distance(Native.plugin, nativeWorld(), simulationDistance),
+                HybridWorlds.set_simulation_distance(Native.plugin, nativeWorld(), simulationDistance),
                 "World.setSimulationDistance");
     }
 
     /** Paper's range of the distances. */
     private static void checkDistance(int distance, String what) {
-        if (distance < SoulWorlds.distance_limits.MIN || distance > SoulWorlds.distance_limits.MAX) {
+        if (distance < HybridWorlds.distance_limits.MIN || distance > HybridWorlds.distance_limits.MAX) {
             throw new IllegalArgumentException(what + " distance " + distance + " is out of range of "
-                    + SoulWorlds.distance_limits.MIN + " to " + SoulWorlds.distance_limits.MAX);
+                    + HybridWorlds.distance_limits.MIN + " to " + HybridWorlds.distance_limits.MAX);
         }
     }
 

@@ -21,8 +21,8 @@ import java.util.concurrent.LinkedBlockingQueue;
  * The child handler of the shadow server's listening channel ({@code childHandler} of its
  * acceptor, as Netty's {@code ServerBootstrapAcceptor} has it). Plugins that serve connections in
  * process take it to set up their own channels like the server's (Geyser's direct connection
- * binds a local Netty server with it): such a channel is relayed byte for byte to Soulshale's
- * own listener over loopback, where it is an ordinary connection. For Soulshale's tapped
+ * binds a local Netty server with it): such a channel is relayed byte for byte to Hybrid's
+ * own listener over loopback, where it is an ordinary connection. For Hybrid's tapped
  * connections ({@link TapChannel}) it builds Mojang's pipeline, as the server's initializer does.
  */
 final class LocalRelay extends ChannelInitializer<Channel> {
@@ -38,12 +38,12 @@ final class LocalRelay extends ChannelInitializer<Channel> {
             tapped.configure();
         } else {
             // The relay reads everything; plugins that add their handlers before packet_handler
-            // (Floodgate) find one, and act on the relayed connection at Soulshale's end.
+            // (Floodgate) find one, and act on the relayed connection at Hybrid's end.
             ch.pipeline().addLast(NAME, new Pipe()).addLast("packet_handler", new ChannelInboundHandlerAdapter());
         }
     }
 
-    /** Where Soulshale listens, as seen from this process. */
+    /** Where Hybrid listens, as seen from this process. */
     private static InetSocketAddress target() {
         String ip = org.bukkit.Bukkit.getIp();
         InetAddress address = InetAddress.getLoopbackAddress();

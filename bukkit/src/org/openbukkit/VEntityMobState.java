@@ -40,11 +40,11 @@ import org.bukkit.entity.Witch;
 import org.bukkit.entity.Wither;
 import org.bukkit.entity.Wolf;
 import org.bukkit.inventory.ItemStack;
-import org.openbukkit.abi.SoulEntities;
+import org.openbukkit.abi.HybridEntities;
 import org.openbukkit.jvm.Native;
 
 /**
- * The states of single mob kinds of {@code soulshale.entities} 1.12 (#736): foxes, pandas, cats,
+ * The states of single mob kinds of {@code hybrid.entities} 1.12 (#736): foxes, pandas, cats,
  * wolves, polar bears, llama caravans, witches, evokers, raiders, piglins, bees, dolphins,
  * turtles, bats, sniffers, frogs, creepers, guardians, withers, horses, copper golems, creakings
  * and armadillos. The server keeps each where Vanilla does and runs the game's own code for the
@@ -110,7 +110,7 @@ final class VEntityMobState {
     /** Whether the server has entities 1.12 (asked once). */
     private static final class On {
         static final boolean ON =
-                !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 12).equals(MemorySegment.NULL);
+                !Native.table(HybridEntities.NAME, HybridEntities.MAJOR, 12).equals(MemorySegment.NULL);
     }
 
     static void need(String what) {

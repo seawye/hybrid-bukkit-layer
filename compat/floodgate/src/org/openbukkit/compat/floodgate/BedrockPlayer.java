@@ -16,7 +16,7 @@ import org.geysermc.floodgate.util.UiProfile;
 import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
-/** A player of Soulshale's Bedrock frontend, from what the frontend learnt at the login. */
+/** A player of Hybrid's Bedrock frontend, from what the frontend learnt at the login. */
 public final class BedrockPlayer implements FloodgatePlayer {
     private final UUID uuid;
     private final String javaName;
@@ -31,14 +31,14 @@ public final class BedrockPlayer implements FloodgatePlayer {
 
     private BedrockPlayer(UUID uuid, MemorySegment facts) {
         this.uuid = uuid;
-        javaName = text(facts, SoulBedrock.BedrockPlayer.java_name);
-        username = text(facts, SoulBedrock.BedrockPlayer.username);
-        xuid = text(facts, SoulBedrock.BedrockPlayer.xuid);
-        version = text(facts, SoulBedrock.BedrockPlayer.version);
-        language = text(facts, SoulBedrock.BedrockPlayer.language);
-        deviceOs = DeviceOs.fromId(facts.get(JAVA_INT, SoulBedrock.BedrockPlayer.device_os));
-        uiProfile = UiProfile.fromId(facts.get(JAVA_INT, SoulBedrock.BedrockPlayer.ui_profile));
-        inputMode = InputMode.fromId(facts.get(JAVA_INT, SoulBedrock.BedrockPlayer.input_mode));
+        javaName = text(facts, HybridBedrock.BedrockPlayer.java_name);
+        username = text(facts, HybridBedrock.BedrockPlayer.username);
+        xuid = text(facts, HybridBedrock.BedrockPlayer.xuid);
+        version = text(facts, HybridBedrock.BedrockPlayer.version);
+        language = text(facts, HybridBedrock.BedrockPlayer.language);
+        deviceOs = DeviceOs.fromId(facts.get(JAVA_INT, HybridBedrock.BedrockPlayer.device_os));
+        uiProfile = UiProfile.fromId(facts.get(JAVA_INT, HybridBedrock.BedrockPlayer.ui_profile));
+        inputMode = InputMode.fromId(facts.get(JAVA_INT, HybridBedrock.BedrockPlayer.input_mode));
     }
 
     /** The frontend's facts about a player; null for a Java player or one not online. */
@@ -46,13 +46,13 @@ public final class BedrockPlayer implements FloodgatePlayer {
         var s = Native.scratch();
         BedrockPlayer[] out = new BedrockPlayer[1];
         int status = Native.forEach(
-                sink -> SoulBedrock.player(Native.plugin, s.uuid(uuid), sink),
+                sink -> HybridBedrock.player(Native.plugin, s.uuid(uuid), sink),
                 facts -> out[0] = new BedrockPlayer(uuid, facts));
-        return status == SoulCore.status.OK ? out[0] : null;
+        return status == HybridCore.status.OK ? out[0] : null;
     }
 
     private static String text(MemorySegment rec, long offset) {
-        return Native.string(rec.asSlice(offset, SoulCore.Str.SIZE));
+        return Native.string(rec.asSlice(offset, HybridCore.Str.SIZE));
     }
 
     @Override

@@ -105,7 +105,7 @@ public abstract class VGameConnection implements PlayerGameConnection {
     @Override
     public void reenterConfiguration() {
         if (org.openbukkit.jvm.Native.table(
-                        org.openbukkit.abi.SoulNetwork.NAME, org.openbukkit.abi.SoulNetwork.MAJOR, 2)
+                        org.openbukkit.abi.HybridNetwork.NAME, org.openbukkit.abi.HybridNetwork.MAJOR, 2)
                 .equals(java.lang.foreign.MemorySegment.NULL)) {
             throw new UnsupportedOperationException(
                     "Open Bukkit Layer: reenterConfiguration needs a newer server (network 1.2)");
@@ -118,7 +118,7 @@ public abstract class VGameConnection implements PlayerGameConnection {
         var s = org.openbukkit.jvm.Native.scratch();
         try {
             Ctx.check(
-                    org.openbukkit.abi.SoulNetwork.reconfigure(
+                    org.openbukkit.abi.HybridNetwork.reconfigure(
                             org.openbukkit.jvm.Native.plugin, s.uuid(player.getUniqueId())),
                     "PlayerGameConnection.reenterConfiguration");
         } catch (RuntimeException e) {

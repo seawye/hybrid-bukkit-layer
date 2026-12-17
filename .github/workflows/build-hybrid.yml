@@ -1,0 +1,68 @@
+name: Build Hybrid Bukkit Layer
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_NET_RETRY: "10"
+  RUSTUP_MAX_RETRIES: "10"
+
+jobs:
+  sync-bindings:
+    name: Sync Cargo.lock and Java ABI bindings
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install --profile minimal
+      - name: Update Cargo.lock for vendored hybrid-abi
+        run: cargo update --workspace
+      - name: Regenerate Java ABI bindings
+        run: cargo run --release -p openbukkit-jvm --bin openbukkit-jvm-bindgen -- openbukkit-jvm/java/src
+      - name: Commit synced lockfile and bindings if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add Cargo.lock openbukkit-jvm/java/src
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: sync Cargo.lock and Java ABI bindings for hybrid-abi"
+            git push origin HEAD:main
+          fi
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: [sync-bindings]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x86_64, runner: ubuntu-latest, target: x86_64-unknown-linux-gnu }
+          - { name: windows-x86_64, runner: windows-latest, target: x86_64-pc-windows-msvc }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - run: rustup toolchain install --profile minimal
+      - name: Build Hybrid Bukkit Layer
+        shell: bash
+        run: |
+          bash scripts/build.sh
+          mkdir -p out
+          tar -C build/dist/plugins -czf "out/openbukkit-${{ matrix.target }}.tar.gz" openbukkit
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hybrid-bukkit-${{ matrix.name }}
+          path: out/openbukkit-${{ matrix.target }}.tar.gz

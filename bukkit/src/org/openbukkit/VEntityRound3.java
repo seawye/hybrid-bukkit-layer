@@ -46,12 +46,12 @@ import org.bukkit.entity.minecart.HopperMinecart;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEntities;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridEntities;
 import org.openbukkit.jvm.Native;
 
 /**
- * The entity states and actions of {@code soulshale.entities} 1.13 (#739): fishing hooks,
+ * The entity states and actions of {@code hybrid.entities} 1.13 (#739): fishing hooks,
  * guardian lasers, phantom spawners, piglin item lists, sniffer digging, sulfur cubes, wandering
  * traders, witches, withers, bees, cube mobs, falling blocks, experience orbs, projectile hits and
  * TNT minecarts, plus Paper's deprecated boat and hopper minecart methods. A server without
@@ -104,7 +104,7 @@ final class VEntityRound3 {
     /** Whether the server has entities 1.13 (asked once). */
     private static final class On {
         static final boolean ON =
-                !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 13).equals(MemorySegment.NULL);
+                !Native.table(HybridEntities.NAME, HybridEntities.MAJOR, 13).equals(MemorySegment.NULL);
     }
 
     static void need(String what) {
@@ -176,7 +176,7 @@ final class VEntityRound3 {
     }
 
     static boolean actFlag(Entity e, int action, long arg, UUID target, String data, String what) {
-        return act(e, action, arg, target, data, what).get(JAVA_LONG, SoulCore.Value.i) != 0;
+        return act(e, action, arg, target, data, what).get(JAVA_LONG, HybridCore.Value.i) != 0;
     }
 
     static String actText(Entity e, int action, long arg, String what) {
@@ -186,14 +186,14 @@ final class VEntityRound3 {
 
     /** A block position the action wrote as a location in the entity's world, null for none. */
     static Location position(Entity e, MemorySegment v) {
-        if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.value_tag.VEC3) {
+        if (v.get(JAVA_INT, HybridCore.Value.tag) != HybridCore.value_tag.VEC3) {
             return null;
         }
         return new Location(
                 e.getWorld(),
-                v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.x),
-                v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.y),
-                v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.z));
+                v.get(JAVA_DOUBLE, HybridCore.Value.v + HybridCore.Vec3.x),
+                v.get(JAVA_DOUBLE, HybridCore.Value.v + HybridCore.Vec3.y),
+                v.get(JAVA_DOUBLE, HybridCore.Value.v + HybridCore.Vec3.z));
     }
 
     private static String itemSnbt(ItemStack item) {
@@ -251,7 +251,7 @@ final class VEntityRound3 {
             };
             try {
                 return (int) act(this, HOOK_RETRIEVE, hand, null, null, "FishHook.retrieve")
-                        .get(JAVA_LONG, SoulCore.Value.i);
+                        .get(JAVA_LONG, HybridCore.Value.i);
             } catch (IllegalArgumentException e) {
                 throw new IllegalStateException("The hook has no player owner holding a fishing rod in " + slot);
             }
@@ -407,19 +407,19 @@ final class VEntityRound3 {
             need(what);
             onWorld(this, () -> {
                 var s = Native.scratch();
-                MemorySegment spec = s.alloc(SoulEntities.ActionSpec.SIZE);
+                MemorySegment spec = s.alloc(HybridEntities.ActionSpec.SIZE);
                 spec.fill((byte) 0);
-                spec.set(JAVA_INT, SoulEntities.ActionSpec.size, (int) SoulEntities.ActionSpec.SIZE);
-                spec.set(JAVA_INT, SoulEntities.ActionSpec.action, SNIFFER_EXPLORE);
-                spec.set(JAVA_LONG, SoulEntities.ActionSpec.arg, add ? 1 : 0);
+                spec.set(JAVA_INT, HybridEntities.ActionSpec.size, (int) HybridEntities.ActionSpec.SIZE);
+                spec.set(JAVA_INT, HybridEntities.ActionSpec.action, SNIFFER_EXPLORE);
+                spec.set(JAVA_LONG, HybridEntities.ActionSpec.arg, add ? 1 : 0);
                 MemorySegment.copy(
                         s.pos(location.getBlockX(), location.getBlockY(), location.getBlockZ()),
                         0,
                         spec,
-                        SoulEntities.ActionSpec.pos,
-                        SoulCore.BlockPos.SIZE);
-                MemorySegment out = s.alloc(SoulCore.Value.SIZE);
-                Ctx.check(SoulEntities.act(Ctx.current(), s.uuid(getUniqueId()), spec, out), what);
+                        HybridEntities.ActionSpec.pos,
+                        HybridCore.BlockPos.SIZE);
+                MemorySegment out = s.alloc(HybridCore.Value.SIZE);
+                Ctx.check(HybridEntities.act(Ctx.current(), s.uuid(getUniqueId()), spec, out), what);
                 return null;
             });
         }

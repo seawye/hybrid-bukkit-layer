@@ -8,7 +8,7 @@ import org.bukkit.inventory.InventoryView;
  * generated {@code DetachedPlayer$Open}, {@link Detached#rewrite}): a Bukkit player over a Mojang
  * {@code ServerPlayer} that is not in any world, e.g. InvSee++'s offline player whose data it
  * changes. {@link #loadData} and {@link #saveData} go through the shadow server's {@code
- * playerIo}, i.e. Soulshale's data file (saves only while the player is offline).
+ * playerIo}, i.e. Hybrid's data file (saves only while the player is offline).
  */
 public abstract class DetachedPlayer extends org.bukkit.craftbukkit.entity.CraftPlayer
         implements org.bukkit.entity.Player {

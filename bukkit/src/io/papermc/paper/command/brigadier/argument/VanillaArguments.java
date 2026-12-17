@@ -485,7 +485,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     @Override
     public ArgumentType<EntitySelectorArgumentResolver> entity() {
         return sent(
-                SoulCommands.arg.ENTITY,
+                HybridCommands.arg.ENTITY,
                 false,
                 type(
                         r -> {
@@ -509,7 +509,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     @Override
     public ArgumentType<EntitySelectorArgumentResolver> entities() {
         return sent(
-                SoulCommands.arg.ENTITIES,
+                HybridCommands.arg.ENTITIES,
                 false,
                 type(
                         r -> {
@@ -527,7 +527,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     @Override
     public ArgumentType<PlayerSelectorArgumentResolver> player() {
         return sent(
-                SoulCommands.arg.PLAYER,
+                HybridCommands.arg.PLAYER,
                 false,
                 type(
                         r -> {
@@ -551,7 +551,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     @Override
     public ArgumentType<PlayerSelectorArgumentResolver> players() {
         return sent(
-                SoulCommands.arg.PLAYERS,
+                HybridCommands.arg.PLAYERS,
                 false,
                 type(
                         r -> {
@@ -683,7 +683,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     @Override
     public ArgumentType<BlockPositionResolver> blockPosition() {
         return sent(
-                SoulCommands.arg.BLOCK_POS,
+                HybridCommands.arg.BLOCK_POS,
                 false,
                 type(
                         r -> {
@@ -705,7 +705,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     @Override
     public ArgumentType<FinePositionResolver> finePosition(boolean centerIntegers) {
         return sent(
-                SoulCommands.arg.VEC3,
+                HybridCommands.arg.VEC3,
                 false,
                 type(
                         r -> {
@@ -786,7 +786,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     @Override
     public ArgumentType<RotationResolver> rotation() {
         return sent(
-                SoulCommands.arg.ROTATION,
+                HybridCommands.arg.ROTATION,
                 false,
                 type(
                         r -> {
@@ -826,7 +826,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     @Override
     public ArgumentType<AxisSet> axes() {
         return sent(
-                SoulCommands.arg.WORD,
+                HybridCommands.arg.WORD,
                 false,
                 type(
                         r -> {
@@ -905,7 +905,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     @Override
     public ArgumentType<NamedTextColor> namedColor() {
         return sent(
-                SoulCommands.arg.WORD,
+                HybridCommands.arg.WORD,
                 true,
                 type(
                         r -> {
@@ -926,7 +926,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     @Override
     public ArgumentType<TextColor> hexColor() {
         return sent(
-                SoulCommands.arg.WORD,
+                HybridCommands.arg.WORD,
                 false,
                 type(
                         r -> {
@@ -947,7 +947,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     @Override
     public ArgumentType<Component> component() {
         return sent(
-                SoulCommands.arg.COMPONENT,
+                HybridCommands.arg.COMPONENT,
                 false,
                 type(
                         r -> {
@@ -1006,7 +1006,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     @Override
     public ArgumentType<DisplaySlot> scoreboardDisplaySlot() {
         return sent(
-                SoulCommands.arg.WORD,
+                HybridCommands.arg.WORD,
                 true,
                 type(
                         r -> {
@@ -1030,7 +1030,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     @Override
     public ArgumentType<NamespacedKey> namespacedKey() {
         return sent(
-                SoulCommands.arg.IDENTIFIER,
+                HybridCommands.arg.IDENTIFIER,
                 false,
                 type(
                         r -> {
@@ -1052,7 +1052,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     @Override
     public ArgumentType<Key> key() {
         ArgumentType<NamespacedKey> keys = namespacedKey();
-        return sent(SoulCommands.arg.IDENTIFIER, false, type(keys::parse, null, "foo", "foo:bar", "012"));
+        return sent(HybridCommands.arg.IDENTIFIER, false, type(keys::parse, null, "foo", "foo:bar", "012"));
     }
 
     private static Range<Double> readDoubleRange(StringReader r) throws CommandSyntaxException {
@@ -1093,7 +1093,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     @Override
     public ArgumentType<IntegerRangeProvider> integerRange() {
         return sent(
-                SoulCommands.arg.WORD,
+                HybridCommands.arg.WORD,
                 false,
                 type(
                         r -> {
@@ -1119,7 +1119,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     @Override
     public ArgumentType<DoubleRangeProvider> doubleRange() {
         return sent(
-                SoulCommands.arg.WORD,
+                HybridCommands.arg.WORD,
                 false,
                 type(
                         r -> {
@@ -1137,7 +1137,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     @Override
     public ArgumentType<World> world() {
         return sent(
-                SoulCommands.arg.IDENTIFIER,
+                HybridCommands.arg.IDENTIFIER,
                 true,
                 type(
                         r -> {
@@ -1163,18 +1163,18 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<GameMode> gameMode() {
-        return sent(SoulCommands.arg.GAME_MODE, false, enumType(GameMode.class, lowerNames(GameMode.values())));
+        return sent(HybridCommands.arg.GAME_MODE, false, enumType(GameMode.class, lowerNames(GameMode.values())));
     }
 
     @Override
     public ArgumentType<HeightMap> heightMap() {
-        return sent(SoulCommands.arg.WORD, true, enumType(HeightMap.class, lowerNames(HeightMap.values())));
+        return sent(HybridCommands.arg.WORD, true, enumType(HeightMap.class, lowerNames(HeightMap.values())));
     }
 
     @Override
     public ArgumentType<UUID> uuid() {
         return sent(
-                SoulCommands.arg.UUID,
+                HybridCommands.arg.UUID,
                 false,
                 type(
                         r -> {
@@ -1193,13 +1193,13 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<LookAnchor> entityAnchor() {
-        return sent(SoulCommands.arg.WORD, true, enumType(LookAnchor.class, lowerNames(LookAnchor.values())));
+        return sent(HybridCommands.arg.WORD, true, enumType(LookAnchor.class, lowerNames(LookAnchor.values())));
     }
 
     @Override
     public ArgumentType<Integer> time(int minTime) {
         return sent(
-                SoulCommands.arg.TIME,
+                HybridCommands.arg.TIME,
                 false,
                 type(
                         r -> {
@@ -1234,19 +1234,19 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
 
     @Override
     public ArgumentType<Mirror> templateMirror() {
-        return sent(SoulCommands.arg.WORD, true, enumType(Mirror.class, lowerNames(Mirror.values())));
+        return sent(HybridCommands.arg.WORD, true, enumType(Mirror.class, lowerNames(Mirror.values())));
     }
 
     @Override
     public ArgumentType<StructureRotation> templateRotation() {
         return sent(
-                SoulCommands.arg.WORD, true, enumType(StructureRotation.class, lowerNames(StructureRotation.values())));
+                HybridCommands.arg.WORD, true, enumType(StructureRotation.class, lowerNames(StructureRotation.values())));
     }
 
     @Override
     public <T> ArgumentType<TypedKey<T>> resourceKey(RegistryKey<T> registryKey) {
         return sent(
-                SoulCommands.arg.IDENTIFIER,
+                HybridCommands.arg.IDENTIFIER,
                 true,
                 type(
                         r -> {
@@ -1267,7 +1267,7 @@ abstract class VanillaArguments implements VanillaArgumentProvider {
     @Override
     public <T> ArgumentType<T> resource(RegistryKey<T> registryKey) {
         return sent(
-                SoulCommands.arg.IDENTIFIER,
+                HybridCommands.arg.IDENTIFIER,
                 true,
                 type(
                         r -> {

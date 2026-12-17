@@ -143,7 +143,7 @@ public class VPluginClassLoader extends URLClassLoader implements ConfiguredPlug
     /**
      * Says once per plugin that it needs a server class that is not there: one of Mojang's that
      * Minecraft has no longer (renamed or removed since the version the plugin is built for), or
-     * one of Paper's CraftBukkit internals that Soulshale does not have. What fails next comes from
+     * one of Paper's CraftBukkit internals that Hybrid does not have. What fails next comes from
      * that. Lookups by name ({@code Class.forName}), the packages of old versions
      * ({@code net.minecraft.server.Entity}, {@code net.minecraft.server.v1_..},
      * {@code org.bukkit.craftbukkit.v1_..}) and the client's classes are left out: plugins probe
@@ -319,7 +319,7 @@ public class VPluginClassLoader extends URLClassLoader implements ConfiguredPlug
 
     /**
      * Plugins that probe for Minecraft's server class only to tell a server that runs plugins
-     * using Minecraft's internals from one that cannot (EssentialsX's "cleanroom" check): Soulshale
+     * using Minecraft's internals from one that cannot (EssentialsX's "cleanroom" check): Hybrid
      * can (NMS mode starts for such plugins), so without NMS mode the probing plugin, and only it,
      * finds an empty class of that name. With NMS mode the real class comes first.
      */

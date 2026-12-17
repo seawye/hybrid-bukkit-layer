@@ -9,7 +9,7 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.Merchant;
 import org.bukkit.inventory.MerchantRecipe;
-import org.openbukkit.abi.SoulInventories;
+import org.openbukkit.abi.HybridInventories;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -89,7 +89,7 @@ final class VMerchant implements Merchant {
             var s = Native.scratch();
             int[] status = new int[1];
             String text = Native.readString(
-                    buf -> status[0] = SoulInventories.menu_offers(Ctx.current(), s.uuid(p.getUniqueId()), buf));
+                    buf -> status[0] = HybridInventories.menu_offers(Ctx.current(), s.uuid(p.getUniqueId()), buf));
             Ctx.check(status[0], "Merchant.getRecipes");
             if (!(Snbt.parse(text) instanceof List<?> offers))
                 throw new IllegalStateException("Missing merchant offers");

@@ -37,8 +37,8 @@ def main():
     with open(os.path.join(work, "eula.txt"), "w") as fh:
         fh.write("eula=true\n")
     report = os.path.abspath(os.path.join(args.out, "conformance-report.txt"))
-    os.environ["SOULSHALE_CONFORMANCE_OUT"] = report
-    os.environ["SOULSHALE_CONFORMANCE_DECLARED"] = os.pathsep.join(
+    os.environ["HYBRID_CONFORMANCE_OUT"] = report
+    os.environ["HYBRID_CONFORMANCE_DECLARED"] = os.pathsep.join(
         os.path.abspath(p) for p in args.declared.split(os.pathsep) if p)
 
     def text():

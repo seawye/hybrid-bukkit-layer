@@ -218,7 +218,7 @@ public abstract class VBlockInventory extends VInventory {
         }
         int status = NativeBatch.setSlots(h, first, stacks);
         if (bound != null && status != NativeBatch.MISSING) Ctx.check(status, "Live block slots");
-        if (status == org.openbukkit.abi.SoulCore.status.WRONG_OWNER) {
+        if (status == org.openbukkit.abi.HybridCore.status.WRONG_OWNER) {
             ItemStack[] copy = new ItemStack[stacks.length];
             for (int i = 0; i < stacks.length; i++) {
                 copy[i] = stacks[i] == null ? null : stacks[i].clone();
@@ -228,7 +228,7 @@ public abstract class VBlockInventory extends VInventory {
                 Ctx.check(NativeBatch.setSlots(h, first, copy), "deferred block slots");
             });
         }
-        return status == org.openbukkit.abi.SoulCore.status.OK;
+        return status == org.openbukkit.abi.HybridCore.status.OK;
     }
 
     /** All slots at once (one read of the block entity). */

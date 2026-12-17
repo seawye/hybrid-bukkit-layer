@@ -36,12 +36,12 @@ import org.bukkit.inventory.StonecuttingRecipe;
 import org.bukkit.inventory.TransmuteRecipe;
 import org.bukkit.inventory.recipe.CookingBookCategory;
 import org.bukkit.inventory.recipe.CraftingBookCategory;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulRecipes;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridRecipes;
 import org.openbukkit.jvm.Native;
 
 /**
- * The server's recipes ({@code soulshale.recipes}): plugins' recipes go into the server's recipe
+ * The server's recipes ({@code hybrid.recipes}): plugins' recipes go into the server's recipe
  * manager as recipe records, so players craft them like data pack recipes; recipes of the server
  * read back as Bukkit's recipe classes; players discover and forget recipes.
  */
@@ -49,7 +49,7 @@ final class VRecipes {
     private VRecipes() {}
 
     static boolean available() {
-        return SoulRecipes.available();
+        return HybridRecipes.available();
     }
 
     private static void require() {
@@ -78,26 +78,26 @@ final class VRecipes {
      */
     static MemorySegment ingredient(Native.Scratch s, MemorySegment at, RecipeChoice choice, List<String> exact) {
         List<String> items = new ArrayList<>();
-        int kind = SoulRecipes.choice_kind.ITEM;
+        int kind = HybridRecipes.choice_kind.ITEM;
         if (choice instanceof RecipeChoice.MaterialChoice m) {
             for (Material mat : m.getChoices()) {
                 items.add(mat.getKey().toString());
             }
         } else if (choice instanceof RecipeChoice.ExactChoice && exact != null) {
-            kind = SoulRecipes.choice_kind.STACK;
+            kind = HybridRecipes.choice_kind.STACK;
             items.addAll(exact);
         } else if (choice != null && choice != RecipeChoice.empty()) {
             throw new Unsupported("recipe choices other than materials and exact stacks ("
                     + choice.getClass().getSimpleName() + ") are not supported");
         }
-        MemorySegment data = s.alloc(Math.max(1, items.size()) * SoulRecipes.RecipeChoice.SIZE);
+        MemorySegment data = s.alloc(Math.max(1, items.size()) * HybridRecipes.RecipeChoice.SIZE);
         for (int i = 0; i < items.size(); i++) {
-            MemorySegment c = data.asSlice(i * SoulRecipes.RecipeChoice.SIZE, SoulRecipes.RecipeChoice.SIZE);
-            c.set(JAVA_INT, SoulRecipes.RecipeChoice.kind, kind);
-            MemorySegment.copy(s.str(items.get(i)), 0, c, SoulRecipes.RecipeChoice.key, SoulCore.Str.SIZE);
+            MemorySegment c = data.asSlice(i * HybridRecipes.RecipeChoice.SIZE, HybridRecipes.RecipeChoice.SIZE);
+            c.set(JAVA_INT, HybridRecipes.RecipeChoice.kind, kind);
+            MemorySegment.copy(s.str(items.get(i)), 0, c, HybridRecipes.RecipeChoice.key, HybridCore.Str.SIZE);
         }
-        at.set(ADDRESS, SoulRecipes.RecipeIngredient.choices + SoulCore.Items.ptr, data);
-        at.set(JAVA_LONG, SoulRecipes.RecipeIngredient.choices + SoulCore.Items.len, items.size());
+        at.set(ADDRESS, HybridRecipes.RecipeIngredient.choices + HybridCore.Items.ptr, data);
+        at.set(JAVA_LONG, HybridRecipes.RecipeIngredient.choices + HybridCore.Items.len, items.size());
         return at;
     }
 
@@ -120,7 +120,7 @@ final class VRecipes {
         if (!(choice instanceof RecipeChoice.ExactChoice e)) {
             return null;
         }
-        if (SoulRecipes.hostMinor() < 3) {
+        if (HybridRecipes.hostMinor() < 3) {
             throw new Unsupported("the server's recipes do not take exact stacks (ExactChoice)");
         }
         List<String> out = new ArrayList<>();
@@ -157,36 +157,36 @@ final class VRecipes {
 
     private static void ingredients(
             Native.Scratch s, MemorySegment rec, List<RecipeChoice> choices, Map<Object, List<String>> exact) {
-        MemorySegment data = s.alloc(Math.max(1, choices.size()) * SoulRecipes.RecipeIngredient.SIZE);
+        MemorySegment data = s.alloc(Math.max(1, choices.size()) * HybridRecipes.RecipeIngredient.SIZE);
         for (int i = 0; i < choices.size(); i++) {
             ingredient(
                     s,
-                    data.asSlice(i * SoulRecipes.RecipeIngredient.SIZE, SoulRecipes.RecipeIngredient.SIZE),
+                    data.asSlice(i * HybridRecipes.RecipeIngredient.SIZE, HybridRecipes.RecipeIngredient.SIZE),
                     choices.get(i),
                     exact.get(i));
         }
-        rec.set(ADDRESS, SoulRecipes.Recipe.ingredients + SoulCore.Items.ptr, data);
-        rec.set(JAVA_LONG, SoulRecipes.Recipe.ingredients + SoulCore.Items.len, choices.size());
+        rec.set(ADDRESS, HybridRecipes.Recipe.ingredients + HybridCore.Items.ptr, data);
+        rec.set(JAVA_LONG, HybridRecipes.Recipe.ingredients + HybridCore.Items.len, choices.size());
     }
 
     private static void str(Native.Scratch s, MemorySegment rec, long offset, String value) {
-        MemorySegment.copy(s.str(value == null ? "" : value), 0, rec, offset, SoulCore.Str.SIZE);
+        MemorySegment.copy(s.str(value == null ? "" : value), 0, rec, offset, HybridCore.Str.SIZE);
     }
 
     private static int category(CraftingBookCategory c) {
         return switch (c == null ? CraftingBookCategory.MISC : c) {
-            case BUILDING -> SoulRecipes.recipe_category.BUILDING;
-            case REDSTONE -> SoulRecipes.recipe_category.REDSTONE;
-            case EQUIPMENT -> SoulRecipes.recipe_category.EQUIPMENT;
-            default -> SoulRecipes.recipe_category.MISC;
+            case BUILDING -> HybridRecipes.recipe_category.BUILDING;
+            case REDSTONE -> HybridRecipes.recipe_category.REDSTONE;
+            case EQUIPMENT -> HybridRecipes.recipe_category.EQUIPMENT;
+            default -> HybridRecipes.recipe_category.MISC;
         };
     }
 
     private static int category(CookingBookCategory c) {
         return switch (c == null ? CookingBookCategory.MISC : c) {
-            case FOOD -> SoulRecipes.recipe_category.FOOD;
-            case BLOCKS -> SoulRecipes.recipe_category.BLOCKS;
-            default -> SoulRecipes.recipe_category.MISC;
+            case FOOD -> HybridRecipes.recipe_category.FOOD;
+            case BLOCKS -> HybridRecipes.recipe_category.BLOCKS;
+            default -> HybridRecipes.recipe_category.MISC;
         };
     }
 
@@ -210,24 +210,24 @@ final class VRecipes {
         // through the scratch memory, which would overwrite the record built in it.
         Map<Object, List<String>> exact = exactStacks(recipe);
         ItemStack out = recipe instanceof SmithingTrimRecipe ? ItemStack.empty() : recipe.getResult();
-        result[0] = out == null || out.isEmpty() ? SoulCore.item_stack.EMPTY : stacks.applyAsLong(out);
-        MemorySegment rec = s.alloc(SoulRecipes.Recipe.SIZE);
+        result[0] = out == null || out.isEmpty() ? HybridCore.item_stack.EMPTY : stacks.applyAsLong(out);
+        MemorySegment rec = s.alloc(HybridRecipes.Recipe.SIZE);
         rec.fill((byte) 0);
-        rec.set(JAVA_INT, SoulRecipes.Recipe.size, (int) SoulRecipes.Recipe.SIZE);
-        str(s, rec, SoulRecipes.Recipe.key, ((Keyed) recipe).getKey().toString());
-        str(s, rec, SoulRecipes.Recipe.group, "");
-        str(s, rec, SoulRecipes.Recipe.trim_pattern, "");
-        rec.set(JAVA_INT, SoulRecipes.Recipe.show_notification, 1);
+        rec.set(JAVA_INT, HybridRecipes.Recipe.size, (int) HybridRecipes.Recipe.SIZE);
+        str(s, rec, HybridRecipes.Recipe.key, ((Keyed) recipe).getKey().toString());
+        str(s, rec, HybridRecipes.Recipe.group, "");
+        str(s, rec, HybridRecipes.Recipe.trim_pattern, "");
+        rec.set(JAVA_INT, HybridRecipes.Recipe.show_notification, 1);
         int type;
         switch (recipe) {
             case VPotionBrewer.Mix r -> {
-                type = SoulRecipes.recipe_type.BREWING;
+                type = HybridRecipes.recipe_type.BREWING;
                 ingredients(s, rec, choicesOf(r), exact);
             }
             case ShapedRecipe r -> {
-                type = SoulRecipes.recipe_type.SHAPED;
-                rec.set(JAVA_INT, SoulRecipes.Recipe.category, category(r.getCategory()));
-                str(s, rec, SoulRecipes.Recipe.group, r.getGroup());
+                type = HybridRecipes.recipe_type.SHAPED;
+                rec.set(JAVA_INT, HybridRecipes.Recipe.category, category(r.getCategory()));
+                str(s, rec, HybridRecipes.Recipe.group, r.getGroup());
                 // As Bukkit: a symbol without an ingredient is an empty slot.
                 Map<Character, RecipeChoice> choices = r.getChoiceMap();
                 String[] shape = r.getShape().clone();
@@ -240,110 +240,110 @@ final class VRecipes {
                     }
                     shape[i] = row.toString();
                 }
-                MemorySegment rows = s.alloc(Math.max(1, shape.length) * SoulCore.Str.SIZE);
+                MemorySegment rows = s.alloc(Math.max(1, shape.length) * HybridCore.Str.SIZE);
                 for (int i = 0; i < shape.length; i++) {
-                    MemorySegment.copy(s.str(shape[i]), 0, rows, i * SoulCore.Str.SIZE, SoulCore.Str.SIZE);
+                    MemorySegment.copy(s.str(shape[i]), 0, rows, i * HybridCore.Str.SIZE, HybridCore.Str.SIZE);
                 }
-                rec.set(ADDRESS, SoulRecipes.Recipe.pattern + SoulCore.Items.ptr, rows);
-                rec.set(JAVA_LONG, SoulRecipes.Recipe.pattern + SoulCore.Items.len, shape.length);
+                rec.set(ADDRESS, HybridRecipes.Recipe.pattern + HybridCore.Items.ptr, rows);
+                rec.set(JAVA_LONG, HybridRecipes.Recipe.pattern + HybridCore.Items.len, shape.length);
                 List<Map.Entry<Character, RecipeChoice>> keys = new ArrayList<>();
                 choices.forEach((c, choice) -> {
                     if (choice != null) {
                         keys.add(Map.entry(c, choice));
                     }
                 });
-                MemorySegment data = s.alloc(Math.max(1, keys.size()) * SoulRecipes.PatternKey.SIZE);
+                MemorySegment data = s.alloc(Math.max(1, keys.size()) * HybridRecipes.PatternKey.SIZE);
                 for (int i = 0; i < keys.size(); i++) {
-                    MemorySegment k = data.asSlice(i * SoulRecipes.PatternKey.SIZE, SoulRecipes.PatternKey.SIZE);
-                    k.set(JAVA_INT, SoulRecipes.PatternKey.symbol, keys.get(i).getKey());
+                    MemorySegment k = data.asSlice(i * HybridRecipes.PatternKey.SIZE, HybridRecipes.PatternKey.SIZE);
+                    k.set(JAVA_INT, HybridRecipes.PatternKey.symbol, keys.get(i).getKey());
                     ingredient(
                             s,
-                            k.asSlice(SoulRecipes.PatternKey.ingredient, SoulRecipes.RecipeIngredient.SIZE),
+                            k.asSlice(HybridRecipes.PatternKey.ingredient, HybridRecipes.RecipeIngredient.SIZE),
                             keys.get(i).getValue(),
                             exact.get(keys.get(i).getKey()));
                 }
-                rec.set(ADDRESS, SoulRecipes.Recipe.keys + SoulCore.Items.ptr, data);
-                rec.set(JAVA_LONG, SoulRecipes.Recipe.keys + SoulCore.Items.len, keys.size());
+                rec.set(ADDRESS, HybridRecipes.Recipe.keys + HybridCore.Items.ptr, data);
+                rec.set(JAVA_LONG, HybridRecipes.Recipe.keys + HybridCore.Items.len, keys.size());
             }
             case ShapelessRecipe r -> {
-                type = SoulRecipes.recipe_type.SHAPELESS;
-                rec.set(JAVA_INT, SoulRecipes.Recipe.category, category(r.getCategory()));
-                str(s, rec, SoulRecipes.Recipe.group, r.getGroup());
+                type = HybridRecipes.recipe_type.SHAPELESS;
+                rec.set(JAVA_INT, HybridRecipes.Recipe.category, category(r.getCategory()));
+                str(s, rec, HybridRecipes.Recipe.group, r.getGroup());
                 ingredients(s, rec, r.getChoiceList(), exact);
             }
             case TransmuteRecipe r -> {
-                type = SoulRecipes.recipe_type.TRANSMUTE;
-                rec.set(JAVA_INT, SoulRecipes.Recipe.category, category(r.getCategory()));
-                str(s, rec, SoulRecipes.Recipe.group, r.getGroup());
+                type = HybridRecipes.recipe_type.TRANSMUTE;
+                rec.set(JAVA_INT, HybridRecipes.Recipe.category, category(r.getCategory()));
+                str(s, rec, HybridRecipes.Recipe.group, r.getGroup());
                 ingredients(s, rec, List.of(r.getInput(), r.getMaterial()), exact);
             }
             case CookingRecipe<?> r -> {
                 type = r instanceof BlastingRecipe
-                        ? SoulRecipes.recipe_type.BLASTING
+                        ? HybridRecipes.recipe_type.BLASTING
                         : r instanceof SmokingRecipe
-                                ? SoulRecipes.recipe_type.SMOKING
+                                ? HybridRecipes.recipe_type.SMOKING
                                 : r instanceof CampfireRecipe
-                                        ? SoulRecipes.recipe_type.CAMPFIRE_COOKING
-                                        : SoulRecipes.recipe_type.SMELTING;
-                rec.set(JAVA_INT, SoulRecipes.Recipe.category, category(r.getCategory()));
-                str(s, rec, SoulRecipes.Recipe.group, r.getGroup());
+                                        ? HybridRecipes.recipe_type.CAMPFIRE_COOKING
+                                        : HybridRecipes.recipe_type.SMELTING;
+                rec.set(JAVA_INT, HybridRecipes.Recipe.category, category(r.getCategory()));
+                str(s, rec, HybridRecipes.Recipe.group, r.getGroup());
                 ingredients(s, rec, List.of(r.getInputChoice()), exact);
-                rec.set(JAVA_FLOAT, SoulRecipes.Recipe.experience, r.getExperience());
-                rec.set(JAVA_INT, SoulRecipes.Recipe.cooking_time, r.getCookingTime());
+                rec.set(JAVA_FLOAT, HybridRecipes.Recipe.experience, r.getExperience());
+                rec.set(JAVA_INT, HybridRecipes.Recipe.cooking_time, r.getCookingTime());
             }
             case StonecuttingRecipe r -> {
-                type = SoulRecipes.recipe_type.STONECUTTING;
-                str(s, rec, SoulRecipes.Recipe.group, r.getGroup());
+                type = HybridRecipes.recipe_type.STONECUTTING;
+                str(s, rec, HybridRecipes.Recipe.group, r.getGroup());
                 ingredients(s, rec, List.of(r.getInputChoice()), exact);
             }
             case SmithingTrimRecipe r -> {
-                type = SoulRecipes.recipe_type.SMITHING_TRIM;
+                type = HybridRecipes.recipe_type.SMITHING_TRIM;
                 ingredients(s, rec, List.of(r.getTemplate(), r.getBase(), r.getAddition()), exact);
-                str(s, rec, SoulRecipes.Recipe.trim_pattern, trimPattern(r));
+                str(s, rec, HybridRecipes.Recipe.trim_pattern, trimPattern(r));
             }
             case SmithingTransformRecipe r -> {
-                type = SoulRecipes.recipe_type.SMITHING_TRANSFORM;
+                type = HybridRecipes.recipe_type.SMITHING_TRANSFORM;
                 ingredients(s, rec, List.of(r.getTemplate(), r.getBase(), r.getAddition()), exact);
             }
             default ->
                 throw new Unsupported(
                         "recipes of type " + recipe.getClass().getSimpleName() + " are not supported yet");
         }
-        rec.set(JAVA_INT, SoulRecipes.Recipe.recipe_type, type);
-        rec.set(JAVA_LONG, SoulRecipes.Recipe.result, result[0]);
+        rec.set(JAVA_INT, HybridRecipes.Recipe.recipe_type, type);
+        rec.set(JAVA_LONG, HybridRecipes.Recipe.result, result[0]);
         return rec;
     }
 
     // ----- Record -> Bukkit recipe
 
     private static String string(MemorySegment rec, long offset) {
-        return Native.string(rec.asSlice(offset, SoulCore.Str.SIZE));
+        return Native.string(rec.asSlice(offset, HybridCore.Str.SIZE));
     }
 
     static RecipeChoice choice(MemorySegment ingredient) {
-        long n = ingredient.get(JAVA_LONG, SoulRecipes.RecipeIngredient.choices + SoulCore.Items.len);
+        long n = ingredient.get(JAVA_LONG, HybridRecipes.RecipeIngredient.choices + HybridCore.Items.len);
         if (n == 0) {
             return RecipeChoice.empty();
         }
         MemorySegment data = ingredient
-                .get(ADDRESS, SoulRecipes.RecipeIngredient.choices + SoulCore.Items.ptr)
-                .reinterpret(n * SoulRecipes.RecipeChoice.SIZE);
+                .get(ADDRESS, HybridRecipes.RecipeIngredient.choices + HybridCore.Items.ptr)
+                .reinterpret(n * HybridRecipes.RecipeChoice.SIZE);
         List<Material> materials = new ArrayList<>();
         List<ItemStack> stacks = new ArrayList<>();
         for (long i = 0; i < n; i++) {
-            MemorySegment c = data.asSlice(i * SoulRecipes.RecipeChoice.SIZE, SoulRecipes.RecipeChoice.SIZE);
-            if (c.get(JAVA_INT, SoulRecipes.RecipeChoice.kind) == SoulRecipes.choice_kind.STACK) {
-                ItemStack stack = VItemStack.fromSnbt(string(c, SoulRecipes.RecipeChoice.key));
+            MemorySegment c = data.asSlice(i * HybridRecipes.RecipeChoice.SIZE, HybridRecipes.RecipeChoice.SIZE);
+            if (c.get(JAVA_INT, HybridRecipes.RecipeChoice.kind) == HybridRecipes.choice_kind.STACK) {
+                ItemStack stack = VItemStack.fromSnbt(string(c, HybridRecipes.RecipeChoice.key));
                 if (!stack.isEmpty()) {
                     stacks.add(stack);
                 }
                 continue;
             }
-            NamespacedKey key = NamespacedKey.fromString(string(c, SoulRecipes.RecipeChoice.key));
+            NamespacedKey key = NamespacedKey.fromString(string(c, HybridRecipes.RecipeChoice.key));
             if (key == null) {
                 continue;
             }
-            if (c.get(JAVA_INT, SoulRecipes.RecipeChoice.kind) == SoulRecipes.choice_kind.TAG) {
+            if (c.get(JAVA_INT, HybridRecipes.RecipeChoice.kind) == HybridRecipes.choice_kind.TAG) {
                 Tag<Material> tag = Bukkit.getTag(Tag.REGISTRY_ITEMS, key, Material.class);
                 if (tag != null) {
                     materials.addAll(tag.getValues());
@@ -362,13 +362,13 @@ final class VRecipes {
     }
 
     private static List<RecipeChoice> ingredients(MemorySegment rec) {
-        long n = rec.get(JAVA_LONG, SoulRecipes.Recipe.ingredients + SoulCore.Items.len);
+        long n = rec.get(JAVA_LONG, HybridRecipes.Recipe.ingredients + HybridCore.Items.len);
         List<RecipeChoice> out = new ArrayList<>();
         if (n > 0) {
-            MemorySegment data = rec.get(ADDRESS, SoulRecipes.Recipe.ingredients + SoulCore.Items.ptr)
-                    .reinterpret(n * SoulRecipes.RecipeIngredient.SIZE);
+            MemorySegment data = rec.get(ADDRESS, HybridRecipes.Recipe.ingredients + HybridCore.Items.ptr)
+                    .reinterpret(n * HybridRecipes.RecipeIngredient.SIZE);
             for (long i = 0; i < n; i++) {
-                out.add(choice(data.asSlice(i * SoulRecipes.RecipeIngredient.SIZE, SoulRecipes.RecipeIngredient.SIZE)));
+                out.add(choice(data.asSlice(i * HybridRecipes.RecipeIngredient.SIZE, HybridRecipes.RecipeIngredient.SIZE)));
             }
         }
         return out;
@@ -376,11 +376,11 @@ final class VRecipes {
 
     private static <E extends Enum<E>> E category(int code, Class<E> type, E fallback) {
         String name = switch (code) {
-            case SoulRecipes.recipe_category.BUILDING -> "BUILDING";
-            case SoulRecipes.recipe_category.REDSTONE -> "REDSTONE";
-            case SoulRecipes.recipe_category.EQUIPMENT -> "EQUIPMENT";
-            case SoulRecipes.recipe_category.FOOD -> "FOOD";
-            case SoulRecipes.recipe_category.BLOCKS -> "BLOCKS";
+            case HybridRecipes.recipe_category.BUILDING -> "BUILDING";
+            case HybridRecipes.recipe_category.REDSTONE -> "REDSTONE";
+            case HybridRecipes.recipe_category.EQUIPMENT -> "EQUIPMENT";
+            case HybridRecipes.recipe_category.FOOD -> "FOOD";
+            case HybridRecipes.recipe_category.BLOCKS -> "BLOCKS";
             default -> "MISC";
         };
         try {
@@ -397,29 +397,29 @@ final class VRecipes {
     /** A recipe record as Bukkit's recipe; null for a special recipe Bukkit has no class for. */
     @SuppressWarnings("deprecation")
     static Recipe recipe(NamespacedKey key, MemorySegment rec, ItemStack result) {
-        int type = rec.get(JAVA_INT, SoulRecipes.Recipe.recipe_type);
-        int cat = rec.get(JAVA_INT, SoulRecipes.Recipe.category);
-        String group = string(rec, SoulRecipes.Recipe.group);
+        int type = rec.get(JAVA_INT, HybridRecipes.Recipe.recipe_type);
+        int cat = rec.get(JAVA_INT, HybridRecipes.Recipe.category);
+        String group = string(rec, HybridRecipes.Recipe.group);
         List<RecipeChoice> in = ingredients(rec);
         switch (type) {
-            case SoulRecipes.recipe_type.SHAPED -> {
+            case HybridRecipes.recipe_type.SHAPED -> {
                 ShapedRecipe r = new ShapedRecipe(key, result);
-                long rows = rec.get(JAVA_LONG, SoulRecipes.Recipe.pattern + SoulCore.Items.len);
-                MemorySegment data = rec.get(ADDRESS, SoulRecipes.Recipe.pattern + SoulCore.Items.ptr)
-                        .reinterpret(rows * SoulCore.Str.SIZE);
+                long rows = rec.get(JAVA_LONG, HybridRecipes.Recipe.pattern + HybridCore.Items.len);
+                MemorySegment data = rec.get(ADDRESS, HybridRecipes.Recipe.pattern + HybridCore.Items.ptr)
+                        .reinterpret(rows * HybridCore.Str.SIZE);
                 String[] shape = new String[(int) rows];
                 for (int i = 0; i < rows; i++) {
-                    shape[i] = Native.string(data.asSlice(i * SoulCore.Str.SIZE, SoulCore.Str.SIZE));
+                    shape[i] = Native.string(data.asSlice(i * HybridCore.Str.SIZE, HybridCore.Str.SIZE));
                 }
                 r.shape(shape);
-                long n = rec.get(JAVA_LONG, SoulRecipes.Recipe.keys + SoulCore.Items.len);
-                MemorySegment keys = rec.get(ADDRESS, SoulRecipes.Recipe.keys + SoulCore.Items.ptr)
-                        .reinterpret(n * SoulRecipes.PatternKey.SIZE);
+                long n = rec.get(JAVA_LONG, HybridRecipes.Recipe.keys + HybridCore.Items.len);
+                MemorySegment keys = rec.get(ADDRESS, HybridRecipes.Recipe.keys + HybridCore.Items.ptr)
+                        .reinterpret(n * HybridRecipes.PatternKey.SIZE);
                 for (long i = 0; i < n; i++) {
-                    MemorySegment k = keys.asSlice(i * SoulRecipes.PatternKey.SIZE, SoulRecipes.PatternKey.SIZE);
-                    char symbol = (char) k.get(JAVA_INT, SoulRecipes.PatternKey.symbol);
+                    MemorySegment k = keys.asSlice(i * HybridRecipes.PatternKey.SIZE, HybridRecipes.PatternKey.SIZE);
+                    char symbol = (char) k.get(JAVA_INT, HybridRecipes.PatternKey.symbol);
                     RecipeChoice c =
-                            choice(k.asSlice(SoulRecipes.PatternKey.ingredient, SoulRecipes.RecipeIngredient.SIZE));
+                            choice(k.asSlice(HybridRecipes.PatternKey.ingredient, HybridRecipes.RecipeIngredient.SIZE));
                     if (c != RecipeChoice.empty() && String.join("", shape).indexOf(symbol) >= 0) {
                         r.setIngredient(symbol, c);
                     }
@@ -428,7 +428,7 @@ final class VRecipes {
                 r.setCategory(category(cat, CraftingBookCategory.class, CraftingBookCategory.MISC));
                 return r;
             }
-            case SoulRecipes.recipe_type.SHAPELESS -> {
+            case HybridRecipes.recipe_type.SHAPELESS -> {
                 ShapelessRecipe r = new ShapelessRecipe(key, result);
                 for (RecipeChoice c : in) {
                     if (c != RecipeChoice.empty()) {
@@ -439,22 +439,22 @@ final class VRecipes {
                 r.setCategory(category(cat, CraftingBookCategory.class, CraftingBookCategory.MISC));
                 return r;
             }
-            case SoulRecipes.recipe_type.TRANSMUTE -> {
+            case HybridRecipes.recipe_type.TRANSMUTE -> {
                 TransmuteRecipe r = new TransmuteRecipe(key, result.getType(), at(in, 0), at(in, 1));
                 r.setGroup(group);
                 r.setCategory(category(cat, CraftingBookCategory.class, CraftingBookCategory.MISC));
                 return r;
             }
-            case SoulRecipes.recipe_type.SMELTING,
-                    SoulRecipes.recipe_type.BLASTING,
-                    SoulRecipes.recipe_type.SMOKING,
-                    SoulRecipes.recipe_type.CAMPFIRE_COOKING -> {
-                float xp = rec.get(JAVA_FLOAT, SoulRecipes.Recipe.experience);
-                int time = rec.get(JAVA_INT, SoulRecipes.Recipe.cooking_time);
+            case HybridRecipes.recipe_type.SMELTING,
+                    HybridRecipes.recipe_type.BLASTING,
+                    HybridRecipes.recipe_type.SMOKING,
+                    HybridRecipes.recipe_type.CAMPFIRE_COOKING -> {
+                float xp = rec.get(JAVA_FLOAT, HybridRecipes.Recipe.experience);
+                int time = rec.get(JAVA_INT, HybridRecipes.Recipe.cooking_time);
                 CookingRecipe<?> r = switch (type) {
-                    case SoulRecipes.recipe_type.BLASTING -> new BlastingRecipe(key, result, at(in, 0), xp, time);
-                    case SoulRecipes.recipe_type.SMOKING -> new SmokingRecipe(key, result, at(in, 0), xp, time);
-                    case SoulRecipes.recipe_type.CAMPFIRE_COOKING ->
+                    case HybridRecipes.recipe_type.BLASTING -> new BlastingRecipe(key, result, at(in, 0), xp, time);
+                    case HybridRecipes.recipe_type.SMOKING -> new SmokingRecipe(key, result, at(in, 0), xp, time);
+                    case HybridRecipes.recipe_type.CAMPFIRE_COOKING ->
                         new CampfireRecipe(key, result, at(in, 0), xp, time);
                     default -> new FurnaceRecipe(key, result, at(in, 0), xp, time);
                 };
@@ -462,16 +462,16 @@ final class VRecipes {
                 r.setCategory(category(cat, CookingBookCategory.class, CookingBookCategory.MISC));
                 return r;
             }
-            case SoulRecipes.recipe_type.STONECUTTING -> {
+            case HybridRecipes.recipe_type.STONECUTTING -> {
                 StonecuttingRecipe r = new StonecuttingRecipe(key, result, at(in, 0));
                 r.setGroup(group);
                 return r;
             }
-            case SoulRecipes.recipe_type.SMITHING_TRANSFORM -> {
+            case HybridRecipes.recipe_type.SMITHING_TRANSFORM -> {
                 return new SmithingTransformRecipe(key, result, at(in, 0), at(in, 1), at(in, 2));
             }
-            case SoulRecipes.recipe_type.SMITHING_TRIM -> {
-                NamespacedKey pattern = NamespacedKey.fromString(string(rec, SoulRecipes.Recipe.trim_pattern));
+            case HybridRecipes.recipe_type.SMITHING_TRIM -> {
+                NamespacedKey pattern = NamespacedKey.fromString(string(rec, HybridRecipes.Recipe.trim_pattern));
                 var trim = pattern == null ? null : Registry.TRIM_PATTERN.get(pattern);
                 return trim == null
                         ? new SmithingTrimRecipe(key, at(in, 0), at(in, 1), at(in, 2))
@@ -488,7 +488,7 @@ final class VRecipes {
     /** The ids of all recipes. */
     static List<String> ids() {
         require();
-        return Ctx.strings(sink -> SoulRecipes.list(Native.plugin, sink), "list recipes");
+        return Ctx.strings(sink -> HybridRecipes.list(Native.plugin, sink), "list recipes");
     }
 
     /** A recipe of the server as Bukkit's recipe; null for none or a special one. */
@@ -496,8 +496,8 @@ final class VRecipes {
         require();
         var s = Native.scratch();
         Recipe[] out = new Recipe[1];
-        int status = Native.forEach(sink -> SoulRecipes.info(Native.plugin, s.str(key.toString()), sink), rec -> {
-            String snbt = Api.take(rec.get(JAVA_LONG, SoulRecipes.Recipe.result));
+        int status = Native.forEach(sink -> HybridRecipes.info(Native.plugin, s.str(key.toString()), sink), rec -> {
+            String snbt = Api.take(rec.get(JAVA_LONG, HybridRecipes.Recipe.result));
             ItemStack result = snbt.isEmpty() ? ItemStack.empty() : VItemStack.fromSnbt(snbt);
             if (!snbt.isEmpty() && result.isEmpty()) {
                 // an item newer than the API's materials (Bukkit's recipes need a result)
@@ -518,8 +518,8 @@ final class VRecipes {
         var s = Native.scratch();
         return Ctx.found(
                 Native.forEach(
-                        sink -> SoulRecipes.info(Native.plugin, s.str(key.toString()), sink),
-                        rec -> Api.release(rec.get(JAVA_LONG, SoulRecipes.Recipe.result))),
+                        sink -> HybridRecipes.info(Native.plugin, s.str(key.toString()), sink),
+                        rec -> Api.release(rec.get(JAVA_LONG, HybridRecipes.Recipe.result))),
                 "recipe lookup");
     }
 
@@ -527,12 +527,12 @@ final class VRecipes {
     static boolean add(Recipe recipe) {
         require();
         var s = Native.scratch();
-        long[] result = {SoulCore.item_stack.EMPTY};
+        long[] result = {HybridCore.item_stack.EMPTY};
         try {
             MemorySegment rec = record(s, recipe, result);
             MemorySegment out = s.alloc(4);
-            int status = SoulRecipes.add(Native.plugin, rec, out);
-            if (status == SoulCore.status.INVALID_ARGUMENT) {
+            int status = HybridRecipes.add(Native.plugin, rec, out);
+            if (status == HybridCore.status.INVALID_ARGUMENT) {
                 throw new IllegalArgumentException(
                         "The server rejects the recipe " + ((Keyed) recipe).getKey() + ": " + Native.lastError());
             }
@@ -548,7 +548,7 @@ final class VRecipes {
         require();
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulRecipes.remove(Native.plugin, s.str(key.toString()), out), "remove recipe");
+        Ctx.check(HybridRecipes.remove(Native.plugin, s.str(key.toString()), out), "remove recipe");
         return out.get(JAVA_INT, 0) != 0;
     }
 
@@ -570,11 +570,11 @@ final class VRecipes {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
         int status =
-                SoulRecipes.discover(Ctx.current(), s.uuid(player), s.str(key.toString()), discovered ? 1 : 0, out);
-        if (status == SoulCore.status.NOT_FOUND) {
+                HybridRecipes.discover(Ctx.current(), s.uuid(player), s.str(key.toString()), discovered ? 1 : 0, out);
+        if (status == HybridCore.status.NOT_FOUND) {
             return false;
         }
-        if (status == SoulCore.status.WRONG_OWNER && Events.depth > 0) return false;
+        if (status == HybridCore.status.WRONG_OWNER && Events.depth > 0) return false;
         Ctx.check(status, "discover recipe");
         return out.get(JAVA_INT, 0) != 0;
     }
@@ -584,7 +584,7 @@ final class VRecipes {
         require();
         var s = Native.scratch();
         List<String> ids =
-                Ctx.strings(sink -> SoulRecipes.discovered(Ctx.current(), s.uuid(player), sink), "discovered recipes");
+                Ctx.strings(sink -> HybridRecipes.discovered(Ctx.current(), s.uuid(player), sink), "discovered recipes");
         List<NamespacedKey> out = new ArrayList<>();
         for (String id : ids) {
             NamespacedKey k = NamespacedKey.fromString(id.toLowerCase(Locale.ROOT));

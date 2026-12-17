@@ -15,7 +15,7 @@ import net.minecraft.world.level.storage.WritableLevelData;
 
 /**
  * Paper's loader of the worlds of a server folder, as plugins that create worlds (Worlds) use
- * it: the data of a world before its level exists. Soulshale loads the worlds of its folder
+ * it: the data of a world before its level exists. Hybrid loads the worlds of its folder
  * itself (NMS mode only: its types are Mojang's).
  */
 public record PaperWorldLoader(MinecraftServer server, String levelId) {
@@ -24,7 +24,7 @@ public record PaperWorldLoader(MinecraftServer server, String levelId) {
     }
 
     /**
-     * The data of the world of {@code dimension} named {@code name}: the UUID Soulshale gives the
+     * The data of the world of {@code dimension} named {@code name}: the UUID Hybrid gives the
      * dimension's world, an empty persistent data container and the server's level data (a
      * hardcore flag the plugin sets stays on this view).
      */
@@ -38,7 +38,7 @@ public record PaperWorldLoader(MinecraftServer server, String levelId) {
                         (WritableLevelData) server.getWorldData().overworldData()));
     }
 
-    /** Loads the worlds of the server folder: Soulshale loaded them before plugins enable. */
+    /** Loads the worlds of the server folder: Hybrid loaded them before plugins enable. */
     public void loadInitialWorlds() {}
 
     /** The world generation settings a dimension's folder saved; null when it saved none. */

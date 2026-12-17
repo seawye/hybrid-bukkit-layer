@@ -3,7 +3,7 @@ package org.geysermc.floodgate.api.event.skin;
 
 import org.geysermc.floodgate.api.player.FloodgatePlayer;
 
-/** Fired when Floodgate applies a Bedrock player's skin. Soulshale applies none, so it never fires. */
+/** Fired when Floodgate applies a Bedrock player's skin. Hybrid applies none, so it never fires. */
 public interface SkinApplyEvent {
     FloodgatePlayer player();
 

@@ -1,6 +1,6 @@
 # The package description the server reads before it loads the library.
 id = "openbukkit"
-name = "Open Bukkit Layer"
+name = "Hybrid Bukkit Layer"
 version = "0.1.43"
 # Plugin API (ABI) version the library needs.
 api = "1.0"

@@ -6,7 +6,7 @@ import org.bukkit.Material;
 import org.bukkit.block.data.BlockData;
 import org.openbukkit.NativeAccess;
 
-/** A block state; on Soulshale its handle is the numeric block state id. */
+/** A block state; on Hybrid its handle is the numeric block state id. */
 public abstract class WrappedBlockData extends AbstractWrapper implements ClonableWrapper {
     public WrappedBlockData(Object handle) {
         super(Integer.class);

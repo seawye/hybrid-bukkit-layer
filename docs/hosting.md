@@ -2,15 +2,15 @@
 
 This page is for server authors who want their server to run Paper and Spigot plugins through
 the Open Bukkit Layer. The layer is a native plugin of the C plugin interface defined in
-[`soulshale-abi`](https://github.com/hthoene/soulshale/tree/dev/crates/soulshale-abi); the
-interface's names (`soulshale.*` interfaces, `Soul*` types) are part of the contract. The
+[`hybrid-abi`](https://github.com/seawye/hybrid/tree/dev/crates/hybrid-abi); the
+interface's names (`hybrid.*` interfaces, `Soul*` types) are part of the contract. The
 interface's own rules (tables, owners, threads, events, memory) are in the
-[host guide](https://github.com/hthoene/soulshale/blob/dev/docs/plugins-host.md). This page adds
+[host guide](https://github.com/seawye/hybrid/blob/dev/docs/plugins-host.md). This page adds
 what is special about the layer: what it needs first, which events matter, and what a Java
 virtual machine inside your process asks of it.
 
 A Rust server gets most of the work done by the
-[`soulshale-plugin-host`](https://github.com/hthoene/soulshale/tree/dev/crates/soulshale-plugin-host)
+[`hybrid-plugin-host`](https://github.com/seawye/hybrid/tree/dev/crates/hybrid-plugin-host)
 crate: package loading, event bus, scheduler, configuration store, contexts and crash
 attribution. Its `GlobalSnapshot` answers the calls of the layer's Java threads from a snapshot
 your server fills once per tick, so the game state can stay on your tick thread.
@@ -19,7 +19,7 @@ your server fills once per tick, so the game state can stay on your tick thread.
 
 1. Offer the interface: implement the `[global]` functions (or publish a `GlobalSnapshot`), the
    owner-bound ones on a world type, and call the host at your hook points (load, enable, ticks,
-   events, disable). [`mini_host.rs`](https://github.com/hthoene/soulshale/blob/dev/crates/soulshale-plugin-host/examples/mini_host.rs)
+   events, disable). [`mini_host.rs`](https://github.com/seawye/hybrid/blob/dev/crates/hybrid-plugin-host/examples/mini_host.rs)
    is a complete host in one file.
 2. Serve the start set below, with the scheduler's `EXCLUSIVE` owner.
 3. Unpack the layer's release (`plugins/openbukkit/`: `plugin.toml`, the library in
@@ -110,7 +110,7 @@ simply never gets it, and the layer warns once.
   thread, and both would wait forever.
 - **Callbacks run Java on your threads.** Every callback (events, tasks, commands, `enable`)
   runs Java code on the thread that calls it; the JVM attaches the thread by itself. Give these
-  threads large stacks: plugins recurse deeply (world edits, configuration trees). Soulshale gives
+  threads large stacks: plugins recurse deeply (world edits, configuration trees). Hybrid gives
   its tick and world threads 16 MiB; Rust's default of 2 MiB is often too small.
 - **Not on the main thread.** Call the layer (its `load` first of all, which starts the JVM) on
   a thread you created, not on the process's initial thread: HotSpot cannot guard the initial
@@ -146,7 +146,7 @@ The JVM's heap counts against your process. The layer sizes it from the process'
 with `options` under `[jvm]` in `plugins/openbukkit/config.toml` or `OPENBUKKIT_JVM_OPTIONS`.
 
 Boss bars, plugin scoreboards, per-player borders and the other per-player views go through the
-host's `soulshale.client` interface when it offers one; the JVM option
+host's `hybrid.client` interface when it offers one; the JVM option
 `-Dopenbukkit.client-views=packets` makes the layer write their packets itself instead.
 
 ## Files
@@ -169,7 +169,7 @@ EULA=true SERVER_CMD=/path/to/your-server LOADBOT_BIN=<loadbot> scripts/plugin-t
 
 `scripts/scenario-test.sh --suite` fails unless every scenario passes; `scripts/plugin-test.sh`
 reports per plugin whether it loaded, enabled and ran its commands without errors. The bot is
-`tools/loadbot` of the Soulshale repository, a plain Minecraft client. For both, the host:
+`tools/loadbot` of the Hybrid repository, a plain Minecraft client. For both, the host:
 
 - starts with the command `SERVER_CMD` (an absolute path) in a fresh server folder, with the
   layer in `plugins/openbukkit/` and the plugin jars in `plugins/`;

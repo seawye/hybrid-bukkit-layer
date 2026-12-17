@@ -15,8 +15,8 @@ import org.bukkit.block.BlockState;
 import org.bukkit.entity.EntityType;
 import org.bukkit.util.BlockTransformer;
 import org.bukkit.util.EntityTransformer;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulSlots.GenBlockEntity;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridSlots.GenBlockEntity;
 
 /**
  * #790: the transformers of {@code AsyncStructureGenerateEvent} as the server runs them on a
@@ -133,16 +133,16 @@ final class SelfTest790 {
             recs.set(JAVA_INT, GenBlockEntity.size, (int) stride);
             rec.set(JAVA_INT, GenBlockEntity.size, (int) stride);
             rec.set(JAVA_INT, GenBlockEntity.area, 1);
-            rec.set(JAVA_INT, GenBlockEntity.pos + SoulCore.BlockPos.x, -16);
-            rec.set(JAVA_INT, GenBlockEntity.pos + SoulCore.BlockPos.y, 64);
-            rec.set(JAVA_INT, GenBlockEntity.pos + SoulCore.BlockPos.z, 31);
-            rec.set(ADDRESS, GenBlockEntity.kind + SoulCore.Str.ptr, kind);
-            rec.set(JAVA_LONG, GenBlockEntity.kind + SoulCore.Str.len, kind.byteSize() - 1);
-            rec.set(ADDRESS, GenBlockEntity.nbt + SoulCore.Bytes.ptr, data);
-            rec.set(JAVA_LONG, GenBlockEntity.nbt + SoulCore.Bytes.len, data.byteSize());
-            var items = scope.allocate(SoulCore.Items.LAYOUT);
-            items.set(JAVA_LONG, SoulCore.Items.len, 2);
-            items.set(ADDRESS, SoulCore.Items.ptr, recs);
+            rec.set(JAVA_INT, GenBlockEntity.pos + HybridCore.BlockPos.x, -16);
+            rec.set(JAVA_INT, GenBlockEntity.pos + HybridCore.BlockPos.y, 64);
+            rec.set(JAVA_INT, GenBlockEntity.pos + HybridCore.BlockPos.z, 31);
+            rec.set(ADDRESS, GenBlockEntity.kind + HybridCore.Str.ptr, kind);
+            rec.set(JAVA_LONG, GenBlockEntity.kind + HybridCore.Str.len, kind.byteSize() - 1);
+            rec.set(ADDRESS, GenBlockEntity.nbt + HybridCore.Bytes.ptr, data);
+            rec.set(JAVA_LONG, GenBlockEntity.nbt + HybridCore.Bytes.len, data.byteSize());
+            var items = scope.allocate(HybridCore.Items.LAYOUT);
+            items.set(JAVA_LONG, HybridCore.Items.len, 2);
+            items.set(ADDRESS, HybridCore.Items.ptr, recs);
             region.loadTiles(items, 1, scope);
             var list = region.getTileEntities();
             check(
@@ -164,14 +164,14 @@ final class SelfTest790 {
                     "reading creates independent snapshots");
             region.setBlockState(-16, 64, 31, another);
             region.finish(MemorySegment.NULL);
-            rec.set(JAVA_INT, GenBlockEntity.pos + SoulCore.BlockPos.x, -17);
+            rec.set(JAVA_INT, GenBlockEntity.pos + HybridCore.BlockPos.x, -17);
             try {
                 region.loadTiles(items, 1, scope);
                 check(false, "out-of-area block entity");
             } catch (IllegalArgumentException expectedFailure) {
                 check(region.getTileEntities().isEmpty(), "an outside record remains inaccessible");
             }
-            rec.set(JAVA_INT, GenBlockEntity.pos + SoulCore.BlockPos.x, -16);
+            rec.set(JAVA_INT, GenBlockEntity.pos + HybridCore.BlockPos.x, -16);
             region.loadTiles(items, 1, scope);
             var stale = (VTileState) region.getBlockState(-16, 64, 31);
             stale.put("Items", List.of());

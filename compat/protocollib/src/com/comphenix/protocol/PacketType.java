@@ -14,7 +14,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import org.openbukkit.compat.protocollib.Packets;
 
 /**
- * A packet type: protocol state, sender and, on Soulshale, the packet's Vanilla name (e.g.
+ * A packet type: protocol state, sender and, on Hybrid, the packet's Vanilla name (e.g.
  * {@code set_entity_data}). Ids are looked up from the server; types the server does not have
  * (older Minecraft versions) are not supported ({@link #isSupported()} is false).
  */

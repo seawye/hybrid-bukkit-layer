@@ -12,7 +12,7 @@ import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Mojang's value classes from and to the text forms the layer and Soulshale use: item stacks as
+ * Mojang's value classes from and to the text forms the layer and Hybrid use: item stacks as
  * SNBT in Vanilla's item format, texts as JSON. Mojang's own codecs with the server's registries,
  * so the data is exactly what a Vanilla server would write.
  */

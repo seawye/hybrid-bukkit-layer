@@ -16,8 +16,8 @@ import org.bukkit.Raid;
 import org.bukkit.boss.BossBar;
 import org.bukkit.entity.Raider;
 import org.bukkit.persistence.PersistentDataContainer;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulRaids;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridRaids;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -52,11 +52,11 @@ public final class VRaid implements Raid {
     /** The raids of a world ({@code World.getRaids}). */
     static List<Raid> list(VWorld world) {
         List<Raid> out = new ArrayList<>();
-        if (!SoulRaids.available()) throw new UnsupportedOperationException("World.getRaids");
+        if (!HybridRaids.available()) throw new UnsupportedOperationException("World.getRaids");
         if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, () -> list(world));
         int status = Native.forEach(
-                sink -> SoulRaids.list(Ctx.current(), Api.world(world.id()), sink),
-                rec -> out.add(new VRaid(world, rec.get(JAVA_INT, SoulRaids.RaidInfo.id), info(rec))));
+                sink -> HybridRaids.list(Ctx.current(), Api.world(world.id()), sink),
+                rec -> out.add(new VRaid(world, rec.get(JAVA_INT, HybridRaids.RaidInfo.id), info(rec))));
         Ctx.check(status, "World.getRaids");
         return out;
     }
@@ -90,7 +90,7 @@ public final class VRaid implements Raid {
             double dy = r.info.y - at.getBlockY();
             double dz = r.info.z - at.getBlockZ();
             double d = dx * dx + dy * dy + dz * dz;
-            if (r.info.status != SoulRaids.raid_status.STOPPED && d < best) {
+            if (r.info.status != HybridRaids.raid_status.STOPPED && d < best) {
                 best = d;
                 found = raid;
             }
@@ -99,18 +99,18 @@ public final class VRaid implements Raid {
     }
 
     private static Info info(MemorySegment rec) {
-        long c = SoulRaids.RaidInfo.center;
+        long c = HybridRaids.RaidInfo.center;
         return new Info(
-                rec.get(JAVA_INT, c + SoulCore.BlockPos.x),
-                rec.get(JAVA_INT, c + SoulCore.BlockPos.y),
-                rec.get(JAVA_INT, c + SoulCore.BlockPos.z),
-                rec.get(JAVA_INT, SoulRaids.RaidInfo.status),
-                rec.get(JAVA_INT, SoulRaids.RaidInfo.bad_omen_level),
-                rec.get(JAVA_INT, SoulRaids.RaidInfo.groups_spawned),
-                rec.get(JAVA_INT, SoulRaids.RaidInfo.total_groups),
-                rec.get(JAVA_INT, SoulRaids.RaidInfo.started) != 0,
-                rec.get(JAVA_LONG, SoulRaids.RaidInfo.active_ticks),
-                rec.get(JAVA_FLOAT, SoulRaids.RaidInfo.total_health));
+                rec.get(JAVA_INT, c + HybridCore.BlockPos.x),
+                rec.get(JAVA_INT, c + HybridCore.BlockPos.y),
+                rec.get(JAVA_INT, c + HybridCore.BlockPos.z),
+                rec.get(JAVA_INT, HybridRaids.RaidInfo.status),
+                rec.get(JAVA_INT, HybridRaids.RaidInfo.bad_omen_level),
+                rec.get(JAVA_INT, HybridRaids.RaidInfo.groups_spawned),
+                rec.get(JAVA_INT, HybridRaids.RaidInfo.total_groups),
+                rec.get(JAVA_INT, HybridRaids.RaidInfo.started) != 0,
+                rec.get(JAVA_LONG, HybridRaids.RaidInfo.active_ticks),
+                rec.get(JAVA_FLOAT, HybridRaids.RaidInfo.total_health));
     }
 
     /** The raid's state as it is now. */
@@ -123,8 +123,8 @@ public final class VRaid implements Raid {
     private Info current() {
         if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(world.id, this::current);
         Info[] found = new Info[1];
-        int status = Native.forEach(sink -> SoulRaids.list(Ctx.current(), Api.world(world.id()), sink), rec -> {
-            if (rec.get(JAVA_INT, SoulRaids.RaidInfo.id) == id) {
+        int status = Native.forEach(sink -> HybridRaids.list(Ctx.current(), Api.world(world.id()), sink), rec -> {
+            if (rec.get(JAVA_INT, HybridRaids.RaidInfo.id) == id) {
                 found[0] = info(rec);
             }
         });
@@ -153,7 +153,7 @@ public final class VRaid implements Raid {
             throw new IllegalArgumentException("Bad Omen level must be between 0 and " + MAX_BAD_OMEN);
         }
         MemorySegment out = Native.scratch().alloc(4);
-        Ctx.check(SoulRaids.set_bad_omen(Ctx.current(), Api.world(world.id()), id, level, out), "Raid.setBadOmenLevel");
+        Ctx.check(HybridRaids.set_bad_omen(Ctx.current(), Api.world(world.id()), id, level, out), "Raid.setBadOmenLevel");
     }
 
     @Override
@@ -167,9 +167,9 @@ public final class VRaid implements Raid {
         Info current = current();
         if (current == null) return RaidStatus.STOPPED;
         return switch (current.status) {
-            case SoulRaids.raid_status.VICTORY -> RaidStatus.VICTORY;
-            case SoulRaids.raid_status.LOSS -> RaidStatus.LOSS;
-            case SoulRaids.raid_status.STOPPED -> RaidStatus.STOPPED;
+            case HybridRaids.raid_status.VICTORY -> RaidStatus.VICTORY;
+            case HybridRaids.raid_status.LOSS -> RaidStatus.LOSS;
+            case HybridRaids.raid_status.STOPPED -> RaidStatus.STOPPED;
             default -> RaidStatus.ONGOING;
         };
     }
@@ -203,14 +203,14 @@ public final class VRaid implements Raid {
 
     @Override
     public Set<UUID> getHeroes() {
-        List<UUID> heroes = Native.uuids(sink -> SoulRaids.heroes(Ctx.current(), Api.world(world.id()), id, sink));
+        List<UUID> heroes = Native.uuids(sink -> HybridRaids.heroes(Ctx.current(), Api.world(world.id()), id, sink));
         if (heroes == null) throw new IllegalStateException("Cannot read raid heroes");
         return java.util.Collections.unmodifiableSet(new LinkedHashSet<>(heroes));
     }
 
     @Override
     public List<Raider> getRaiders() {
-        List<UUID> ids = Native.uuids(sink -> SoulRaids.raiders(Ctx.current(), Api.world(world.id()), id, sink));
+        List<UUID> ids = Native.uuids(sink -> HybridRaids.raiders(Ctx.current(), Api.world(world.id()), id, sink));
         List<Raider> out = new ArrayList<>();
         if (ids == null) throw new IllegalStateException("Cannot read raiders");
         for (UUID raider : ids) {

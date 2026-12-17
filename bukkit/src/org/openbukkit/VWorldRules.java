@@ -29,28 +29,28 @@ public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
     /** The server's weather record (the same for every world, as in Vanilla). */
     private MemorySegment weather() {
         var s = Native.scratch();
-        long size = NativeProps.hasWeatherFlags() ? SoulWorlds.WeatherInfo.SIZE : SoulWorlds.WeatherInfo.raining;
+        long size = NativeProps.hasWeatherFlags() ? HybridWorlds.WeatherInfo.SIZE : HybridWorlds.WeatherInfo.raining;
         MemorySegment out = s.alloc(size);
-        out.set(JAVA_INT, SoulWorlds.WeatherInfo.size, (int) size);
-        Ctx.check(SoulWorlds.weather(Native.plugin, nativeWorld(), out), "World weather");
+        out.set(JAVA_INT, HybridWorlds.WeatherInfo.size, (int) size);
+        Ctx.check(HybridWorlds.weather(Native.plugin, nativeWorld(), out), "World weather");
         return out;
     }
 
     @Override
     public boolean hasStorm() {
         if (NativeProps.hasWeatherFlags()) {
-            return weather().get(JAVA_INT, SoulWorlds.WeatherInfo.raining) != 0;
+            return weather().get(JAVA_INT, HybridWorlds.WeatherInfo.raining) != 0;
         }
-        return weather().get(JAVA_INT, SoulWorlds.WeatherInfo.weather) != SoulWorlds.weather.CLEAR;
+        return weather().get(JAVA_INT, HybridWorlds.WeatherInfo.weather) != HybridWorlds.weather.CLEAR;
     }
 
     /** The thunder flag, as on Paper also while it does not rain (worlds 1.12). */
     @Override
     public boolean isThundering() {
         if (NativeProps.hasWeatherFlags()) {
-            return weather().get(JAVA_INT, SoulWorlds.WeatherInfo.thundering) != 0;
+            return weather().get(JAVA_INT, HybridWorlds.WeatherInfo.thundering) != 0;
         }
-        return weather().get(JAVA_INT, SoulWorlds.WeatherInfo.weather) == SoulWorlds.weather.THUNDER;
+        return weather().get(JAVA_INT, HybridWorlds.WeatherInfo.weather) == HybridWorlds.weather.THUNDER;
     }
 
     /** {@code world_prop.RAINING} and {@code THUNDERING} of worlds 1.12. */
@@ -65,22 +65,22 @@ public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
 
     @Override
     public int getWeatherDuration() {
-        return weather().get(JAVA_INT, SoulWorlds.WeatherInfo.rain_time);
+        return weather().get(JAVA_INT, HybridWorlds.WeatherInfo.rain_time);
     }
 
     @Override
     public int getThunderDuration() {
-        return weather().get(JAVA_INT, SoulWorlds.WeatherInfo.thunder_time);
+        return weather().get(JAVA_INT, HybridWorlds.WeatherInfo.thunder_time);
     }
 
     @Override
     public int getClearWeatherDuration() {
-        return weather().get(JAVA_INT, SoulWorlds.WeatherInfo.clear_time);
+        return weather().get(JAVA_INT, HybridWorlds.WeatherInfo.clear_time);
     }
 
     @Override
     public void setClearWeatherDuration(int duration) {
-        Ctx.check(setWeather(SoulWorlds.weather.CLEAR, Math.max(duration, 0)), "World.setClearWeatherDuration");
+        Ctx.check(setWeather(HybridWorlds.weather.CLEAR, Math.max(duration, 0)), "World.setClearWeatherDuration");
     }
 
     @Override
@@ -103,8 +103,8 @@ public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
         Ctx.check(
                 setWeather(
                         !storm
-                                ? SoulWorlds.weather.CLEAR
-                                : thunder ? SoulWorlds.weather.THUNDER : SoulWorlds.weather.RAIN,
+                                ? HybridWorlds.weather.CLEAR
+                                : thunder ? HybridWorlds.weather.THUNDER : HybridWorlds.weather.RAIN,
                         0),
                 "World.setStorm");
     }
@@ -127,15 +127,15 @@ public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
         Ctx.check(
                 setWeather(
                         thundering
-                                ? SoulWorlds.weather.THUNDER
-                                : hasStorm() ? SoulWorlds.weather.RAIN : SoulWorlds.weather.CLEAR,
+                                ? HybridWorlds.weather.THUNDER
+                                : hasStorm() ? HybridWorlds.weather.RAIN : HybridWorlds.weather.CLEAR,
                         0),
                 "World.setThundering");
     }
 
     private int setWeather(int weather, int duration) {
         Native.scratch();
-        return SoulWorlds.set_weather(Native.plugin, nativeWorld(), weather, duration);
+        return HybridWorlds.set_weather(Native.plugin, nativeWorld(), weather, duration);
     }
 
     private static String ruleName(org.bukkit.GameRule<?> rule) {
@@ -148,8 +148,8 @@ public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
         MemorySegment world = nativeWorld();
         MemorySegment rule = s.str(name);
         MemorySegment out = s.strBuf(64);
-        int status = SoulWorlds.game_rule(Native.plugin, world, rule, out);
-        if (status == SoulCore.status.NOT_FOUND) {
+        int status = HybridWorlds.game_rule(Native.plugin, world, rule, out);
+        if (status == HybridCore.status.NOT_FOUND) {
             WorldApi.info(id);
             return null;
         }
@@ -212,7 +212,7 @@ public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
             return false;
         }
         var s = Native.scratch();
-        return SoulWorlds.set_game_rule(Native.plugin, nativeWorld(), s.str(name), s.str(text)) == SoulCore.status.OK;
+        return HybridWorlds.set_game_rule(Native.plugin, nativeWorld(), s.str(name), s.str(text)) == HybridCore.status.OK;
     }
 
     @Override
@@ -241,7 +241,7 @@ public abstract class VWorldRules extends org.bukkit.craftbukkit.CraftWorld {
     static com.google.gson.JsonObject registryEntry(String registry, String key) {
         var s = Native.scratch();
         String json =
-                Native.readString(buf -> SoulData.registry_entry(Native.plugin, s.str(registry), s.str(key), buf));
+                Native.readString(buf -> HybridData.registry_entry(Native.plugin, s.str(registry), s.str(key), buf));
         if (json != null && com.google.gson.JsonParser.parseString(json) instanceof com.google.gson.JsonObject o) {
             return o;
         }

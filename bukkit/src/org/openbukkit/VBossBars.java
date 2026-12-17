@@ -21,7 +21,7 @@ import org.bukkit.entity.Player;
 /**
  * Boss bars the server does not know: Adventure's boss bars shown to players ({@code
  * Audience.showBossBar}) and Bukkit's boss bars without a key ({@code Server.createBossBar(title,
- * ...)}). With {@code soulshale.client} the host keeps each bar per viewer (also over a
+ * ...)}). With {@code hybrid.client} the host keeps each bar per viewer (also over a
  * reconfiguration); otherwise each is sent to its viewers as Vanilla's boss event packets. Changes
  * reach the viewers as they happen.
  */
@@ -72,7 +72,7 @@ final class VBossBars {
         final UUID id = UUID.randomUUID();
         final Set<UUID> viewers = ConcurrentHashMap.newKeySet();
         final BossBar bar;
-        /** The host's bar ({@code soulshale.client}), 0 without it. */
+        /** The host's bar ({@code hybrid.client}), 0 without it. */
         final long handle;
 
         Shown(BossBar bar) {
@@ -197,7 +197,7 @@ final class VBossBars {
         private volatile BarStyle style;
         private volatile double progress = 1;
         private volatile boolean visible = true;
-        /** The host's bar ({@code soulshale.client}), 0 without it. */
+        /** The host's bar ({@code hybrid.client}), 0 without it. */
         private final long handle;
 
         PluginBar(String title, BarColor color, BarStyle style, BarFlag... flags) {

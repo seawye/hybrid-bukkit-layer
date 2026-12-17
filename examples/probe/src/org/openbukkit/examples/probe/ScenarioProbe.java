@@ -40,7 +40,7 @@ import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.plugin.RegisteredServiceProvider;
 
 /**
- * Scenario queries of scripts/scenario-test.sh, the same on Paper and on Soulshale: the console
+ * Scenario queries of scripts/scenario-test.sh, the same on Paper and on Hybrid: the console
  * command {@code ssprobe <id> <query> <args...>} appends one JSON line {@code {"id", "result"}}
  * to {@code out.jsonl} in the probe's data folder. Queries: {@code player <name>},
  * {@code thread_pos <name>} (getLocation on a plugin's thread), {@code async_stat <name>} and

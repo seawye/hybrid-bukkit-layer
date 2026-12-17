@@ -56,26 +56,26 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
     /** The facts of {@code key}: {@link #LATER} while the server does not answer, null for none. */
     private static Info read(NamespacedKey key) {
         int kind = org.openbukkit.Api.key(key.toString());
-        if (kind == SoulCore.key.NONE) {
+        if (kind == HybridCore.key.NONE) {
             return null;
         }
         var s = Native.scratch();
-        MemorySegment info = s.alloc(SoulData.BlockTypeInfo.SIZE);
-        info.set(JAVA_INT, SoulData.BlockTypeInfo.size, (int) SoulData.BlockTypeInfo.SIZE);
-        int status = SoulData.block_type(Native.plugin, kind, info);
-        if (status == SoulCore.status.WRONG_PHASE) {
+        MemorySegment info = s.alloc(HybridData.BlockTypeInfo.SIZE);
+        info.set(JAVA_INT, HybridData.BlockTypeInfo.size, (int) HybridData.BlockTypeInfo.SIZE);
+        int status = HybridData.block_type(Native.plugin, kind, info);
+        if (status == HybridCore.status.WRONG_PHASE) {
             return apiBlock(key) ? LATER : null;
         }
-        if (status != SoulCore.status.OK) {
+        if (status != HybridCore.status.OK) {
             return null;
         }
         return new Info(
-                info.get(JAVA_INT, SoulData.BlockTypeInfo.default_state),
-                info.get(JAVA_INT, SoulData.BlockTypeInfo.flags),
-                info.get(JAVA_FLOAT, SoulData.BlockTypeInfo.hardness),
-                info.get(JAVA_FLOAT, SoulData.BlockTypeInfo.blast_resistance),
-                info.get(JAVA_FLOAT, SoulData.BlockTypeInfo.friction),
-                info.get(JAVA_INT, SoulData.BlockTypeInfo.state_count));
+                info.get(JAVA_INT, HybridData.BlockTypeInfo.default_state),
+                info.get(JAVA_INT, HybridData.BlockTypeInfo.flags),
+                info.get(JAVA_FLOAT, HybridData.BlockTypeInfo.hardness),
+                info.get(JAVA_FLOAT, HybridData.BlockTypeInfo.blast_resistance),
+                info.get(JAVA_FLOAT, HybridData.BlockTypeInfo.friction),
+                info.get(JAVA_INT, HybridData.BlockTypeInfo.state_count));
     }
 
     /**
@@ -112,7 +112,7 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
 
     /** Whether the block has a block entity. */
     public boolean hasBlockEntity() {
-        return has(SoulData.block_type_flag.BLOCK_ENTITY);
+        return has(HybridData.block_type_flag.BLOCK_ENTITY);
     }
 
     /** The default block state id. */
@@ -139,7 +139,7 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
     @Override
     public boolean hasItemType() {
         // a block whose item has another key (wall_torch: torch) has none here until the server names it
-        return has(SoulData.block_type_flag.ITEM) && Registry.ITEM.get(key) != null;
+        return has(HybridData.block_type_flag.ITEM) && Registry.ITEM.get(key) != null;
     }
 
     @Override
@@ -165,9 +165,9 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
 
     /** Whether the server reports the collision flag (data 1.2), read once. */
     private static final class CollisionFlag {
-        static final int BIT = SoulData.block_type_flag.COLLISION;
+        static final int BIT = HybridData.block_type_flag.COLLISION;
         static final boolean KNOWN =
-                !Native.table(SoulData.NAME, SoulData.MAJOR, 2).equals(MemorySegment.NULL);
+                !Native.table(HybridData.NAME, HybridData.MAJOR, 2).equals(MemorySegment.NULL);
     }
 
     /**
@@ -185,35 +185,35 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
 
     /** Whether the server reports the interactable flag (data 1.4), read once. */
     private static final class InteractableFlag {
-        static final int BIT = SoulData.block_type_flag.INTERACTABLE;
+        static final int BIT = HybridData.block_type_flag.INTERACTABLE;
         static final boolean KNOWN =
-                !Native.table(SoulData.NAME, SoulData.MAJOR, 4).equals(MemorySegment.NULL);
+                !Native.table(HybridData.NAME, HybridData.MAJOR, 4).equals(MemorySegment.NULL);
     }
 
     @Override
     public boolean isSolid() {
-        return has(SoulData.block_type_flag.SOLID);
+        return has(HybridData.block_type_flag.SOLID);
     }
 
     @Override
     public boolean isFlammable() {
-        return has(SoulData.block_type_flag.FLAMMABLE);
+        return has(HybridData.block_type_flag.FLAMMABLE);
     }
 
     @Override
     public boolean isBurnable() {
         // Paper's answer is the block's ignitedByLava (a chest is burnable, though no fire spreads to it)
-        return has(SoulData.block_type_flag.FLAMMABLE);
+        return has(HybridData.block_type_flag.FLAMMABLE);
     }
 
     @Override
     public boolean isOccluding() {
-        return has(SoulData.block_type_flag.OCCLUDING);
+        return has(HybridData.block_type_flag.OCCLUDING);
     }
 
     @Override
     public boolean hasGravity() {
-        return has(SoulData.block_type_flag.GRAVITY);
+        return has(HybridData.block_type_flag.GRAVITY);
     }
 
     @Override
@@ -247,7 +247,7 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
             }
             info = i;
         }
-        return (i.flags() & SoulData.block_type_flag.AIR) != 0;
+        return (i.flags() & HybridData.block_type_flag.AIR) != 0;
     }
 
     @Override
@@ -258,13 +258,13 @@ public abstract class VBlockType implements BlockType.Typed<BlockData> {
     /** The note block instrument of the block's default state (its {@code instrument} property). */
     @Override
     public org.bukkit.Instrument getInstrument() {
-        if (Native.table(SoulData.NAME, SoulData.MAJOR, 6).equals(MemorySegment.NULL)) {
+        if (Native.table(HybridData.NAME, HybridData.MAJOR, 6).equals(MemorySegment.NULL)) {
             throw new UnsupportedOperationException(
                     "Open Bukkit Layer: BlockType.getInstrument needs a newer server (data 1.6)");
         }
         var s = Native.scratch();
-        if (SoulData.registry_entry(Native.plugin, s.str("minecraft:block"), s.str(key.toString()), Native.sink(s))
-                        != SoulCore.status.OK
+        if (HybridData.registry_entry(Native.plugin, s.str("minecraft:block"), s.str(key.toString()), Native.sink(s))
+                        != HybridCore.status.OK
                 || !(com.google.gson.JsonParser.parseString(Native.sunk()) instanceof com.google.gson.JsonObject o)
                 || !(o.get("instrument") instanceof com.google.gson.JsonPrimitive p)) {
             throw new IllegalStateException("The server knows no instrument of " + key);

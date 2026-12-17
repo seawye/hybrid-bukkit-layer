@@ -3,7 +3,7 @@ package ca.spottedleaf.moonrise.patches.chunk_system.scheduling;
 
 /**
  * Paper's chunk system of a level ({@code ServerLevel.moonrise$getChunkTaskScheduler()}), as far
- * as plugins reach it (Iris saves and unloads its pregenerated chunks through it). Soulshale
+ * as plugins reach it (Iris saves and unloads its pregenerated chunks through it). Hybrid
  * loads, saves and unloads chunks itself, so its chunk holders are not exposed.
  */
 public final class ChunkTaskScheduler {

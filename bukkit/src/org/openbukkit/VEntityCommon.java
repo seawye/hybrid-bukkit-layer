@@ -63,7 +63,7 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public org.bukkit.entity.Pose getPose() {
-        int pose = (int) prop(SoulEntities.prop.POSE, -1);
+        int pose = (int) prop(HybridEntities.prop.POSE, -1);
         org.bukkit.entity.Pose[] poses = org.bukkit.entity.Pose.values();
         if (pose >= 0 && pose < poses.length) {
             return poses[pose];
@@ -81,35 +81,35 @@ public abstract class VEntityCommon extends VEntityBase {
         if (this instanceof VPlayer player && player.movedFrom != null && Ctx.mine()) {
             return player.movedOnGround;
         }
-        return prop(SoulEntities.prop.ON_GROUND, 0) != 0;
+        return prop(HybridEntities.prop.ON_GROUND, 0) != 0;
     }
 
     @Override
     public boolean isSneaking() {
-        return prop(SoulEntities.prop.SNEAKING, 0) != 0;
+        return prop(HybridEntities.prop.SNEAKING, 0) != 0;
     }
 
     public boolean isSprinting() {
-        return prop(SoulEntities.prop.SPRINTING, 0) != 0;
+        return prop(HybridEntities.prop.SPRINTING, 0) != 0;
     }
 
     @Override
     public void setSneaking(boolean sneak) {
-        setProp(SoulEntities.prop.SNEAKING, sneak ? 1 : 0, "Entity.setSneaking");
+        setProp(HybridEntities.prop.SNEAKING, sneak ? 1 : 0, "Entity.setSneaking");
     }
 
     public void setSprinting(boolean sprinting) {
-        setProp(SoulEntities.prop.SPRINTING, sprinting ? 1 : 0, "LivingEntity.setSprinting");
+        setProp(HybridEntities.prop.SPRINTING, sprinting ? 1 : 0, "LivingEntity.setSprinting");
     }
 
     @Override
     public int getFireTicks() {
-        return (int) prop(SoulEntities.prop.FIRE_TICKS, 0);
+        return (int) prop(HybridEntities.prop.FIRE_TICKS, 0);
     }
 
     @Override
     public void setFireTicks(int ticks) {
-        setProp(SoulEntities.prop.FIRE_TICKS, ticks, "Entity.setFireTicks");
+        setProp(HybridEntities.prop.FIRE_TICKS, ticks, "Entity.setFireTicks");
     }
 
     @Override
@@ -120,7 +120,7 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public int getFreezeTicks() {
-        return (int) prop(SoulEntities.prop.FREEZE_TICKS, 0);
+        return (int) prop(HybridEntities.prop.FREEZE_TICKS, 0);
     }
 
     @Override
@@ -128,7 +128,7 @@ public abstract class VEntityCommon extends VEntityBase {
         if (ticks < 0) {
             throw new IllegalArgumentException("Freeze ticks cannot be less than 0");
         }
-        setProp(SoulEntities.prop.FREEZE_TICKS, ticks, "Entity.setFreezeTicks");
+        setProp(HybridEntities.prop.FREEZE_TICKS, ticks, "Entity.setFreezeTicks");
     }
 
     @Override
@@ -143,42 +143,42 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean hasGravity() {
-        return prop(SoulEntities.prop.NO_GRAVITY, 0) == 0;
+        return prop(HybridEntities.prop.NO_GRAVITY, 0) == 0;
     }
 
     @Override
     public void setGravity(boolean gravity) {
-        setProp(SoulEntities.prop.NO_GRAVITY, gravity ? 0 : 1, "Entity.setGravity");
+        setProp(HybridEntities.prop.NO_GRAVITY, gravity ? 0 : 1, "Entity.setGravity");
     }
 
     @Override
     public boolean isSilent() {
-        return prop(SoulEntities.prop.SILENT, 0) != 0;
+        return prop(HybridEntities.prop.SILENT, 0) != 0;
     }
 
     @Override
     public void setSilent(boolean silent) {
-        setProp(SoulEntities.prop.SILENT, silent ? 1 : 0, "Entity.setSilent");
+        setProp(HybridEntities.prop.SILENT, silent ? 1 : 0, "Entity.setSilent");
     }
 
     @Override
     public boolean isGlowing() {
-        return prop(SoulEntities.prop.GLOWING, 0) != 0;
+        return prop(HybridEntities.prop.GLOWING, 0) != 0;
     }
 
     @Override
     public void setGlowing(boolean glowing) {
-        setProp(SoulEntities.prop.GLOWING, glowing ? 1 : 0, "Entity.setGlowing");
+        setProp(HybridEntities.prop.GLOWING, glowing ? 1 : 0, "Entity.setGlowing");
     }
 
     @Override
     public void setInvulnerable(boolean invulnerable) {
-        setProp(SoulEntities.prop.INVULNERABLE, invulnerable ? 1 : 0, "Entity.setInvulnerable");
+        setProp(HybridEntities.prop.INVULNERABLE, invulnerable ? 1 : 0, "Entity.setInvulnerable");
     }
 
     @Override
     public boolean isInvulnerable() {
-        return prop(SoulEntities.prop.INVULNERABLE, 0) != 0;
+        return prop(HybridEntities.prop.INVULNERABLE, 0) != 0;
     }
 
     /**
@@ -205,39 +205,39 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean isPersistent() {
-        return prop(SoulEntities.prop.SAVED, 1) != 0;
+        return prop(HybridEntities.prop.SAVED, 1) != 0;
     }
 
     /** Whether the entity is saved with its chunk (a mob's despawning is {@code setPersistenceRequired}). */
     @Override
     public void setPersistent(boolean persistent) {
-        setProp(SoulEntities.prop.SAVED, persistent ? 1 : 0, "Entity.setPersistent");
+        setProp(HybridEntities.prop.SAVED, persistent ? 1 : 0, "Entity.setPersistent");
     }
 
     @Override
     public boolean isCustomNameVisible() {
-        return prop(SoulEntities.prop.CUSTOM_NAME_VISIBLE, 0) != 0;
+        return prop(HybridEntities.prop.CUSTOM_NAME_VISIBLE, 0) != 0;
     }
 
     @Override
     public void setCustomNameVisible(boolean flag) {
-        setProp(SoulEntities.prop.CUSTOM_NAME_VISIBLE, flag ? 1 : 0, "Entity.setCustomNameVisible");
+        setProp(HybridEntities.prop.CUSTOM_NAME_VISIBLE, flag ? 1 : 0, "Entity.setCustomNameVisible");
     }
 
     @Override
     public boolean isInvisible() {
-        return prop(SoulEntities.prop.INVISIBLE, 0) != 0;
+        return prop(HybridEntities.prop.INVISIBLE, 0) != 0;
     }
 
     @Override
     public void setInvisible(boolean invisible) {
-        setProp(SoulEntities.prop.INVISIBLE, invisible ? 1 : 0, "Entity.setInvisible");
+        setProp(HybridEntities.prop.INVISIBLE, invisible ? 1 : 0, "Entity.setInvisible");
         keep(KEPT_PERSISTENT_INVISIBLE, invisible ? 1 : 0);
     }
 
     @Override
     public int getTicksLived() {
-        return (int) prop(SoulEntities.prop.TICKS_LIVED, 0);
+        return (int) prop(HybridEntities.prop.TICKS_LIVED, 0);
     }
 
     @Override
@@ -245,18 +245,18 @@ public abstract class VEntityCommon extends VEntityBase {
         if (value <= 0) {
             throw new IllegalArgumentException("Age value (" + value + ") must be positive");
         }
-        setProp(SoulEntities.prop.TICKS_LIVED, value, "Entity.setTicksLived");
+        setProp(HybridEntities.prop.TICKS_LIVED, value, "Entity.setTicksLived");
     }
 
     @Override
     public int getPortalCooldown() {
-        return (int) prop(SoulEntities.prop.PORTAL_COOLDOWN, 0);
+        return (int) prop(HybridEntities.prop.PORTAL_COOLDOWN, 0);
     }
 
     @Override
     public void setPortalCooldown(int cooldown) {
         // as Paper: any int (a negative cooldown counts as none)
-        setProp(SoulEntities.prop.PORTAL_COOLDOWN, cooldown, "Entity.setPortalCooldown");
+        setProp(HybridEntities.prop.PORTAL_COOLDOWN, cooldown, "Entity.setPortalCooldown");
     }
 
     @Override
@@ -313,10 +313,10 @@ public abstract class VEntityCommon extends VEntityBase {
         ApiEvents.pose(this, getPose(), pose);
         if (removedData != null) {
             // as Paper's removed entity: the pose reads back what was set
-            keep(SoulEntities.prop.POSE, pose.ordinal());
+            keep(HybridEntities.prop.POSE, pose.ordinal());
         }
         VEntityTraits.set(this, VEntityTraits.POSE_FIXED, true, "Entity.setPose");
-        setProp(SoulEntities.prop.POSE, pose.ordinal(), "Entity.setPose");
+        setProp(HybridEntities.prop.POSE, pose.ordinal(), "Entity.setPose");
         if (!fixed) {
             VEntityTraits.set(this, VEntityTraits.POSE_FIXED, false, "Entity.setPose");
         }
@@ -339,7 +339,7 @@ public abstract class VEntityCommon extends VEntityBase {
         Location at = getLocation();
         return at.getWorld() instanceof VWorld world
                 && VChunk.state(world, at.getBlockX() >> 4, at.getBlockZ() >> 4)
-                        == SoulChunks.chunk_state.ENTITY_TICKING;
+                        == HybridChunks.chunk_state.ENTITY_TICKING;
     }
 
     // ----- Motion, teleports, removal
@@ -358,12 +358,12 @@ public abstract class VEntityCommon extends VEntityBase {
         checkSession();
         if (removedData == null && VEntityKinds.detached(this) == null && NativeProps.hasVelocity()) {
             var s = Native.scratch();
-            MemorySegment out = s.alloc(SoulCore.Vec3.SIZE);
-            Ctx.check(SoulEntities.velocity(Ctx.current(), s.uuid(uuid), out), "Entity.getVelocity");
+            MemorySegment out = s.alloc(HybridCore.Vec3.SIZE);
+            Ctx.check(HybridEntities.velocity(Ctx.current(), s.uuid(uuid), out), "Entity.getVelocity");
             return new org.bukkit.util.Vector(
-                    out.get(JAVA_DOUBLE, SoulCore.Vec3.x),
-                    out.get(JAVA_DOUBLE, SoulCore.Vec3.y),
-                    out.get(JAVA_DOUBLE, SoulCore.Vec3.z));
+                    out.get(JAVA_DOUBLE, HybridCore.Vec3.x),
+                    out.get(JAVA_DOUBLE, HybridCore.Vec3.y),
+                    out.get(JAVA_DOUBLE, HybridCore.Vec3.z));
         }
         if (nbt().get("Motion") instanceof List<?> m && m.size() == 3) {
             return new org.bukkit.util.Vector(number(m.get(0)), number(m.get(1)), number(m.get(2)));
@@ -384,7 +384,7 @@ public abstract class VEntityCommon extends VEntityBase {
         write(
                 () -> {
                     var s = Native.scratch();
-                    return SoulEntities.set_velocity(Ctx.current(), s.uuid(uuid), s.vec3(x, y, z));
+                    return HybridEntities.set_velocity(Ctx.current(), s.uuid(uuid), s.vec3(x, y, z));
                 },
                 "Entity.setVelocity");
     }
@@ -417,7 +417,7 @@ public abstract class VEntityCommon extends VEntityBase {
         }
         var s = Native.scratch();
         MemorySegment loc = EntityApi.location(s, to, worldId());
-        return SoulEntities.teleport(Ctx.current(), s.uuid(uuid), loc) == SoulCore.status.OK;
+        return HybridEntities.teleport(Ctx.current(), s.uuid(uuid), loc) == HybridCore.status.OK;
     }
 
     @Override
@@ -502,13 +502,13 @@ public abstract class VEntityCommon extends VEntityBase {
             lastPitch = Location.normalizePitch(pitch);
             return;
         }
-        setProp(SoulEntities.prop.YAW, y, "Entity.setRotation");
-        setProp(SoulEntities.prop.PITCH, Location.normalizePitch(pitch), "Entity.setRotation");
+        setProp(HybridEntities.prop.YAW, y, "Entity.setRotation");
+        setProp(HybridEntities.prop.PITCH, Location.normalizePitch(pitch), "Entity.setRotation");
         if (this instanceof org.bukkit.entity.LivingEntity) {
-            setProp(SoulEntities.prop.HEAD_YAW, y, "Entity.setRotation");
+            setProp(HybridEntities.prop.HEAD_YAW, y, "Entity.setRotation");
         }
         if (this instanceof org.bukkit.entity.ArmorStand) {
-            setProp(SoulEntities.prop.BODY_YAW, y, "Entity.setRotation");
+            setProp(HybridEntities.prop.BODY_YAW, y, "Entity.setRotation");
         }
     }
 
@@ -540,7 +540,7 @@ public abstract class VEntityCommon extends VEntityBase {
         ApiEvents.removing(
                 this,
                 () -> Ctx.check(
-                        SoulEntities.remove(Ctx.current(), Native.scratch().uuid(uuid)), "Entity.remove"));
+                        HybridEntities.remove(Ctx.current(), Native.scratch().uuid(uuid)), "Entity.remove"));
         if (before != null) keepData(before);
         NmsMode.removed(uuid);
         ApiEvents.removed(this);
@@ -554,10 +554,10 @@ public abstract class VEntityCommon extends VEntityBase {
         return new Object[] {
             before,
             gravity,
-            this instanceof org.bukkit.entity.LivingEntity ? prop(SoulEntities.prop.NO_DAMAGE_TICKS, 0) : 0.0,
-            prop(SoulEntities.prop.WIDTH, 0),
-            prop(SoulEntities.prop.HEIGHT, 0),
-            prop(SoulEntities.prop.POSE, -1)
+            this instanceof org.bukkit.entity.LivingEntity ? prop(HybridEntities.prop.NO_DAMAGE_TICKS, 0) : 0.0,
+            prop(HybridEntities.prop.WIDTH, 0),
+            prop(HybridEntities.prop.HEIGHT, 0),
+            prop(HybridEntities.prop.POSE, -1)
         };
     }
 
@@ -572,14 +572,14 @@ public abstract class VEntityCommon extends VEntityBase {
         keep(KEPT_DEFAULT_GRAVITY, (Double) data[1]);
         if (this instanceof org.bukkit.entity.LivingEntity) {
             // Paper's removed entity keeps its no-damage ticks
-            keep(SoulEntities.prop.NO_DAMAGE_TICKS, (Double) data[2]);
+            keep(HybridEntities.prop.NO_DAMAGE_TICKS, (Double) data[2]);
         }
         // and its size (its eyes, its box)
-        keep(SoulEntities.prop.WIDTH, (Double) data[3]);
-        keep(SoulEntities.prop.HEIGHT, (Double) data[4]);
+        keep(HybridEntities.prop.WIDTH, (Double) data[3]);
+        keep(HybridEntities.prop.HEIGHT, (Double) data[4]);
         if ((Double) data[5] >= 0) {
             // and its pose (a dead one's DYING)
-            keep(SoulEntities.prop.POSE, (Double) data[5]);
+            keep(HybridEntities.prop.POSE, (Double) data[5]);
         }
         removedRiders = new java.util.concurrent.CopyOnWriteArrayList<>();
         removedData = java.util.Collections.synchronizedMap(before);
@@ -624,9 +624,9 @@ public abstract class VEntityCommon extends VEntityBase {
         if (Ctx.asyncTask()) return onOwner(this::getVehicle);
         checkSession();
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
-        int status = SoulEntities.vehicle(Ctx.current(), s.uuid(uuid), out);
-        if (status == SoulCore.status.NOT_FOUND) {
+        MemorySegment out = s.alloc(HybridCore.Uuid.SIZE);
+        int status = HybridEntities.vehicle(Ctx.current(), s.uuid(uuid), out);
+        if (status == HybridCore.status.NOT_FOUND) {
             requirePresent();
             return null;
         }
@@ -646,7 +646,7 @@ public abstract class VEntityCommon extends VEntityBase {
             return false;
         }
         var s = Native.scratch();
-        return SoulEntities.dismount(Ctx.current(), s.uuid(uuid)) == SoulCore.status.OK;
+        return HybridEntities.dismount(Ctx.current(), s.uuid(uuid)) == HybridCore.status.OK;
     }
 
     @Override
@@ -679,8 +679,8 @@ public abstract class VEntityCommon extends VEntityBase {
                 || VWorldGaps.Unspawned.isUnspawned(passenger)
                 || passenger instanceof VEntity v && v.removedData != null) return false;
         MemorySegment rider = s.uuid(passenger.getUniqueId());
-        int status = SoulEntities.mount(Ctx.current(), rider, s.uuid(uuid));
-        return status == SoulCore.status.OK;
+        int status = HybridEntities.mount(Ctx.current(), rider, s.uuid(uuid));
+        return status == HybridCore.status.OK;
     }
 
     @Override
@@ -783,8 +783,8 @@ public abstract class VEntityCommon extends VEntityBase {
             return VTileState.textOf(nbt().get("CustomName"));
         checkSession();
         int[] status = new int[1];
-        String json = Native.readString(buf -> status[0] = SoulEntities.name(Ctx.current(), s.uuid(uuid), buf));
-        if (status[0] == SoulCore.status.NOT_FOUND) {
+        String json = Native.readString(buf -> status[0] = HybridEntities.name(Ctx.current(), s.uuid(uuid), buf));
+        if (status[0] == HybridCore.status.NOT_FOUND) {
             if (!awaitsSpawn()) requirePresent();
             return null;
         }
@@ -804,7 +804,7 @@ public abstract class VEntityCommon extends VEntityBase {
         write(
                 () -> {
                     var s = Native.scratch();
-                    return SoulEntities.set_name(Ctx.current(), s.uuid(uuid), EntityApi.json(s, json));
+                    return HybridEntities.set_name(Ctx.current(), s.uuid(uuid), EntityApi.json(s, json));
                 },
                 "Entity.customName");
     }
@@ -953,7 +953,7 @@ public abstract class VEntityCommon extends VEntityBase {
 
     /** The server's tame flag; an owner where the server keeps none (layer-only entities). */
     public boolean isTamed() {
-        return VEntityKinds.detached(this) != null ? getOwnerUniqueId() != null : prop(SoulEntities.prop.TAMED, 0) != 0;
+        return VEntityKinds.detached(this) != null ? getOwnerUniqueId() != null : prop(HybridEntities.prop.TAMED, 0) != 0;
     }
 
     public UUID getOwnerUniqueId() {
@@ -979,15 +979,15 @@ public abstract class VEntityCommon extends VEntityBase {
     }
 
     public double getHealth() {
-        return prop(SoulEntities.prop.HEALTH, 0);
+        return prop(HybridEntities.prop.HEALTH, 0);
     }
 
     public double getWidth() {
-        return prop(SoulEntities.prop.WIDTH, 0);
+        return prop(HybridEntities.prop.WIDTH, 0);
     }
 
     public double getHeight() {
-        return prop(SoulEntities.prop.HEIGHT, 0);
+        return prop(HybridEntities.prop.HEIGHT, 0);
     }
 
     public org.bukkit.util.BoundingBox getBoundingBox() {
@@ -1033,7 +1033,7 @@ public abstract class VEntityCommon extends VEntityBase {
     }
 
     public int getAge() {
-        return (int) prop(SoulEntities.prop.AGE, 0);
+        return (int) prop(HybridEntities.prop.AGE, 0);
     }
 
     public boolean isAdult() {
@@ -1066,7 +1066,7 @@ public abstract class VEntityCommon extends VEntityBase {
     }
 
     public void setAge(int age) {
-        setProp(SoulEntities.prop.AGE, age, "Ageable.setAge");
+        setProp(HybridEntities.prop.AGE, age, "Ageable.setAge");
     }
 
     public boolean isDead() {

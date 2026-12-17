@@ -12,7 +12,7 @@ import org.enginehub.linbus.tree.LinCompoundTag;
 import org.openbukkit.NativeAccess;
 
 /**
- * WorldEdit's block writes into a Soulshale world by state id. The server applies Vanilla's
+ * WorldEdit's block writes into a Hybrid world by state id. The server applies Vanilla's
  * updates itself when a write has physics (WorldEdit's {@code neighbors} or {@code update}
  * side effect), and always lights and sends the block; the notify steps are therefore empty.
  */

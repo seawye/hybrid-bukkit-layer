@@ -358,7 +358,7 @@ final class VEntityMonsters {
     }
 
     public interface KWither extends Wither {
-        /** The wither's boss bar on the server ({@code soulshale.bossbars} 1.1). */
+        /** The wither's boss bar on the server ({@code hybrid.bossbars} 1.1). */
         @Override
         default org.bukkit.boss.BossBar getBossBar() {
             return VEntityBossBar.of(getUniqueId());

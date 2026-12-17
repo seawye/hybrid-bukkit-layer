@@ -3,13 +3,13 @@ package org.openbukkit;
 
 import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.HybridCore;
 import org.openbukkit.jvm.Native;
 
 /**
  * The dimension type of a world a plugin creates with its own generator. Bukkit has no API for
  * it: plugins whose worlds need their own heights (a data pack's dimension type) change the
- * level stem while Paper constructs the world's {@code ServerLevel}, through an agent. Soulshale
+ * level stem while Paper constructs the world's {@code ServerLevel}, through an agent. Hybrid
  * constructs no {@code ServerLevel}; the layer asks such plugins for the world as they staged it
  * instead: plugins on VolmLib's native terrain (Iris) through its world lifecycle policy.
  */
@@ -44,7 +44,7 @@ final class WorldStems {
             return null;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             Native.log(
-                    SoulCore.log_level.WARN,
+                    HybridCore.log_level.WARN,
                     "World " + world + ": the dimension type its plugin staged could not be read (" + e
                             + "); the environment's is used");
             return null;

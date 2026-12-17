@@ -9,8 +9,8 @@ import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.level.storage.WritableLevelData;
 
 /**
- * The level data of a shadow level: read from Soulshale (time, difficulty) when Mojang's code
- * asks, e.g. whether a monster may exist on this difficulty. Writes are ignored; Soulshale owns
+ * The level data of a shadow level: read from Hybrid (time, difficulty) when Mojang's code
+ * asks, e.g. whether a monster may exist on this difficulty. Writes are ignored; Hybrid owns
  * the world's data.
  */
 final class ShadowLevelData implements WritableLevelData {

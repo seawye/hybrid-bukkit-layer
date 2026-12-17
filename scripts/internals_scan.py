@@ -9,7 +9,7 @@ download an API can give as "manual: ..."). The fixed set of scripts/plugins.loc
 scanned too (its downloads; built entries only when built before).
 
 Jars live in a persistent cache outside the repository, never in it:
-  ${SOULSHALE_PLUGIN_CACHE:-~/.cache/soulshale/plugins}/<source>/<id>-<version>.jar
+  ${HYBRID_PLUGIN_CACHE:-~/.cache/hybrid/plugins}/<source>/<id>-<version>.jar
 A cached jar is verified against the lock's SHA-256 and never downloaded again. Downloads are
 slow on purpose: strictly one after the other, a pause between them and between API requests,
 and plugin_test.http backs off on 429 and rate-limited 403. Only official APIs are used
@@ -61,7 +61,7 @@ GAPS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "internals-gaps.
 
 
 def plugin_cache():
-    return os.environ.get("SOULSHALE_PLUGIN_CACHE") or os.path.expanduser("~/.cache/soulshale/plugins")
+    return os.environ.get("HYBRID_PLUGIN_CACHE") or os.path.expanduser("~/.cache/hybrid/plugins")
 
 
 class Blocked(Exception):

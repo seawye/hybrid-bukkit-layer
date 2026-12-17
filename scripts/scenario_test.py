@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Scenario test: the core features of the most used plugins, the same steps on Paper and on
-Soulshale, and what players and admins would see compared.
+Hybrid, and what players and admins would see compared.
 
 Started by scripts/scenario-test.sh (which builds the layer and the probe plugin and downloads
 Paper). Per scenario (scripts/scenarios.py) two servers start at the same time, one Paper (the
-build of nms/paper.txt, the Minecraft version the load bot speaks) and one Soulshale with the layer, each with the scenario's plugins, the probe plugin and the same world
-seed. Bots (the Soulshale load bot with --log-chat) join, the steps run in both, and every
+build of nms/paper.txt, the Minecraft version the load bot speaks) and one Hybrid with the layer, each with the scenario's plugins, the probe plugin and the same world
+seed. Bots (the Hybrid load bot with --log-chat) join, the steps run in both, and every
 recorded result is compared: the chat, titles, action bar, tab list and kicks the bots got, and
 the probe's answers (player state, blocks, entities, permissions, balances, placeholders, the
 output of console commands). Report in <out>/report.md and report.json.
@@ -216,7 +216,7 @@ def server_list(port):
 
 
 class Side:
-    """One server of a scenario (Paper or Soulshale), its bots and its recorded results."""
+    """One server of a scenario (Paper or Hybrid), its bots and its recorded results."""
 
     def __init__(self, kind, args, scenario, jars, port):
         self.kind, self.args, self.scenario, self.port = kind, args, scenario, port
@@ -234,7 +234,7 @@ class Side:
         shutil.rmtree(self.work, ignore_errors=True)
         plugins = os.path.join(self.work, "plugins")
         os.makedirs(plugins)
-        template = self.args.paper_template if self.kind == "paper" else self.args.soulshale_template
+        template = self.args.paper_template if self.kind == "paper" else self.args.hybrid_template
         for entry in os.listdir(template):
             src = os.path.join(template, entry)
             if entry.startswith("world"):
@@ -243,7 +243,7 @@ class Side:
                 shutil.rmtree(os.path.join(self.work, entry, "players"), ignore_errors=True)
             elif entry in ("libraries", "versions", "cache", "paper.jar"):
                 os.symlink(os.path.abspath(src), os.path.join(self.work, entry))
-        if self.kind == "soulshale":
+        if self.kind == "hybrid":
             layer = os.path.join(plugins, "openbukkit")
             os.makedirs(layer)
             libraries = os.path.join(layer, "libraries")
@@ -259,7 +259,7 @@ class Side:
                     shutil.copytree(src, os.path.join(layer, f))
                 else:
                     shutil.copy2(src, layer)
-            with open(os.path.join(self.work, "soulshale.toml"), "w") as fh:
+            with open(os.path.join(self.work, "hybrid.toml"), "w") as fh:
                 # Paper's rules (the default of new servers), the local layer as it is.
                 fh.write('profile = "paper"\n\n[plugins.openbukkit]\nauto-update = false\n')
         shutil.copy2(self.args.probe, plugins)
@@ -509,7 +509,7 @@ def error_key(line, masks):
 
 
 def new_errors(paper, soul, masks):
-    """The error lines of Soulshale's log that Paper's log has not (the plugin fails on both
+    """The error lines of Hybrid's log that Paper's log has not (the plugin fails on both
     otherwise), without those the test setup causes (pt.ENVIRONMENT)."""
     seen = {error_key(l, masks) for l in paper.all_errors}
     out = []
@@ -520,8 +520,8 @@ def new_errors(paper, soul, masks):
 
 
 def compare(paper, soul):
-    """Labels whose results differ: {label: (paper, soulshale)}. A label the scenario names in
-    "deviations" is not compared with Paper: Soulshale's result (as JSON) must match every regex
+    """Labels whose results differ: {label: (paper, hybrid)}. A label the scenario names in
+    "deviations" is not compared with Paper: Hybrid's result (as JSON) must match every regex
     of its "expect" instead."""
     diffs = {}
     deviations = soul.scenario.get("deviations", {})
@@ -538,7 +538,7 @@ def compare(paper, soul):
 
 
 def unmet(scenario, soul):
-    """The scenario's "expect" labels whose Soulshale result (as JSON) misses one of its regular
+    """The scenario's "expect" labels whose Hybrid result (as JSON) misses one of its regular
     expressions, with or without a reference: {label: ({"expected": missing}, result)}."""
     out = {}
     for label, wanted in scenario.get("expect", {}).items():
@@ -551,7 +551,7 @@ def unmet(scenario, soul):
 
 def run_scenario(args, scenario, jars, port):
     paper = Side("paper", args, scenario, jars, port)
-    soul = Side("soulshale", args, scenario, jars, port + 1)
+    soul = Side("hybrid", args, scenario, jars, port + 1)
     threads = [threading.Thread(target=run_side, args=(s,)) for s in (paper, soul)]
     for t in threads:
         t.start()
@@ -559,12 +559,12 @@ def run_scenario(args, scenario, jars, port):
         t.join()
     out = {"name": scenario["name"], "plugins": scenario["plugins"],
            "paper_error": paper.error,
-           "soulshale_error": soul.error, "paper_errors": paper.errors, "soulshale_errors": soul.errors,
-           "paper_plugins": paper.plugin_problem, "soulshale_plugins": soul.plugin_problem,
-           "paper": paper.results, "soulshale": soul.results}
+           "hybrid_error": soul.error, "paper_errors": paper.errors, "hybrid_errors": soul.errors,
+           "paper_plugins": paper.plugin_problem, "hybrid_plugins": soul.plugin_problem,
+           "paper": paper.results, "hybrid": soul.results}
     # A side that did not run, or a reference that does not run the scenario's plugins, leaves
     # nothing to compare: never a pass.
-    failed = [f"{name} run failed: {e}" for name, e in (("Paper", paper.error), ("Soulshale", soul.error)) if e]
+    failed = [f"{name} run failed: {e}" for name, e in (("Paper", paper.error), ("Hybrid", soul.error)) if e]
     unsupported = scenario.get("unsupported")
     if unsupported and not all(s.plugin_problem and s.server and re.search(unsupported["log"], s.server.text())
                                for s in (paper, soul)):
@@ -588,7 +588,7 @@ def run_scenario(args, scenario, jars, port):
         out["status"] = "errors" if out["new_errors"] else "unsupported"
         return out
     if gap:
-        # Soulshale alone: its plugins run, and no probe answers an error.
+        # Hybrid alone: its plugins run, and no probe answers an error.
         out["reference_gap"] = gap
         out["diffs"] = {label: (None, v) for label, v in soul.results.items() if isinstance(v, dict) and "error" in v}
         status = "no-reference"
@@ -646,14 +646,14 @@ def paper_template(args, jar=None, name="paper-template"):
     return template
 
 
-def soulshale_template(args):
+def hybrid_template(args):
     """The plugin test's template (world, Vanilla data, layer libraries) in this layout."""
     ns = argparse.Namespace(server=args.server, ready=args.ready, loadbot=args.loadbot, layer=args.layer, probe=args.probe,
-                            out=os.path.join(args.out, "soulshale"), port=args.port, start_timeout=args.start_timeout,
+                            out=os.path.join(args.out, "hybrid"), port=args.port, start_timeout=args.start_timeout,
                             max_commands=0)
     os.makedirs(ns.out, exist_ok=True)
     pt.prepare_template(ns)
-    template = os.path.join(args.out, "soulshale-template")
+    template = os.path.join(args.out, "hybrid-template")
     if not os.path.isdir(template):
         os.makedirs(template)
         os.symlink(os.path.abspath(ns.world), os.path.join(template, "world"))
@@ -788,7 +788,7 @@ def main():
         wanted = {pt.norm(x) for x in args.only.split(",")}
         scenarios = [s for s in scenarios if pt.norm(s["name"]) in wanted]
     args.paper_template = paper_template(args)
-    args.soulshale_template = soulshale_template(args)
+    args.hybrid_template = hybrid_template(args)
     if args.suite:
         store = plugin_lock.LockedStore(args.cache, plugin_lock.load(args.lock), args.java_home)
     else:
@@ -832,7 +832,7 @@ def main():
         log(f"FAILED {r['name']}: {r['error']}")
     for r in results:
         if r["status"] == "no-reference":
-            log(f"no reference for {r['name']} ({r['reference_gap']}): Soulshale side checked alone")
+            log(f"no reference for {r['name']} ({r['reference_gap']}): Hybrid side checked alone")
         elif r["status"] == "unsupported":
             log(f"unsupported: {r['name']} ({r['unsupported']}): nothing to compare")
     # A marker that no longer holds with newer versions: renew the pins, then adjust the marker.
@@ -855,7 +855,7 @@ def report(args, results):
     count = {}
     for r in results:
         count[r["status"]] = count.get(r["status"], 0) + 1
-    lines = [f"# Scenario test (Paper {args.paper_version} vs. Soulshale)" + (": fixed set" if args.suite else ""), "",
+    lines = [f"# Scenario test (Paper {args.paper_version} vs. Hybrid)" + (": fixed set" if args.suite else ""), "",
              ", ".join(f"{v} {k}" for k, v in sorted(count.items())), "",
              "| Scenario | Plugins | Status | Differences |", "|---|---|---|---|"]
     for r in results:
@@ -866,7 +866,7 @@ def report(args, results):
         else:
             detail = ", ".join(sorted(r.get("diffs", {})))
             if r.get("new_errors"):
-                detail = (detail + "; " if detail else "") + f"{len(r['new_errors'])} errors only on Soulshale"
+                detail = (detail + "; " if detail else "") + f"{len(r['new_errors'])} errors only on Hybrid"
             if r.get("reference_gap"):
                 detail = f"no reference: {r['reference_gap']}" + ("; " + detail if detail else "")
             if r.get("unsupported"):
@@ -876,7 +876,7 @@ def report(args, results):
         lines.append(f"| {r['name']} | {', '.join(r['plugins'])} | {r['status']} | {short(detail)} |")
     errors = [r for r in results if r.get("new_errors")]
     if errors:
-        lines += ["", "## Errors only Soulshale logged", ""]
+        lines += ["", "## Errors only Hybrid logged", ""]
         for r in errors:
             lines += [f"### {r['name']}", ""] + [f"- `{short(e, 300)}`" for e in r["new_errors"][:15]] + [""]
     if args.suite:
@@ -887,7 +887,7 @@ def report(args, results):
     for r in results:
         for label, (a, b) in sorted(r.get("diffs", {}).items()):
             lines += [f"### {r['name']}: {label}", "", f"- Paper: `{short(a, 1500)}`",
-                      f"- Soulshale: `{short(b, 1500)}`", ""]
+                      f"- Hybrid: `{short(b, 1500)}`", ""]
     with open(os.path.join(args.out, "report.md"), "w") as fh:
         fh.write("\n".join(lines) + "\n")
     print("\n".join(lines[:3]))

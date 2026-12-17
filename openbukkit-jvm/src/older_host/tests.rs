@@ -4,19 +4,19 @@ use std::ffi::c_void;
 use std::mem::offset_of;
 use std::sync::OnceLock;
 
-use soulshale_abi::{self as abi, Status, blocks, data, items, status};
+use hybrid_abi::{self as abi, Status, blocks, data, items, status};
 
 use super::{Profile, wrap_with};
 
 #[test]
 fn profile_filters_listed_registries_only() {
     let p = Profile::parse(
-        "# x\ngame 1.21.11 4671 774\ntable soulshale.events 24 40\n\
+        "# x\ngame 1.21.11 4671 774\ntable hybrid.events 24 40\n\
          entry minecraft:block minecraft:stone\n",
     )
     .expect("profile");
     assert_eq!((p.minecraft.as_str(), p.protocol), ("1.21.11", 774));
-    assert_eq!(p.tables.get("soulshale.events"), Some(&(24, 40)));
+    assert_eq!(p.tables.get("hybrid.events"), Some(&(24, 40)));
     assert!(p.knows("minecraft:block", "stone"));
     assert!(p.knows("minecraft:block", "minecraft:stone"));
     assert!(!p.knows("minecraft:block", "minecraft:new_block"));
@@ -24,7 +24,7 @@ fn profile_filters_listed_registries_only() {
     assert!(Profile::parse("entry a b\n").is_err());
 }
 
-const EVENTS: &str = "soulshale.events";
+const EVENTS: &str = "hybrid.events";
 
 /// The fake host's tables: (name, minor, words).
 struct Fake {
@@ -272,7 +272,7 @@ fn older_host_filters_what_the_layer_sees() {
         std::env::temp_dir().join(format!("openbukkit-older-host-{}.txt", std::process::id()));
     std::fs::write(
         &path,
-        "game 1.21.11 4671 774\ntable soulshale.events 24 40\n\
+        "game 1.21.11 4671 774\ntable hybrid.events 24 40\n\
          entry minecraft:block minecraft:stone\nentry minecraft:item minecraft:stone\n\
          entry minecraft:data_component_type minecraft:custom_name\n",
     )

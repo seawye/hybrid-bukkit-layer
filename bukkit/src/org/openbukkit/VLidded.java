@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
-import org.openbukkit.abi.SoulBlocks;
+import org.openbukkit.abi.HybridBlocks;
 
 /**
  * Paper's {@code Lidded} for chests, ender chests, barrels and shulker boxes (blocks 1.6): a plugin
@@ -13,7 +13,7 @@ public interface VLidded extends org.bukkit.block.Lidded, org.bukkit.block.Block
         if (!isPlaced()) {
             throw new IllegalStateException("The blockState must be placed to call this method");
         }
-        NativeProps.setBlock(this, SoulBlocks.block_prop.LID_OPEN, () -> NativeProps.flag(open), what);
+        NativeProps.setBlock(this, HybridBlocks.block_prop.LID_OPEN, () -> NativeProps.flag(open), what);
     }
 
     @Override
@@ -28,6 +28,6 @@ public interface VLidded extends org.bukkit.block.Lidded, org.bukkit.block.Block
 
     @Override
     default boolean isOpen() {
-        return isPlaced() && NativeProps.blockNumber(this, SoulBlocks.block_prop.LID_OPEN, "Lidded.isOpen") != 0;
+        return isPlaced() && NativeProps.blockNumber(this, HybridBlocks.block_prop.LID_OPEN, "Lidded.isOpen") != 0;
     }
 }

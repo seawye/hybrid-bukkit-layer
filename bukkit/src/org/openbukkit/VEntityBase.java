@@ -245,7 +245,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     public int getEntityId() {
         if (networkId == 0) {
             // The id stays the entity's for its life.
-            double id = prop(SoulEntities.prop.NETWORK_ID, 0);
+            double id = prop(HybridEntities.prop.NETWORK_ID, 0);
             if (id > 0) {
                 networkId = (int) id;
             } else {
@@ -352,18 +352,18 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         }
         if (Ctx.asyncTask()) return onOwner(() -> getLocation(into));
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SoulCore.Location.SIZE);
-        int status = SoulEntities.location(Ctx.current(), s.uuid(uuid), out);
+        MemorySegment out = s.alloc(HybridCore.Location.SIZE);
+        int status = HybridEntities.location(Ctx.current(), s.uuid(uuid), out);
         Ctx.check(status, "Entity.getLocation");
-        VWorld w = Layer.server.world(EntityApi.worldIndex(out, SoulCore.Location.world));
+        VWorld w = Layer.server.world(EntityApi.worldIndex(out, HybridCore.Location.world));
         if (w == null) throw new IllegalStateException("Entity world is unavailable");
         into.setWorld(w);
         into.set(
-                out.get(JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.x),
-                out.get(JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.y),
-                out.get(JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.z));
-        into.setYaw(out.get(JAVA_FLOAT, SoulCore.Location.yaw));
-        into.setPitch(out.get(JAVA_FLOAT, SoulCore.Location.pitch));
+                out.get(JAVA_DOUBLE, HybridCore.Location.pos + HybridCore.Vec3.x),
+                out.get(JAVA_DOUBLE, HybridCore.Location.pos + HybridCore.Vec3.y),
+                out.get(JAVA_DOUBLE, HybridCore.Location.pos + HybridCore.Vec3.z));
+        into.setYaw(out.get(JAVA_FLOAT, HybridCore.Location.yaw));
+        into.setPitch(out.get(JAVA_FLOAT, HybridCore.Location.pitch));
         if (mine) {
             remember(into.getWorld(), into.getX(), into.getY(), into.getZ(), into.getYaw(), into.getPitch());
         }
@@ -397,7 +397,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(SoulEntities.kind(Ctx.current(), s.uuid(uuid), out), "Entity.getType");
+        Ctx.check(HybridEntities.kind(Ctx.current(), s.uuid(uuid), out), "Entity.getType");
         String name = Api.keyName(out.get(JAVA_INT, 0));
         NamespacedKey key = name == null ? null : NamespacedKey.fromString(name);
         for (EntityType t : EntityType.values()) {
@@ -421,7 +421,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         }
         var s = Native.scratch();
         int[] status = new int[1];
-        List<UUID> ids = EntityApi.uuids(sink -> SoulEntities.passengers(Ctx.current(), s.uuid(uuid), sink), status);
+        List<UUID> ids = EntityApi.uuids(sink -> HybridEntities.passengers(Ctx.current(), s.uuid(uuid), sink), status);
         Ctx.check(status[0], "Entity.getPassengers");
         List<Entity> result = new ArrayList<>(ids.size());
         for (UUID id : ids) {
@@ -431,7 +431,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         return result;
     }
 
-    /** The online players Soulshale shows this entity to (Paper's tracker). */
+    /** The online players Hybrid shows this entity to (Paper's tracker). */
     @Override
     public java.util.Set<org.bukkit.entity.Player> getTrackedBy() {
         checkSession();
@@ -439,7 +439,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         if (Ctx.asyncTask()) return onOwner(this::getTrackedBy);
         var s = Native.scratch();
         int[] status = new int[1];
-        List<UUID> ids = EntityApi.uuids(sink -> SoulEntities.viewers(Ctx.current(), s.uuid(uuid), sink), status);
+        List<UUID> ids = EntityApi.uuids(sink -> HybridEntities.viewers(Ctx.current(), s.uuid(uuid), sink), status);
         Ctx.check(status[0], "Entity.getTrackedBy");
         java.util.Set<org.bukkit.entity.Player> result = new java.util.HashSet<>();
         for (UUID id : ids) {
@@ -474,20 +474,20 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             return true;
         }
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SoulCore.Location.SIZE);
-        int status = SoulEntities.location(Ctx.current(), s.uuid(uuid), out);
-        if (status == SoulCore.status.OK && mine) {
-            VWorld w = Layer.server.world(EntityApi.worldIndex(out, SoulCore.Location.world));
+        MemorySegment out = s.alloc(HybridCore.Location.SIZE);
+        int status = HybridEntities.location(Ctx.current(), s.uuid(uuid), out);
+        if (status == HybridCore.status.OK && mine) {
+            VWorld w = Layer.server.world(EntityApi.worldIndex(out, HybridCore.Location.world));
             if (w == null) throw new IllegalStateException("Entity world is unavailable");
             remember(
                     w,
-                    out.get(JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.x),
-                    out.get(JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.y),
-                    out.get(JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.z),
-                    out.get(JAVA_FLOAT, SoulCore.Location.yaw),
-                    out.get(JAVA_FLOAT, SoulCore.Location.pitch));
+                    out.get(JAVA_DOUBLE, HybridCore.Location.pos + HybridCore.Vec3.x),
+                    out.get(JAVA_DOUBLE, HybridCore.Location.pos + HybridCore.Vec3.y),
+                    out.get(JAVA_DOUBLE, HybridCore.Location.pos + HybridCore.Vec3.z),
+                    out.get(JAVA_FLOAT, HybridCore.Location.yaw),
+                    out.get(JAVA_FLOAT, HybridCore.Location.pitch));
         }
-        if (status == SoulCore.status.NOT_FOUND) return false;
+        if (status == HybridCore.status.NOT_FOUND) return false;
         Ctx.check(status, "Entity.isValid");
         return true;
     }
@@ -520,7 +520,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         Native.scratch();
         int[] status = new int[1];
         double value = Api.prop(uuid, prop, status);
-        if (status[0] == SoulCore.status.INVALID_ARGUMENT && localPlayerProperty(prop)) return kept(prop, fallback);
+        if (status[0] == HybridCore.status.INVALID_ARGUMENT && localPlayerProperty(prop)) return kept(prop, fallback);
         Ctx.check(status[0], "Entity property " + prop);
         return value;
     }
@@ -529,7 +529,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         return this instanceof VPlayer
                 && (prop == VEntityTraits.JUMPING
                         || prop == VEntityTraits.NO_ACTION_TICKS
-                        || prop == SoulEntities.prop.BODY_YAW);
+                        || prop == HybridEntities.prop.BODY_YAW);
     }
 
     /** The kept value of a property ({@link #keep}), null when none. */
@@ -599,12 +599,12 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
 
     @Override
     public float getFallDistance() {
-        return (float) prop(SoulEntities.prop.FALL_DISTANCE, 0);
+        return (float) prop(HybridEntities.prop.FALL_DISTANCE, 0);
     }
 
     @Override
     public void setFallDistance(float distance) {
-        setProp(SoulEntities.prop.FALL_DISTANCE, Math.max(0, distance), "Entity.setFallDistance");
+        setProp(HybridEntities.prop.FALL_DISTANCE, Math.max(0, distance), "Entity.setFallDistance");
     }
 
     /**
@@ -699,8 +699,8 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             return true;
         }
         var s = Native.scratch();
-        return SoulEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(SoulCore.Location.SIZE))
-                == SoulCore.status.NOT_FOUND;
+        return HybridEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(HybridCore.Location.SIZE))
+                == HybridCore.status.NOT_FOUND;
     }
 
     /**
@@ -789,7 +789,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         return null;
     }
 
-    // ----- Properties the server reports per entity (SoulEntities.prop)
+    // ----- Properties the server reports per entity (HybridEntities.prop)
 
     static void checkLiveHandle(Entity entity) {
         if (entity instanceof VEntity v) {
@@ -804,7 +804,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         checkSession();
         var s = Native.scratch();
         Ctx.check(
-                SoulEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(SoulCore.Location.SIZE)), "Entity presence");
+                HybridEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(HybridCore.Location.SIZE)), "Entity presence");
     }
 
     final void checkSession() {
@@ -849,7 +849,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         checkSession();
         Native.scratch();
         int status = Api.setProp(uuid, prop, value);
-        if (status == SoulCore.status.INVALID_ARGUMENT && localPlayerProperty(prop)) {
+        if (status == HybridCore.status.INVALID_ARGUMENT && localPlayerProperty(prop)) {
             keep(prop, value);
             return;
         }

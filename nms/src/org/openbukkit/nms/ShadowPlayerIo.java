@@ -17,10 +17,10 @@ import net.minecraft.world.level.storage.PlayerDataStorage;
 import net.minecraft.world.level.storage.TagValueOutput;
 
 /**
- * The shadow server's {@code PlayerList.playerIo}: player data files go through Soulshale, so its
- * file stays the one truth. Loads come upgraded by Soulshale's data fixers (Mojang's DataFixer is
+ * The shadow server's {@code PlayerList.playerIo}: player data files go through Hybrid, so its
+ * file stays the one truth. Loads come upgraded by Hybrid's data fixers (Mojang's DataFixer is
  * never built for it); saves change only the data of offline players (an online player's live
- * state is saved by Soulshale when it leaves), and keys Mojang's classes do not write stay in the
+ * state is saved by Hybrid when it leaves), and keys Mojang's classes do not write stay in the
  * file. {@code getPlayerDir()} is the real folder, for plugins that list the saved players.
  */
 final class ShadowPlayerIo extends PlayerDataStorage {

@@ -2,7 +2,7 @@
 package org.spigotmc;
 
 /**
- * Compatibility name: the distance at which players are sent an entity. Soulshale has no
+ * Compatibility name: the distance at which players are sent an entity. Hybrid has no
  * per-category ranges of its own: it tracks every entity at its type's Vanilla range, which is
  * the range the caller passes in.
  */

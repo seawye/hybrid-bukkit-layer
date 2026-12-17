@@ -5,7 +5,7 @@ import net.minecraft.server.level.ChunkLevel;
 import net.minecraft.server.level.TicketType;
 
 /**
- * Paper's chunk holders and tickets. Soulshale keeps no Mojang chunk holders: none is found, so
+ * Paper's chunk holders and tickets. Hybrid keeps no Mojang chunk holders: none is found, so
  * a plugin's save and unload of a chunk leaves it to the server, which saves and unloads chunks
  * nobody uses by itself.
  */

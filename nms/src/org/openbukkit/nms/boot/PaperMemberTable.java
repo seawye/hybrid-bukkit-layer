@@ -21,7 +21,7 @@ import org.openbukkit.nms.boot.MojangLoader.Member;
  * its own): the members plugins call, found by {@code scripts/PaperAdditions.java} (Paper's
  * server jar against Mojang's, weighted by the plugins that call them). Bodies with logic are
  * Java in {@code org.openbukkit.nms.PaperMembers} ({@link #java}); overloads that only add
- * parameters Soulshale has no use for call Mojang's method ({@link #forward}).
+ * parameters Hybrid has no use for call Mojang's method ({@link #forward}).
  */
 final class PaperMemberTable {
     private PaperMemberTable() {}
@@ -110,7 +110,7 @@ final class PaperMemberTable {
     /**
      * {@code name descriptor} of {@code owner} that calls {@code target targetDescriptor} of the
      * same class with its leading arguments (Paper's extra parameters: an event cause, a flag
-     * Soulshale has no use for). A void target gives a boolean member {@code true} and an object
+     * Hybrid has no use for). A void target gives a boolean member {@code true} and an object
      * member {@code null}; a void member drops the target's result.
      */
     private static Member forward(
@@ -362,7 +362,7 @@ final class PaperMemberTable {
     /**
      * Paper's {@code ServerLevel} constructor of a world a plugin creates (Worlds): Paper's
      * {@code Level} constructor ({@link #levelInit}), then {@code PaperMembers.newLevel(this, args...)},
-     * which has Soulshale create the world.
+     * which has Hybrid create the world.
      */
     private static Member serverLevelInit() {
         MethodTypeDesc type = MethodTypeDesc.ofDescriptor(PAPER_SERVER_LEVEL);
@@ -707,7 +707,7 @@ final class PaperMemberTable {
                                 "bukkitOffer")),
                         List.of(new Field("ignoreDiscounts", "Z"), new Field("rewardExp", null)),
                         List.of()),
-                // Paper's block capture of a level (the shadow level never captures: its blocks are Soulshale's)
+                // Paper's block capture of a level (the shadow level never captures: its blocks are Hybrid's)
                 add(
                         LEVEL,
                         List.of(
@@ -771,7 +771,7 @@ final class PaperMemberTable {
                                 "clip",
                                 "(" + L_CLIP + L_POS + "Ljava/util/function/Predicate;)" + L_HIT,
                                 "clip")),
-                // Starlight's emptiness maps of a chunk: kept for plugins (Soulshale lights chunks itself)
+                // Starlight's emptiness maps of a chunk: kept for plugins (Hybrid lights chunks itself)
                 add(
                         CHUNK_ACCESS,
                         List.of(
@@ -938,7 +938,7 @@ final class PaperMemberTable {
                                 "()Lorg/bukkit/advancement/Advancement;",
                                 "bukkitAdvancement")),
                 add(TAG_OUTPUT, wrappingOutput()),
-                // Paper's per-player mob caps: Soulshale counts and spawns mobs itself.
+                // Paper's per-player mob caps: Hybrid counts and spawns mobs itself.
                 add(
                         "net/minecraft/server/level/ChunkMap",
                         MojangLoader.nothing("updatePlayerMobTypeMap", "(" + L_ENTITY + ")V"),
@@ -1030,7 +1030,7 @@ final class PaperMemberTable {
                                 "itemStacks",
                                 "()Ljava/util/Set;",
                                 "itemStacks")),
-                // Recipes plugins add reach Soulshale at once (RecipeManager.addRecipe): nothing to finish.
+                // Recipes plugins add reach Hybrid at once (RecipeManager.addRecipe): nothing to finish.
                 add(
                         "net/minecraft/world/item/crafting/RecipeManager",
                         MojangLoader.nothing("finalizeRecipeLoading", "()V")),
@@ -1108,7 +1108,7 @@ final class PaperMemberTable {
                                         + "Lnet/minecraft/resources/RegistryOps;",
                                 "(Lcom/mojang/serialization/DynamicOps;Lnet/minecraft/core/HolderGetter$Provider;)"
                                         + "Lnet/minecraft/resources/RegistryOps;")),
-                // Paper's world name check before a world is created: Soulshale creates worlds itself.
+                // Paper's world name check before a world is created: Hybrid creates worlds itself.
                 add(
                         "net/minecraft/world/level/storage/PrimaryLevelData",
                         MojangLoader.nothing("checkName", "(Ljava/lang/String;)V")),

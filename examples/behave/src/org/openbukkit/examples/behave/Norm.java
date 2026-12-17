@@ -35,7 +35,7 @@ import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Vector;
 
 /**
- * Turns API values into stable JSON values that mean the same on Paper and on Soulshale: no
+ * Turns API values into stable JSON values that mean the same on Paper and on Hybrid: no
  * implementation class names, entity ids or random UUIDs; players by name, entities by type and
  * name, numbers rounded, components as JSON, collections capped and sets sorted.
  */

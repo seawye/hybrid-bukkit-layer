@@ -30,7 +30,7 @@ import org.bukkit.NamespacedKey;
  * ({@code MojangLoader}): each is called by the added member with the receiver first (none for
  * static members) and the member's own arguments. Written from the members' names and
  * signatures; where Paper's member changes the world, the change goes through the Bukkit API
- * (and so to Soulshale), not into the shadow server.
+ * (and so to Hybrid), not into the shadow server.
  */
 public final class PaperMembers {
     private PaperMembers() {}
@@ -180,7 +180,7 @@ public final class PaperMembers {
 
     /**
      * Paper's {@code EntityLookup.addNewEntity}: the level's entity manager adds the entity
-     * without a spawn event ({@link ShadowEntityManager}: spawned in Soulshale's world, the
+     * without a spawn event ({@link ShadowEntityManager}: spawned in Hybrid's world, the
      * plugin's object becomes its mirror); false when it is not added.
      */
     public static boolean addNewEntity(Level level, Entity entity) {
@@ -353,7 +353,7 @@ public final class PaperMembers {
         return org.bukkit.Bukkit.removeRecipe(key(id.identifier()));
     }
 
-    /** Paper's {@code RecipeMap.addRecipe(holder)}: Soulshale takes the recipe as on {@code RecipeManager.addRecipe}. */
+    /** Paper's {@code RecipeMap.addRecipe(holder)}: Hybrid takes the recipe as on {@code RecipeManager.addRecipe}. */
     public static void addRecipe(
             net.minecraft.world.item.crafting.RecipeMap map, net.minecraft.world.item.crafting.RecipeHolder<?> holder) {
         PaperBridge.addRecipe(null, holder);
@@ -554,7 +554,7 @@ public final class PaperMembers {
     /**
      * Paper's {@code ServerLevel(server, executor, storage, worldGenSettings, dimension, stem,
      * debug, biomeZoomSeed, spawners, tickTime, stemKey, environment, generator, biomeProvider,
-     * savedData, worldData)}: Soulshale creates the world (as Bukkit's {@code createWorld} with
+     * savedData, worldData)}: Hybrid creates the world (as Bukkit's {@code createWorld} with
      * the key, seed, structures, generator type and the plugin's generator), and the new level
      * becomes a view of that world's shadow level (its fields). A world of that key that is
      * loaded already gets no second level.
@@ -620,7 +620,7 @@ public final class PaperMembers {
     }
 
     /**
-     * Paper's {@code MinecraftServer.initWorld(level, creator)}: Soulshale set the world up when
+     * Paper's {@code MinecraftServer.initWorld(level, creator)}: Hybrid set the world up when
      * it created it (WorldInitEvent included); a spawn the creator forces is set now.
      */
     public static void initWorld(
@@ -636,11 +636,11 @@ public final class PaperMembers {
                 world, at.x(), at.y(), at.z(), yaw == null ? 0 : yaw, pitch == null ? 0 : pitch));
     }
 
-    /** Paper's {@code MinecraftServer.prepareLevel(level)}: Soulshale prepared the world's spawn and sent WorldLoadEvent already. */
+    /** Paper's {@code MinecraftServer.prepareLevel(level)}: Hybrid prepared the world's spawn and sent WorldLoadEvent already. */
     public static void prepareLevel(net.minecraft.server.MinecraftServer server, ServerLevel level) {}
 
     /**
-     * Paper's {@code MinecraftServer.removeLevel(level)}: the world leaves the server. Soulshale
+     * Paper's {@code MinecraftServer.removeLevel(level)}: the world leaves the server. Hybrid
      * unloads it as Bukkit's {@code unloadWorld(world, true)} (its chunks and entities saved by
      * the server); the shadow level, which holds no blocks or entities of its own, is forgotten
      * once the world is gone. A world that cannot unload (players in it) stays.
@@ -701,7 +701,7 @@ public final class PaperMembers {
      * Paper's {@code Level.notifyAndUpdatePhysics(pos, chunk, old, new, actual, flags, limit)}:
      * what a block change does after the block is in the chunk. The block that is not the world's
      * yet is set with the server's updates; else, as the flags ask, the block is sent to the
-     * players again (Soulshale ran the updates of the world's own changes).
+     * players again (Hybrid ran the updates of the world's own changes).
      */
     public static void notifyAndUpdatePhysics(
             Level level,

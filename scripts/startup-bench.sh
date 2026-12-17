@@ -3,7 +3,7 @@
 # (without the JVM class cache) and second starts (with it), median of several each, with limits
 # that fail the run. Report in build/startup-bench/report.md and report.json.
 # Needs the host (SERVER_CMD, see host_server in env.sh) and EULA=true:
-#   EULA=true SOULSHALE_BIN=<soulshale> scripts/startup-bench.sh [options]
+#   EULA=true HYBRID_BIN=<hybrid> scripts/startup-bench.sh [options]
 # Options (see scripts/startup_bench.py --help): --runs <n> (default 3), --max-first <s>,
 # --max-second <s>, --plugins <name,...> (of scripts/plugins.lock.json), --no-build.
 # SPDX-License-Identifier: Apache-2.0

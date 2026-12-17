@@ -14,7 +14,7 @@ use std::ffi::c_void;
 use std::mem::offset_of;
 use std::sync::{Mutex, OnceLock};
 
-use soulshale_abi::{self as abi, Status, blocks, data, items, status};
+use hybrid_abi::{self as abi, Status, blocks, data, items, status};
 
 /// The environment variable that names the profile.
 const VARIABLE: &str = "OPENBUKKIT_OLDER_HOST";

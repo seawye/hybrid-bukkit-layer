@@ -32,8 +32,8 @@ import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
 /**
- * The manager of single plugins behind the server's {@code soulshale plugins} command (the
- * service {@code soulshale.plugin-manager}): enables, disables and reloads one plugin (with the
+ * The manager of single plugins behind the server's {@code hybrid plugins} command (the
+ * service {@code hybrid.plugin-manager}): enables, disables and reloads one plugin (with the
  * plugins that need it) and loads a jar added while the server runs. Reloading all plugins is
  * the server's: it loads the whole layer anew. A plugin disabled here stays disabled after a
  * restart ({@code plugins/openbukkit/disabled-plugins.txt}) until it is enabled again.
@@ -42,7 +42,7 @@ final class PluginAdmin {
     private PluginAdmin() {}
 
     /** The service name and its operations (the server's {@code manager_op}). */
-    private static final String SERVICE = "soulshale.plugin-manager";
+    private static final String SERVICE = "hybrid.plugin-manager";
 
     private static final int ENABLE = 1;
     private static final int DISABLE = 2;
@@ -60,7 +60,7 @@ final class PluginAdmin {
     private static final StructLayout REQUEST = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("op"),
-            SoulCore.Str.LAYOUT.withName("name"),
+            HybridCore.Str.LAYOUT.withName("name"),
             ADDRESS.withName("sender"));
     private static final long TABLE_SIZE = TABLE.byteOffset(groupElement("size"));
     private static final long TABLE_RUN = TABLE.byteOffset(groupElement("run"));
@@ -80,12 +80,12 @@ final class PluginAdmin {
         table.set(
                 ADDRESS, TABLE_RUN, Native.upcall(PluginAdmin.class, "run", FunctionDescriptor.of(JAVA_INT, ADDRESS)));
         int status =
-                SoulLifecycle.provide_service(Native.plugin, Native.scratch().str(SERVICE), 1, table);
-        if (status != SoulCore.status.OK) {
+                HybridLifecycle.provide_service(Native.plugin, Native.scratch().str(SERVICE), 1, table);
+        if (status != HybridCore.status.OK) {
             Native.log(
-                    SoulCore.log_level.WARN,
+                    HybridCore.log_level.WARN,
                     "The server took no plugin manager (" + status
-                            + "): /soulshale plugins cannot act on Java plugins");
+                            + "): /hybrid plugins cannot act on Java plugins");
         }
     }
 
@@ -94,19 +94,19 @@ final class PluginAdmin {
         try {
             MemorySegment r = request.reinterpret(REQUEST.byteSize());
             if (Integer.toUnsignedLong(r.get(JAVA_INT, REQUEST_SIZE)) < REQUEST.byteSize()) {
-                return SoulCore.status.INVALID_ARGUMENT;
+                return HybridCore.status.INVALID_ARGUMENT;
             }
             int op = r.get(JAVA_INT, OP);
-            String name = Native.string(r.asSlice(NAME, SoulCore.Str.SIZE)).strip();
+            String name = Native.string(r.asSlice(NAME, HybridCore.Str.SIZE)).strip();
             CommandSender who = Commands.sender(r.get(ADDRESS, SENDER));
             if (who == null) {
-                return SoulCore.status.NOT_FOUND;
+                return HybridCore.status.NOT_FOUND;
             }
             Layer.server.scheduler.onMain(() -> handle(op, name, who));
-            return SoulCore.status.OK;
+            return HybridCore.status.OK;
         } catch (Throwable t) {
-            Native.log(SoulCore.log_level.ERROR, "Plugin manager: " + Native.trace(t));
-            return SoulCore.status.ERROR;
+            Native.log(HybridCore.log_level.ERROR, "Plugin manager: " + Native.trace(t));
+            return HybridCore.status.ERROR;
         }
     }
 
@@ -120,7 +120,7 @@ final class PluginAdmin {
                 default -> tell(who, NamedTextColor.RED, "Unknown plugin operation " + op);
             }
         } catch (Throwable t) {
-            Native.log(SoulCore.log_level.ERROR, "Plugin manager: " + Native.trace(t));
+            Native.log(HybridCore.log_level.ERROR, "Plugin manager: " + Native.trace(t));
             tell(who, NamedTextColor.RED, "That failed: " + t + " (see the server log)");
         } finally {
             Layer.server.pluginManager.reportHosted();
@@ -135,7 +135,7 @@ final class PluginAdmin {
         who.sendMessage(Component.text(text, color));
         if (who instanceof org.bukkit.entity.Player) {
             Native.log(
-                    color == NamedTextColor.RED ? SoulCore.log_level.WARN : SoulCore.log_level.INFO,
+                    color == NamedTextColor.RED ? HybridCore.log_level.WARN : HybridCore.log_level.INFO,
                     "[" + who.getName() + "] " + text);
         }
     }
@@ -199,7 +199,7 @@ final class PluginAdmin {
                 NamedTextColor.GREEN,
                 "Disabled " + plugin.getName()
                         + (others.isEmpty() ? "" : " and the plugins that need it: " + names(others))
-                        + ". They stay disabled after a restart until /soulshale plugins enable <plugin>.");
+                        + ". They stay disabled after a restart until /hybrid plugins enable <plugin>.");
     }
 
     private static void enable(String name, CommandSender who) {
@@ -251,7 +251,7 @@ final class PluginAdmin {
     private static void reload(String name, CommandSender who) {
         JavaPlugin plugin = find(name);
         if (plugin == null) {
-            tell(who, NamedTextColor.RED, "No loaded plugin named " + name + " (/soulshale plugins enable or load it)");
+            tell(who, NamedTextColor.RED, "No loaded plugin named " + name + " (/hybrid plugins enable or load it)");
             return;
         }
         warnOnce(who);
@@ -331,7 +331,7 @@ final class PluginAdmin {
             tell(
                     who,
                     NamedTextColor.RED,
-                    "A plugin named " + name + " is loaded already: /soulshale plugins reload " + name
+                    "A plugin named " + name + " is loaded already: /hybrid plugins reload " + name
                             + " loads it anew");
             return;
         }
@@ -344,7 +344,7 @@ final class PluginAdmin {
     /**
      * A layer loaded without plugins subscribed no player events but joins and quits and offers
      * no permissions (#708): a plugin added now would miss them until the next start. Instead
-     * the whole layer loads anew ({@code soulshale plugins reload}, as the sender), which loads
+     * the whole layer loads anew ({@code hybrid plugins reload}, as the sender), which loads
      * every jar of the plugins folder with all it needs; the server answers when it is done.
      * Whether it did.
      */
@@ -357,11 +357,11 @@ final class PluginAdmin {
                 NamedTextColor.YELLOW,
                 "Loading " + c.description().getName() + " " + c.description().getVersion()
                         + ": the Java plugin layer started without plugins and loads anew with it");
-        if (!Layer.server.dispatchCommand(who, "soulshale plugins reload")) {
+        if (!Layer.server.dispatchCommand(who, "hybrid plugins reload")) {
             tell(
                     who,
                     NamedTextColor.RED,
-                    "Could not reload the Java plugins: /soulshale plugins reload loads "
+                    "Could not reload the Java plugins: /hybrid plugins reload loads "
                             + c.description().getName() + " with them");
         }
         return true;
@@ -388,7 +388,7 @@ final class PluginAdmin {
                         who,
                         NamedTextColor.RED,
                         name + " uses Minecraft's internals, which are not loaded now: "
-                                + "/soulshale plugins reload loads it with them");
+                                + "/hybrid plugins reload loads it with them");
                 continue;
             }
             try {
@@ -403,7 +403,7 @@ final class PluginAdmin {
                 }
             } catch (Throwable t) {
                 Native.log(
-                        SoulCore.log_level.ERROR, "Could not load " + c.file().getName() + ": " + Native.trace(t));
+                        HybridCore.log_level.ERROR, "Could not load " + c.file().getName() + ": " + Native.trace(t));
                 tell(who, NamedTextColor.RED, name + " failed to load (see the server log)");
             }
         }
@@ -433,7 +433,7 @@ final class PluginAdmin {
                     who,
                     NamedTextColor.YELLOW,
                     "Some events these plugins listen to were not needed so far: "
-                            + "they reach them after /soulshale plugins reload");
+                            + "they reach them after /hybrid plugins reload");
         }
     }
 
@@ -444,7 +444,7 @@ final class PluginAdmin {
                     who,
                     NamedTextColor.YELLOW,
                     "Reloading a single plugin can break plugins that keep state in static fields or in other plugins;"
-                            + " /soulshale plugins reload loads all plugins anew and is the safe way.");
+                            + " /hybrid plugins reload loads all plugins anew and is the safe way.");
         }
     }
 
@@ -460,7 +460,7 @@ final class PluginAdmin {
         try {
             return layer().describe(jar);
         } catch (Exception e) {
-            Native.log(SoulCore.log_level.ERROR, "Could not read " + jar.getName() + ": " + Native.trace(e));
+            Native.log(HybridCore.log_level.ERROR, "Could not read " + jar.getName() + ": " + Native.trace(e));
             return null;
         }
     }
@@ -508,7 +508,7 @@ final class PluginAdmin {
         } catch (java.nio.file.NoSuchFileException e) {
             return out;
         } catch (IOException e) {
-            Native.log(SoulCore.log_level.WARN, "Could not read " + parkedFile() + ": " + e);
+            Native.log(HybridCore.log_level.WARN, "Could not read " + parkedFile() + ": " + e);
         }
         return out;
     }
@@ -519,7 +519,7 @@ final class PluginAdmin {
         names.addAll(add);
         names.removeIf(n -> remove.stream().anyMatch(n::equalsIgnoreCase));
         List<String> lines = new ArrayList<>();
-        lines.add("# Plugins disabled with /soulshale plugins disable: not loaded until enabled again. One name per"
+        lines.add("# Plugins disabled with /hybrid plugins disable: not loaded until enabled again. One name per"
                 + " line.");
         lines.addAll(names);
         try {
@@ -529,7 +529,7 @@ final class PluginAdmin {
                 Files.write(parkedFile(), lines, StandardCharsets.UTF_8);
             }
         } catch (IOException e) {
-            Native.log(SoulCore.log_level.WARN, "Could not write " + parkedFile() + ": " + e);
+            Native.log(HybridCore.log_level.WARN, "Could not write " + parkedFile() + ": " + e);
         }
     }
 }

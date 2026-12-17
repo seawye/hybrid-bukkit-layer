@@ -9,7 +9,7 @@ import org.bukkit.potion.PotionEffectType;
 import org.openbukkit.VUseComponents;
 
 /**
- * Paper's consume effects on Soulshale (found through {@link java.util.ServiceLoader}; in the
+ * Paper's consume effects on Hybrid (found through {@link java.util.ServiceLoader}; in the
  * API's package, as the bridge is not public). The values are {@link VUseComponents}'.
  */
 public final class OpenBukkitConsumeEffects implements ConsumableTypesBridge {

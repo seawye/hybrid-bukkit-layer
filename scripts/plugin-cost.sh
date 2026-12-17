@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# What Paper plugins cost on Soulshale through this layer (scripts/plugin_cost.py): RSS, cgroup
+# What Paper plugins cost on Hybrid through this layer (scripts/plugin_cost.py): RSS, cgroup
 # memory and Java heap idle and with load bots, tick time (/tick query p50/p95) and the cost of a
 # synchronous, cancellable event (EntityDamageEvent through Damageable.damage, VBench's
-# `/vbench events`), for Soulshale without the layer, with the layer alone, with a typical plugin
+# `/vbench events`), for Hybrid without the layer, with the layer alone, with a typical plugin
 # mix, and Paper with and without the mix; one server after the other on this machine.
 # Report in build/plugin-cost/report.md and report.json.
-#   EULA=true SOULSHALE_BIN=<soulshale> LOADBOT_BIN=<loadbot> scripts/plugin-cost.sh [options]
+#   EULA=true HYBRID_BIN=<hybrid> LOADBOT_BIN=<loadbot> scripts/plugin-cost.sh [options]
 # Options (see scripts/plugin_cost.py --help): --cases <bare,layer,mix,paper,paper-mix>,
 # --steps <10,50>, --hold <s>, --mix <a,b>, --limit KEY=VALUE (systemd scope, repeatable),
 # --weight <CPUWeight>, --heap <MiB>, --paper-heap <size>, --pressure-max <full avg10>, --repeat <n>,
@@ -15,7 +15,7 @@
 # SPDX-License-Identifier: Apache-2.0
 source "$(dirname "$0")/env.sh"
 host_server
-: "${LOADBOT_BIN:?set LOADBOT_BIN to the loadbot binary of the Soulshale repository}"
+: "${LOADBOT_BIN:?set LOADBOT_BIN to the loadbot binary of the Hybrid repository}"
 ARGS=()
 BUILD_LAYER=1
 OUT="$BUILD/plugin-cost"

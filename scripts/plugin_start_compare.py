@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """Start comparison: every plugin of the pinned top list that is new or got a new version since the
-last comparison starts once on Paper (nms/paper.txt) and once on Soulshale with this layer, and
+last comparison starts once on Paper (nms/paper.txt) and once on Hybrid with this layer, and
 what differs is reported.
 
 Started by scripts/plugin-start-compare.sh after scripts/plugin-index-update.sh renewed the pinned
 list (scripts/internals-plugins.lock.json) and its jar cache. Per plugin, strictly one server at a
-time: a fresh Paper, then a fresh Soulshale, each with the plugin, the plugins it needs (only from
+time: a fresh Paper, then a fresh Hybrid, each with the plugin, the plugins it needs (only from
 the jar cache: a dependency that is not cached skips the plugin), the probe plugin and the same
 world. Once the server is up, one bot joins; after --watch seconds the probe lists the enabled and
 disabled plugins and the server stops. Compared (shutdown output is left out): plugins enabled,
@@ -19,7 +19,7 @@ is recorded once its comparison finished; what --deadline (Unix seconds) leaves 
 the next run.
 
 Output in --out: report.md, report.json and signals.tsv (one line "<severity>\t<key>\t<title>\t<text>"
-for soulshale-signal): the differences only Soulshale has, ranked by severity (server does not start,
+for hybrid-signal): the differences only Hybrid has, ranked by severity (server does not start,
 plugin disabled or not loaded, errors and exceptions, warnings) and downloads, with the plugin's known
 internals gaps (--gaps, the internals scan's report.md); failures both servers show are listed as
 "also fails on Paper".
@@ -199,10 +199,10 @@ def not_ready(text):
 
 
 def run_pair(args, name, plugins, jars):
-    """Paper, then Soulshale, with the same jars; both logs kept in <out>/logs."""
+    """Paper, then Hybrid, with the same jars; both logs kept in <out>/logs."""
     scenario = {"name": name, "plugins": plugins}
     sides = []
-    for kind, port in (("paper", args.port), ("soulshale", args.port + 1)):
+    for kind, port in (("paper", args.port), ("hybrid", args.port + 1)):
         side = st.Side(kind, args, scenario, jars, port)
         run_side(side, args)
         sides.append(side)
@@ -220,12 +220,12 @@ def baseline(args):
     for side in (paper, soul):
         if side.error:
             raise SystemExit(f"{side.kind} does not start without plugins: {side.error} (see {args.out}/logs)")
-    return {"paper": set(findings(paper.text)), "soulshale": set(findings(soul.text))}
+    return {"paper": set(findings(paper.text)), "hybrid": set(findings(soul.text))}
 
 
 def compare(args, case, base):
     paper, soul = run_pair(args, case["plugin"], case["plugins"], case["jars"])
-    case["paper_error"], case["soulshale_error"] = paper.error, soul.error
+    case["paper_error"], case["hybrid_error"] = paper.error, soul.error
     if paper.error:
         # Why Paper stopped: its first error (AuthMe stops the server when its own start fails).
         errors = [v for k, v in findings(paper.text).items() if k not in base["paper"] and not k.startswith("warn")]
@@ -236,8 +236,8 @@ def compare(args, case, base):
     names = case["plugins"]
     ps, ss = plugin_state(paper, names), plugin_state(soul, names)
     pf = {k: v for k, v in findings(paper.text).items() if k not in base["paper"]}
-    sf = {k: v for k, v in findings(soul.text).items() if k not in base["soulshale"]}
-    case["paper_plugins"], case["soulshale_plugins"] = ps, ss
+    sf = {k: v for k, v in findings(soul.text).items() if k not in base["hybrid"]}
+    case["paper_plugins"], case["hybrid_plugins"] = ps, ss
     case["not_ready"] = not_ready(paper.text) and not_ready(soul.text)
     only, both = [], []
     if soul.error or ss is None:
@@ -268,7 +268,7 @@ def compare(args, case, base):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--server", required=True, help="the command that starts Soulshale in the current directory")
+    ap.add_argument("--server", required=True, help="the command that starts Hybrid in the current directory")
     ap.add_argument("--ready", default=pt.READY)
     ap.add_argument("--loadbot", required=True)
     ap.add_argument("--layer", required=True)
@@ -339,7 +339,7 @@ def main():
 
     if runnable:
         args.paper_template = st.paper_template(args)
-        args.soulshale_template = st.soulshale_template(args)
+        args.hybrid_template = st.hybrid_template(args)
         base = baseline(args)
     for i, case in enumerate(runnable):
         if args.deadline and time.time() > args.deadline:
@@ -374,14 +374,14 @@ def report(args, cases, seconds):
     failing = [c for c in cases if c.get("both")]
     compared = sum(1 for c in cases if "seconds" in c)
     head = (f"{compared} of {len(cases)} new or updated plugins compared in {seconds // 60} min: "
-            f"{len(diffs)} differ only on Soulshale, {count.get('also-fails-on-paper', 0)} fail only the same way as on Paper, "
+            f"{len(diffs)} differ only on Hybrid, {count.get('also-fails-on-paper', 0)} fail only the same way as on Paper, "
             f"{count.get('same', 0)} the same"
             + "".join(f", {v} {k}" for k, v in sorted(count.items()) if k not in ("differs", "same", "also-fails-on-paper"))
             + f"; {len(failing)} with failures that also show on Paper")
-    lines = [f"# Plugin start comparison {time.strftime('%Y-%m-%d')} (Paper vs. Soulshale)", "", head, ""]
+    lines = [f"# Plugin start comparison {time.strftime('%Y-%m-%d')} (Paper vs. Hybrid)", "", head, ""]
     entry = []
     if diffs:
-        lines += ["## Only on Soulshale", "", "| # | Plugin | Rank | What | Internals gaps |", "|---:|---|---:|---|---|"]
+        lines += ["## Only on Hybrid", "", "| # | Plugin | Rank | What | Internals gaps |", "|---:|---|---:|---|---|"]
         for i, c in enumerate(diffs, 1):
             first = c["only"][0]
             what = f"{first['kind']}: {first['what']}" + (f" (+{len(c['only']) - 1} more)" if len(c["only"]) > 1 else "")
@@ -411,13 +411,13 @@ def report(args, cases, seconds):
         fh.write(text)
     with open(os.path.join(args.out, "signals.tsv"), "w") as fh:
         if compared:
-            body = [head] + (["Only on Soulshale (ranked):"] + entry[:25] if entry else [])
+            body = [head] + (["Only on Hybrid (ranked):"] + entry[:25] if entry else [])
             if failing:
                 body.append("Also fails on Paper: " + ", ".join(c["name"] for c in failing[:30]))
             digest = hashlib.sha256("\n".join(f"{c['name']}={c['version']}" for c in diffs).encode()).hexdigest()[:12]
             severity = "warn" if diffs else "info"
-            title = (f"Plugin start comparison: {len(diffs)} of {compared} new or updated plugins fail only on Soulshale"
-                     if diffs else f"Plugin start comparison: {compared} new or updated plugins, none fails only on Soulshale")
+            title = (f"Plugin start comparison: {len(diffs)} of {compared} new or updated plugins fail only on Hybrid"
+                     if diffs else f"Plugin start comparison: {compared} new or updated plugins, none fails only on Hybrid")
             fh.write(f"{severity}\tplugin-start:{digest if diffs else time.strftime('%Y-%m-%d')}\t{title}\t"
                      + "\\n".join(short(b, 400) for b in body) + "\n")
     print(text)

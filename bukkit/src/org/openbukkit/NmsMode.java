@@ -26,7 +26,7 @@ import org.openbukkit.jvm.Native;
 
 /**
  * NMS mode: plugins that use Minecraft's internals ({@code net.minecraft.*}, CraftBukkit) get
- * Mojang's real classes from the server jar on the user's machine, on top of Soulshale (the
+ * Mojang's real classes from the server jar on the user's machine, on top of Hybrid (the
  * {@code nms} module, {@code org.openbukkit.nms}). It starts only when an installed plugin refers
  * to them ({@link #wanted}) or {@code nms = "on"}; otherwise nothing of it is loaded.
  *
@@ -452,12 +452,12 @@ public final class NmsMode {
         if (VBuildInfo.otherMinecraft()) {
             off = "the server runs Minecraft " + VServer.MINECRAFT + "; NMS mode is made for Minecraft "
                     + VBuildInfo.NMS_MINECRAFT + " only (plugins that use only the Bukkit/Paper API are not affected)";
-            Native.log(SoulCore.log_level.WARN, "NMS mode is off for " + String.join(", ", names) + ": " + off);
+            Native.log(HybridCore.log_level.WARN, "NMS mode is off for " + String.join(", ", names) + ": " + off);
             return;
         }
         if (!(NmsMode.class.getClassLoader() instanceof LayerLoader loader)) {
             off = "the layer runs from the JVM's class path (jvm.class-path); NMS mode needs the default";
-            Native.log(SoulCore.log_level.WARN, "NMS mode is off: " + off);
+            Native.log(HybridCore.log_level.WARN, "NMS mode is off: " + off);
             return;
         }
         long start = System.nanoTime();
@@ -491,12 +491,12 @@ public final class NmsMode {
             attached = true;
         } catch (Throwable t) {
             off = "Mojang's classes could not be loaded: " + t;
-            Native.log(SoulCore.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
+            Native.log(HybridCore.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
             return;
         }
-        Native.log(SoulCore.log_level.INFO, "NMS mode for " + String.join(", ", names));
+        Native.log(HybridCore.log_level.INFO, "NMS mode for " + String.join(", ", names));
         Native.log(
-                SoulCore.log_level.DEBUG,
+                HybridCore.log_level.DEBUG,
                 "NMS mode for " + String.join(", ", reasons) + ": Mojang's classes attached in "
                         + (System.nanoTime() - start) / 1_000_000 + " ms; bootstrapping in the background");
         bootstrap = CompletableFuture.runAsync(NmsBridge::bootstrap, r -> {
@@ -535,7 +535,7 @@ public final class NmsMode {
             return;
         }
         Native.log(
-                SoulCore.log_level.INFO,
+                HybridCore.log_level.INFO,
                 "NMS mode: " + jar.getName() + " waited " + (System.nanoTime() - start) / 1_000_000
                         + " ms for Mojang's bootstrap (PacketEvents reads the server while it loads)");
     }
@@ -561,7 +561,7 @@ public final class NmsMode {
         String constant = "V_" + VServer.MINECRAFT.replace('.', '_');
         if (!new String(bytes, StandardCharsets.ISO_8859_1).contains(constant)) {
             Native.log(
-                    SoulCore.log_level.WARN,
+                    HybridCore.log_level.WARN,
                     jar.getName() + " contains a PacketEvents that does not know Minecraft " + VServer.MINECRAFT
                             + " (no " + constant + "): it cannot start, as on Paper " + VServer.MINECRAFT
                             + ". Update the plugin to a version for Minecraft " + VServer.MINECRAFT);
@@ -603,7 +603,7 @@ public final class NmsMode {
             try {
                 org.openbukkit.nms.Nms.shutdown();
             } catch (Throwable t) {
-                Native.log(SoulCore.log_level.WARN, "NMS mode did not stop cleanly: " + t);
+                Native.log(HybridCore.log_level.WARN, "NMS mode did not stop cleanly: " + t);
             }
         }
     }
@@ -624,7 +624,7 @@ public final class NmsMode {
             List<String> differences = NmsBridge.start();
             if (!differences.isEmpty()) {
                 off = "Mojang's registries differ from the server's: " + String.join("; ", differences);
-                Native.log(SoulCore.log_level.ERROR, "NMS mode is off: " + off);
+                Native.log(HybridCore.log_level.ERROR, "NMS mode is off: " + off);
                 return;
             }
             running = true;
@@ -640,12 +640,12 @@ public final class NmsMode {
                     1,
                     VScheduler.GLOBAL);
             Native.log(
-                    SoulCore.log_level.INFO,
+                    HybridCore.log_level.INFO,
                     "NMS mode ready in " + (System.nanoTime() - start) / 1_000_000 + " ms (waited "
                             + (booted - start) / 1_000_000 + " ms for the bootstrap)");
         } catch (Throwable t) {
             off = "the shadow server failed to start: " + t;
-            Native.log(SoulCore.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
+            Native.log(HybridCore.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
         }
     }
 
@@ -709,7 +709,7 @@ public final class NmsMode {
         return NmsBridge.chunk((VWorld) world, x, z);
     }
 
-    /** One of Mojang's play packets as Soulshale's protocol carries it: its name, direction and wire body. */
+    /** One of Mojang's play packets as Hybrid's protocol carries it: its name, direction and wire body. */
     public record WirePacket(String name, boolean clientbound, byte[] body) {}
 
     /**
@@ -875,7 +875,7 @@ public final class NmsMode {
             try {
                 NmsBridge.afterJoin(player);
             } catch (Throwable t) {
-                Native.log(SoulCore.log_level.ERROR, "NMS mode: after the join of " + player + ": " + Native.trace(t));
+                Native.log(HybridCore.log_level.ERROR, "NMS mode: after the join of " + player + ": " + Native.trace(t));
             }
         }
     }
@@ -887,7 +887,7 @@ public final class NmsMode {
                 NmsBridge.joined(player);
             } catch (Throwable t) {
                 Native.log(
-                        SoulCore.log_level.ERROR, "NMS mode: no mirror for player " + player + ": " + Native.trace(t));
+                        HybridCore.log_level.ERROR, "NMS mode: no mirror for player " + player + ": " + Native.trace(t));
             }
         }
     }
@@ -900,7 +900,7 @@ public final class NmsMode {
     }
 
     /**
-     * A library jar of Mojang's server jar (Soulshale's cached copy, unpacked as for NMS mode),
+     * A library jar of Mojang's server jar (Hybrid's cached copy, unpacked as for NMS mode),
      * e.g. {@code com/mojang/authlib/}: for an adapter whose plugin needs Mojang's account
      * types without NMS mode (Citizens' skins). Null when there is none.
      */
@@ -923,7 +923,7 @@ public final class NmsMode {
                         .orElse(null);
             }
         } catch (Exception e) {
-            Native.log(SoulCore.log_level.WARN, "No " + path + " from Minecraft's server jar: " + e);
+            Native.log(HybridCore.log_level.WARN, "No " + path + " from Minecraft's server jar: " + e);
             return null;
         }
     }
@@ -935,8 +935,8 @@ public final class NmsMode {
                 .normalize();
         var s = Native.scratch();
         MemorySegment buf = s.strBuf(4096);
-        int status = SoulHosting.vanilla_server_jar(Native.plugin, buf);
-        if (status != SoulCore.status.OK) {
+        int status = HybridHosting.vanilla_server_jar(Native.plugin, buf);
+        if (status != HybridCore.status.OK) {
             throw new IOException("the server has no Minecraft server jar (status " + status + ")");
         }
         Path jar = Path.of(Native.string(buf, true));
@@ -974,7 +974,7 @@ public final class NmsMode {
 
     /**
      * The class path of Mojang's loader: the NMS module's jar, then the inner server jar and the
-     * libraries of Mojang's server jar (Soulshale's cached copy), unpacked once into
+     * libraries of Mojang's server jar (Hybrid's cached copy), unpacked once into
      * {@code libraries/minecraft/<sha1>/}.
      */
     private static URL[] classPath() throws Exception {

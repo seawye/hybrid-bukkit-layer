@@ -16,10 +16,10 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiPredicate;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulInventories;
-import org.openbukkit.abi.SoulItems;
-import org.openbukkit.abi.SoulMenuStorage;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridInventories;
+import org.openbukkit.abi.HybridItems;
+import org.openbukkit.abi.HybridMenuStorage;
 import org.openbukkit.jvm.Native;
 
 /** A view outlives its viewers. Only collection of its last alias, or layer shutdown, ends ownership. */
@@ -59,7 +59,7 @@ final class VirtualStorage {
     }
 
     synchronized void retain(VCustomInventory storage, long handle) {
-        Ctx.check(SoulMenuStorage.track(Native.plugin, handle), "track virtual inventory");
+        Ctx.check(HybridMenuStorage.track(Native.plugin, handle), "track virtual inventory");
         leases.add(new Lease(storage, handle, collected));
         if (sweep == null) sweep = Layer.server.scheduler.sync(null, this::collect, 40, 40, VScheduler.GLOBAL);
     }
@@ -86,7 +86,7 @@ final class VirtualStorage {
         }
         for (Lease lease : List.copyOf(leases)) {
             if (!finish(lease, true))
-                Native.log(SoulCore.log_level.ERROR, "Virtual inventory still in use at shutdown: " + lease.handle);
+                Native.log(HybridCore.log_level.ERROR, "Virtual inventory still in use at shutdown: " + lease.handle);
         }
     }
 
@@ -101,7 +101,7 @@ final class VirtualStorage {
 
     private boolean finish(Lease lease, boolean stopping) {
         try {
-            String lines = Native.readString(buf -> SoulMenuStorage.deposits(Native.plugin, lease.handle, buf));
+            String lines = Native.readString(buf -> HybridMenuStorage.deposits(Native.plugin, lease.handle, buf));
             if (lines == null) return false; // The host may still be unwinding a close event.
             List<Deposit> deposits = lines.lines().map(Deposit::parse).toList();
             while (lease.returned < deposits.size()) {
@@ -110,23 +110,23 @@ final class VirtualStorage {
                 if (stopping || !give(deposit.owner, stack, null)) save(directory(deposit.owner), stack);
                 lease.returned++;
             }
-            Ctx.check(SoulInventories.release_container(Native.plugin, lease.handle), "release virtual inventory");
+            Ctx.check(HybridInventories.release_container(Native.plugin, lease.handle), "release virtual inventory");
             leases.remove(lease);
             if (lease.block != null)
                 blocks.computeIfPresent(lease.block, (key, value) -> value.get() == null ? null : value);
             return true;
         } catch (IOException | RuntimeException ex) {
-            Native.log(SoulCore.log_level.ERROR, "Returning virtual inventory: " + ex);
+            Native.log(HybridCore.log_level.ERROR, "Returning virtual inventory: " + ex);
             return false;
         }
     }
 
     private static String portion(long handle, Deposit deposit) {
         var out = Native.scratch().alloc(8);
-        Ctx.check(SoulInventories.container_slot(Native.plugin, handle, deposit.slot, out), "read deposit");
+        Ctx.check(HybridInventories.container_slot(Native.plugin, handle, deposit.slot, out), "read deposit");
         long stack = out.get(JAVA_LONG, 0);
         try {
-            Ctx.check(SoulItems.set_count(Native.plugin, stack, deposit.amount), "deposit size");
+            Ctx.check(HybridItems.set_count(Native.plugin, stack, deposit.amount), "deposit size");
             String item = Api.snbt(stack);
             if (item.isEmpty()) throw new IllegalStateException("Empty deposit");
             return item;
@@ -142,7 +142,7 @@ final class VirtualStorage {
     private static boolean give(UUID player, String item, UUID receipt) {
         if (receipt == null && !Layer.server.players.containsKey(player)) return false;
         long stack = Api.stack(item);
-        if (stack == SoulCore.item_stack.EMPTY) {
+        if (stack == HybridCore.item_stack.EMPTY) {
             if (receipt != null) throw new IllegalStateException("Unreadable saved deposit " + receipt);
             return false;
         }
@@ -150,12 +150,12 @@ final class VirtualStorage {
             var s = Native.scratch();
             var out = s.alloc(4);
             if (receipt != null) {
-                int status = SoulMenuStorage.restore_saved(Ctx.current(), s.uuid(player), stack, s.uuid(receipt), out);
-                if (status == SoulCore.status.DENIED) throw new RetryAfterSave();
+                int status = HybridMenuStorage.restore_saved(Ctx.current(), s.uuid(player), stack, s.uuid(receipt), out);
+                if (status == HybridCore.status.DENIED) throw new RetryAfterSave();
                 Ctx.check(status, "restore saved deposit " + receipt);
                 return out.get(JAVA_INT, 0) != 0;
             }
-            return SoulMenuStorage.restore(Ctx.current(), s.uuid(player), stack, out) == SoulCore.status.OK
+            return HybridMenuStorage.restore(Ctx.current(), s.uuid(player), stack, out) == HybridCore.status.OK
                     && out.get(JAVA_INT, 0) != 0;
         } finally {
             Api.release(stack);
@@ -186,7 +186,7 @@ final class VirtualStorage {
                 } else if (name.endsWith(".pending")) {
                     pending.add(file);
                 } else if (name.endsWith(".claimed")) {
-                    Native.log(SoulCore.log_level.ERROR, "Legacy deposit without receipt, check manually: " + file);
+                    Native.log(HybridCore.log_level.ERROR, "Legacy deposit without receipt, check manually: " + file);
                 }
             }
         }
@@ -209,7 +209,7 @@ final class VirtualStorage {
     }
 
     static void joined(UUID player) {
-        if (!SoulMenuStorage.available()) return;
+        if (!HybridMenuStorage.available()) return;
         Path folder = directory(player);
         if (!Files.isDirectory(folder)) return;
         VPlayer session = Layer.server.players.get(player);
@@ -219,7 +219,7 @@ final class VirtualStorage {
     private static void deliverOnline(Path folder, UUID player, VPlayer session, int delay) {
         if (Layer.server.players.get(player) != session) return;
         try {
-            if (SoulMenuStorage.hostMinor() < 1) throw new IOException("Saved deposits require menu_storage 1.1");
+            if (HybridMenuStorage.hostMinor() < 1) throw new IOException("Saved deposits require menu_storage 1.1");
             deliver(folder, (receipt, stack) -> give(player, stack, receipt));
         } catch (RetryAfterSave retry) {
             // Leave the active receipt in place until the joint save has finished.
@@ -230,7 +230,7 @@ final class VirtualStorage {
                     0,
                     VScheduler.GLOBAL);
         } catch (IOException | RuntimeException ex) {
-            Native.log(SoulCore.log_level.ERROR, "Delivering virtual inventory: " + ex);
+            Native.log(HybridCore.log_level.ERROR, "Delivering virtual inventory: " + ex);
         }
     }
 }

@@ -10,13 +10,13 @@ import net.minecraft.world.level.storage.LevelStorageSource;
 
 /**
  * Paper's move of a world folder of the old layout (a folder per world beside the main world)
- * into the main world's {@code dimensions} folder. Soulshale reads and writes its worlds'
+ * into the main world's {@code dimensions} folder. Hybrid reads and writes its worlds'
  * folders itself: plugins cannot move them; the server's world import does.
  */
 public final class WorldFolderMigration {
     private WorldFolderMigration() {}
 
-    /** Whether the worlds of the start are loaded: Soulshale loads them before plugins enable. */
+    /** Whether the worlds of the start are loaded: Hybrid loads them before plugins enable. */
     public static boolean didInitialLoad = true;
 
     public static void migrateStartupWorld(

@@ -19,7 +19,7 @@ import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.util.Vector;
-import org.openbukkit.abi.SoulEvents;
+import org.openbukkit.abi.HybridEvents;
 
 /**
  * The events Paper fires while a plugin's own API call changes something (a potion effect, a pose,
@@ -144,7 +144,7 @@ final class ApiEvents {
 
     /** A plugin removes {@code entity}: Paper's removal events now, cause {@code PLUGIN}. */
     static void removed(Entity entity) {
-        VEntityBody.removed(entity, SoulEvents.remove_cause.PLUGIN);
+        VEntityBody.removed(entity, HybridEvents.remove_cause.PLUGIN);
         if (Events.listens(EntityRemoveFromWorldEvent.class)) {
             call(new EntityRemoveFromWorldEvent(entity, entity.getWorld()));
         }

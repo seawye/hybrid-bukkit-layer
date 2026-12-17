@@ -1,10 +1,10 @@
 // Package openbukkit is a thin host for plugin libraries of the C plugin interface (the Open
-// Bukkit Layer or any other), on the bindings cgo generates from soulshale.h.
+// Bukkit Layer or any other), on the bindings cgo generates from hybrid.h.
 //
 // A host opens the library, hands it the root table, then runs its hooks:
 //
 //	host := openbukkit.NewHost(func(plugin, level uint32, message string) { log.Print(message) })
-//	host.Provide("soulshale.lifecycle", 1, 0, lifecycleTable)
+//	host.Provide("hybrid.lifecycle", 1, 0, lifecycleTable)
 //	plugin, err := openbukkit.Open("libhello.so")
 //	err = plugin.Load(host, 1)
 //	err = plugin.Enable(nil)
@@ -37,10 +37,10 @@ const ABIMajor = 1
 
 // Status codes of the plugin interface.
 const (
-	StatusOK             = int32(C.SOUL_STATUS_OK)
-	StatusError          = int32(C.SOUL_STATUS_ERROR)
-	StatusNotFound       = int32(C.SOUL_STATUS_NOT_FOUND)
-	StatusBufferTooSmall = int32(C.SOUL_STATUS_BUFFER_TOO_SMALL)
+	StatusOK             = int32(C.HYBRID_STATUS_OK)
+	StatusError          = int32(C.HYBRID_STATUS_ERROR)
+	StatusNotFound       = int32(C.HYBRID_STATUS_NOT_FOUND)
+	StatusBufferTooSmall = int32(C.HYBRID_STATUS_BUFFER_TOO_SMALL)
 )
 
 type table struct {
@@ -48,10 +48,10 @@ type table struct {
 	minor uint16
 }
 
-// Host is the root table (SoulHostRoot) and the interface tables a host offers.
+// Host is the root table (HybridHostRoot) and the interface tables a host offers.
 type Host struct {
 	log    func(plugin, level uint32, message string)
-	root   *C.SoulHostRoot
+	root   *C.HybridHostRoot
 	mu     sync.Mutex
 	tables map[string]table
 }
@@ -93,7 +93,7 @@ func (h *Host) Close() {
 	h.root = nil
 }
 
-// Text copies a string the plugin passed (a SoulStr's ptr and len).
+// Text copies a string the plugin passed (a HybridStr's ptr and len).
 func Text(ptr unsafe.Pointer, length uintptr) string {
 	if length == 0 {
 		return ""
@@ -101,10 +101,10 @@ func Text(ptr unsafe.Pointer, length uintptr) string {
 	return C.GoStringN((*C.char)(ptr), C.int(length))
 }
 
-// WriteText writes a string result into the plugin's SoulStrBuf and returns the call's status:
+// WriteText writes a string result into the plugin's HybridStrBuf and returns the call's status:
 // StatusOK (see Ok), or StatusBufferTooSmall with the needed length when it does not fit.
 func WriteText(out unsafe.Pointer, value string) int32 {
-	buf := (*C.SoulStrBuf)(out)
+	buf := (*C.HybridStrBuf)(out)
 	buf.len = C.size_t(len(value))
 	if uintptr(len(value)) > uintptr(buf.cap) {
 		cmessage := C.CString("the buffer is too small")
@@ -116,14 +116,14 @@ func WriteText(out unsafe.Pointer, value string) int32 {
 	return Ok()
 }
 
-func hostOf(plugin C.SoulPluginId) *Host {
+func hostOf(plugin C.HybridPluginId) *Host {
 	h, _ := hosts.Load(uint32(plugin))
 	host, _ := h.(*Host)
 	return host
 }
 
 //export goSoulInterface
-func goSoulInterface(plugin C.SoulPluginId, name C.SoulStr, major, minMinor C.uint16_t, minorOut *C.uint16_t) unsafe.Pointer {
+func goSoulInterface(plugin C.HybridPluginId, name C.HybridStr, major, minMinor C.uint16_t, minorOut *C.uint16_t) unsafe.Pointer {
 	h := hostOf(plugin)
 	if h == nil {
 		return nil
@@ -141,18 +141,18 @@ func goSoulInterface(plugin C.SoulPluginId, name C.SoulStr, major, minMinor C.ui
 }
 
 //export goSoulLog
-func goSoulLog(plugin C.SoulPluginId, level C.uint32_t, message C.SoulStr) {
+func goSoulLog(plugin C.HybridPluginId, level C.uint32_t, message C.HybridStr) {
 	if h := hostOf(plugin); h != nil {
 		h.log(uint32(plugin), uint32(level), Text(unsafe.Pointer(message.ptr), uintptr(message.len)))
 	}
 }
 
-// Plugin is a loaded plugin library and its SoulPluginInfo.
+// Plugin is a loaded plugin library and its HybridPluginInfo.
 type Plugin struct {
-	info *C.SoulPluginInfo
+	info *C.HybridPluginInfo
 }
 
-// Open loads a plugin library and reads its SoulPluginInfo.
+// Open loads a plugin library and reads its HybridPluginInfo.
 func Open(path string) (*Plugin, error) {
 	cpath := C.CString(path)
 	defer C.free(unsafe.Pointer(cpath))
@@ -171,20 +171,20 @@ func Open(path string) (*Plugin, error) {
 // Load runs the plugin's load hook with the host's root table under the given plugin id.
 func (p *Plugin) Load(h *Host, id uint32) error {
 	hosts.Store(id, h)
-	return check("load", C.ob_load(p.info, h.root, C.SoulPluginId(id)))
+	return check("load", C.ob_load(p.info, h.root, C.HybridPluginId(id)))
 }
 
 // Enable runs the plugin's enable hook; ctx is the host's context of the callback (may be nil).
 func (p *Plugin) Enable(ctx unsafe.Pointer) error {
-	return check("enable", C.ob_lifecycle(p.info.enable, (*C.SoulContext)(ctx)))
+	return check("enable", C.ob_lifecycle(p.info.enable, (*C.HybridContext)(ctx)))
 }
 
 // Disable runs the plugin's disable hook.
 func (p *Plugin) Disable(ctx unsafe.Pointer) error {
-	return check("disable", C.ob_lifecycle(p.info.disable, (*C.SoulContext)(ctx)))
+	return check("disable", C.ob_lifecycle(p.info.disable, (*C.HybridContext)(ctx)))
 }
 
-func check(hook string, status C.SoulStatus) error {
+func check(hook string, status C.HybridStatus) error {
 	if int32(status) != StatusOK {
 		return fmt.Errorf("the plugin's %s failed with status %d", hook, int32(status))
 	}

@@ -28,7 +28,7 @@ final class ShadowChunkMap extends ChunkMap {
 
     /**
      * A chunk's data as Mojang reads it from its region file (map renderers such as Dynmap
-     * read chunks this way): Soulshale's chunk in memory as it is now, else as last saved, in
+     * read chunks this way): Hybrid's chunk in memory as it is now, else as last saved, in
      * Vanilla's chunk format whatever format the world is stored in.
      */
     @Override
@@ -78,7 +78,7 @@ final class ShadowChunkMap extends ChunkMap {
     }
 
     /**
-     * The chunk holder of a chunk: none, Soulshale keeps no Mojang chunk holders (as Paper's
+     * The chunk holder of a chunk: none, Hybrid keeps no Mojang chunk holders (as Paper's
      * {@code ChunkHolderManager} here); plugins read chunks with {@link #read} then.
      */
     @Override

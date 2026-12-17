@@ -19,7 +19,7 @@ import net.minecraft.world.entity.UpdateInterval;
  * Entity trackers of the shadow levels as plugins read them
  * ({@code level.getChunkSource().chunkMap.entityMap.get(id)}, e.g. LibsDisguises and Citizens
  * refreshing who sees an entity): each lookup builds a fresh {@code ChunkMap.TrackedEntity} for
- * the mirror of a Soulshale entity, its {@code seenBy} the connections of the players Soulshale
+ * the mirror of a Hybrid entity, its {@code seenBy} the connections of the players Hybrid
  * shows the entity to ({@link NmsHost#viewers}). Pairing packets a plugin triggers
  * ({@code removePlayer}, {@code updatePlayer}) go out through those players' connections. Nothing
  * is kept between lookups; without NMS mode none of this exists. The chunk source itself is a
@@ -28,7 +28,7 @@ import net.minecraft.world.entity.UpdateInterval;
 final class ShadowTracking {
     private ShadowTracking() {}
 
-    /** The view distance the shadow trackers assume: Soulshale has already chosen the viewers. */
+    /** The view distance the shadow trackers assume: Hybrid has already chosen the viewers. */
     private static final int VIEW_DISTANCE = 32;
 
     private static final Class<?> TRACKED;
@@ -54,7 +54,7 @@ final class ShadowTracking {
         ServerChunkCache cache = Fields.allocate(ShadowChunkCache.class);
         Fields.set(cache, ServerChunkCache.class, "chunkMap", map);
         Fields.set(cache, ServerChunkCache.class, "level", level);
-        // Soulshale lights its own chunks: the light engine is a shell for Paper's relight call
+        // Hybrid lights its own chunks: the light engine is a shell for Paper's relight call
         // (starlight$serverRelightChunks, Axiom after an edit), which does nothing here.
         Fields.set(
                 cache,

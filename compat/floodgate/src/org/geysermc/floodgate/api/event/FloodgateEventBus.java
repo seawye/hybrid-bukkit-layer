@@ -5,7 +5,7 @@ import java.util.function.Consumer;
 import org.geysermc.event.subscribe.Subscriber;
 
 /**
- * Floodgate's event bus. Soulshale fires no Floodgate events (Bukkit events cover joins and quits), so
+ * Floodgate's event bus. Hybrid fires no Floodgate events (Bukkit events cover joins and quits), so
  * subscribing succeeds and the subscriber is never called.
  */
 public interface FloodgateEventBus {

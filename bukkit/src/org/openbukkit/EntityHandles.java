@@ -67,7 +67,7 @@ final class EntityHandles {
         return e instanceof OpenEntity || e instanceof OpenLivingEntity || e instanceof OpenMob;
     }
 
-    /** A plugin's Mojang entity became the mirror of a new entity of Soulshale's world ({@link NmsHost#adopted}). */
+    /** A plugin's Mojang entity became the mirror of a new entity of Hybrid's world ({@link NmsHost#adopted}). */
     static void adopted(net.minecraft.world.entity.Entity e) {
         if (e.getClass().getClassLoader() == net.minecraft.world.entity.Entity.class.getClassLoader()) {
             return; // Mojang's own class: the layer's object

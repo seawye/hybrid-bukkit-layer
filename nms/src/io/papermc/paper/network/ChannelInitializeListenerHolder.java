@@ -8,7 +8,7 @@ import java.util.Map;
 import net.kyori.adventure.key.Key;
 
 /**
- * Paper's registry of {@link ChannelInitializeListener}s by key. Soulshale calls them for the
+ * Paper's registry of {@link ChannelInitializeListener}s by key. Hybrid calls them for the
  * channel of every connection while the network is tapped ({@code org.openbukkit.nms.Taps}); a
  * registered listener starts the tap. Listeners run in the order they were added.
  */

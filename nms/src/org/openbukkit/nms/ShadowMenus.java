@@ -28,10 +28,10 @@ import net.minecraft.world.inventory.ContainerInput;
  * Menus that plugins run themselves: a plugin opened one of Mojang's menus (often its own
  * {@code AbstractContainerMenu} subclass, as InvSee++) for a player mirror, whose connection
  * told the client ({@code ClientboundOpenScreenPacket}). The client's packets for that screen
- * then belong to Mojang's menu, not to Soulshale: the layer hands them over on the network
- * thread ({@link #received}, Soulshale drops them), and at the start of the next tick they run
+ * then belong to Mojang's menu, not to Hybrid: the layer hands them over on the network
+ * thread ({@link #received}, Hybrid drops them), and at the start of the next tick they run
  * through Mojang's own handlers with Bukkit's click and close events, between syncs of the
- * players' inventories with Soulshale ({@link ShadowInventories}). Every tick the open menus
+ * players' inventories with Hybrid ({@link ShadowInventories}). Every tick the open menus
  * send their changes to the client, as {@code ServerPlayer.tick} does.
  */
 final class ShadowMenus {

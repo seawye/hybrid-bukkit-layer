@@ -40,7 +40,7 @@ final class VDatapacks implements DatapackManager {
 
     /** The world's {@code datapacks} folder: the server's, else the main world's by {@code level-name}. */
     static Path folder() {
-        String dir = Native.readString(buf -> org.openbukkit.abi.SoulData.data_pack_dir(Native.plugin, buf));
+        String dir = Native.readString(buf -> org.openbukkit.abi.HybridData.data_pack_dir(Native.plugin, buf));
         if (dir != null && !dir.isEmpty()) {
             return Path.of(dir);
         }
@@ -51,7 +51,7 @@ final class VDatapacks implements DatapackManager {
 
     /** The selected packs in load order. */
     static List<String> selected() {
-        return Ctx.strings(sink -> SoulData.data_packs(Native.plugin, sink), "selected data packs");
+        return Ctx.strings(sink -> HybridData.data_packs(Native.plugin, sink), "selected data packs");
     }
 
     @Override
@@ -100,7 +100,7 @@ final class VDatapacks implements DatapackManager {
                         try {
                             out.add(of("file/" + name, PluginPacks.title(p, name), meta, source));
                         } catch (IllegalArgumentException | IllegalStateException e) {
-                            Native.log(SoulCore.log_level.WARN, "Invalid data pack metadata at " + p + ": " + e);
+                            Native.log(HybridCore.log_level.WARN, "Invalid data pack metadata at " + p + ": " + e);
                         }
                     }
                 }
@@ -149,7 +149,7 @@ final class VDatapacks implements DatapackManager {
                 }
             }
         } catch (java.util.zip.ZipException | RuntimeException e) {
-            Native.log(SoulCore.log_level.WARN, "Invalid data pack metadata at " + pack + ": " + e);
+            Native.log(HybridCore.log_level.WARN, "Invalid data pack metadata at " + pack + ": " + e);
             return null;
         } catch (IOException e) {
             throw new IllegalStateException("Cannot read data pack " + pack, e);

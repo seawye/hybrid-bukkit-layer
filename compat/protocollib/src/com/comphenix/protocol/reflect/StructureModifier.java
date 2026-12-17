@@ -7,7 +7,7 @@ import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 /**
- * The fields of one type of a packet, in the order of the Vanilla packet class. On Soulshale a
+ * The fields of one type of a packet, in the order of the Vanilla packet class. On Hybrid a
  * packet is decoded from its wire format into a list of typed fields; a modifier reads and writes
  * the ones of its type and marks the packet changed, so it is encoded again.
  */
@@ -75,7 +75,7 @@ public class StructureModifier<T> {
         return (T) value;
     }
 
-    /** A Java field with the type of the field at {@code index} (Soulshale's packets have none of their own). */
+    /** A Java field with the type of the field at {@code index} (Hybrid's packets have none of their own). */
     public java.lang.reflect.Field getField(int index) {
         return org.openbukkit.compat.protocollib.FieldTypes.of(fields.kind(slot(index)));
     }
@@ -112,7 +112,7 @@ public class StructureModifier<T> {
         return write(index, select.apply(read(index)));
     }
 
-    /** Soulshale: fields always hold a value; nothing to fill in. */
+    /** Hybrid: fields always hold a value; nothing to fill in. */
     public StructureModifier<T> writeDefaults() throws FieldAccessException {
         return this;
     }

@@ -7,7 +7,7 @@ import java.util.UUID;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Entity metadata types. On Soulshale only the serializer registry is used: metadata travels as
+ * Entity metadata types. On Hybrid only the serializer registry is used: metadata travels as
  * {@link WrappedDataValue} lists ({@code ENTITY_METADATA}); a whole data watcher is not available.
  */
 public class WrappedDataWatcher {
@@ -88,7 +88,7 @@ public class WrappedDataWatcher {
             BY_ID[id] = new Serializer(type, id, optional);
         }
 
-        /** The serializer of a network id; null for one Soulshale does not decode. */
+        /** The serializer of a network id; null for one Hybrid does not decode. */
         public static Serializer byId(int id) {
             return id >= 0 && id < BY_ID.length ? BY_ID[id] : null;
         }

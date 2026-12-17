@@ -25,8 +25,8 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulEntities;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridEntities;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -230,7 +230,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         int key = Api.key(attribute.getKey().toString());
         java.util.function.IntSupplier register = () -> {
             var s = Native.scratch();
-            return SoulEntities.register_attribute(Ctx.current(), s.uuid(getUniqueId()), key, s.alloc(4));
+            return HybridEntities.register_attribute(Ctx.current(), s.uuid(getUniqueId()), key, s.alloc(4));
         };
         if (this instanceof VEntityBase base) {
             base.write(register, "Attributable.registerAttribute");
@@ -245,14 +245,14 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     @Override
     default int getNoDamageTicks() {
         return this instanceof VEntity v && VEntityKinds.detached(this) == null
-                ? (int) v.prop(SoulEntities.prop.NO_DAMAGE_TICKS, 0)
+                ? (int) v.prop(HybridEntities.prop.NO_DAMAGE_TICKS, 0)
                 : VEntityKinds.integer(this, "invulnerable_time", 0);
     }
 
     @Override
     default void setNoDamageTicks(int ticks) {
         if (this instanceof VEntity v && VEntityKinds.detached(this) == null) {
-            v.setProp(SoulEntities.prop.NO_DAMAGE_TICKS, ticks, "LivingEntity.setNoDamageTicks");
+            v.setProp(HybridEntities.prop.NO_DAMAGE_TICKS, ticks, "LivingEntity.setNoDamageTicks");
         } else {
             VEntityKinds.merge(this, "invulnerable_time", ticks);
         }
@@ -260,19 +260,19 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
 
     @Override
     default boolean isGliding() {
-        double gliding = VEntityProps.get(this, SoulEntities.prop.GLIDING, -1);
+        double gliding = VEntityProps.get(this, HybridEntities.prop.GLIDING, -1);
         return gliding < 0 ? VEntityKinds.bool(this, "FallFlying") : gliding != 0;
     }
 
     /** Gliding until the next tick ends it, unless the entity can glide (an elytra), as in Vanilla. */
     @Override
     default void setGliding(boolean gliding) {
-        VEntityProps.set(this, SoulEntities.prop.GLIDING, gliding ? 1 : 0, "LivingEntity.setGliding");
+        VEntityProps.set(this, HybridEntities.prop.GLIDING, gliding ? 1 : 0, "LivingEntity.setGliding");
     }
 
     @Override
     default boolean isSwimming() {
-        double swimming = VEntityProps.get(this, SoulEntities.prop.SWIMMING, -1);
+        double swimming = VEntityProps.get(this, HybridEntities.prop.SWIMMING, -1);
         return swimming < 0 ? getPose() == org.bukkit.entity.Pose.SWIMMING : swimming != 0;
     }
 
@@ -282,7 +282,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         if (!ApiEvents.swim(this, isSwimming(), swimming)) {
             return;
         }
-        VEntityProps.set(this, SoulEntities.prop.SWIMMING, swimming ? 1 : 0, "LivingEntity.setSwimming");
+        VEntityProps.set(this, HybridEntities.prop.SWIMMING, swimming ? 1 : 0, "LivingEntity.setSwimming");
     }
 
     @Override
@@ -458,10 +458,10 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     @Override
     default void setKiller(Player killer) {
         VEntityTraits.need("LivingEntity.setKiller");
-        MemorySegment rec = VEntityGameActs.record(SoulCore.value_tag.UUID);
+        MemorySegment rec = VEntityGameActs.record(HybridCore.value_tag.UUID);
         if (killer != null) {
             MemorySegment.copy(
-                    Native.scratchKept().uuid(killer.getUniqueId()), 0, rec, SoulCore.Value.uuid, SoulCore.Uuid.SIZE);
+                    Native.scratchKept().uuid(killer.getUniqueId()), 0, rec, HybridCore.Value.uuid, HybridCore.Uuid.SIZE);
         }
         VEntityGameActs.set(this, VEntityTraits.KILLER, rec, "LivingEntity.setKiller");
     }
@@ -501,7 +501,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
             var s = Native.scratch();
             MemorySegment out = s.alloc(8);
             Ctx.check(
-                    org.openbukkit.abi.SoulItems.damage_item(Native.plugin, handle, amount, infinite ? 1 : 0, out),
+                    org.openbukkit.abi.HybridItems.damage_item(Native.plugin, handle, amount, infinite ? 1 : 0, out),
                     "LivingEntity.damageItemStack");
             return VItemStack.fromSnbt(Api.take(out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0)));
         } finally {
@@ -660,17 +660,17 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     /** Vanilla's {@code lastHurt}: within the no-damage ticks a hit counts only by what it deals above it. */
     @Override
     default double getLastDamage() {
-        return VEntityProps.get(this, SoulEntities.prop.LAST_DAMAGE, 0);
+        return VEntityProps.get(this, HybridEntities.prop.LAST_DAMAGE, 0);
     }
 
     @Override
     default void setLastDamage(double damage) {
         if (this instanceof VPlayer p) {
-            p.set(SoulEntities.prop.LAST_DAMAGE, damage);
+            p.set(HybridEntities.prop.LAST_DAMAGE, damage);
             return;
         }
         Native.scratch();
-        Ctx.check(Api.setProp(getUniqueId(), SoulEntities.prop.LAST_DAMAGE, damage), "LivingEntity.setLastDamage");
+        Ctx.check(Api.setProp(getUniqueId(), HybridEntities.prop.LAST_DAMAGE, damage), "LivingEntity.setLastDamage");
     }
 
     /** Vanilla's {@code yBodyRot}; a player's client turns its own body. */
@@ -682,7 +682,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         }
         return (float) VEntityProps.get(
                 this,
-                SoulEntities.prop.BODY_YAW,
+                HybridEntities.prop.BODY_YAW,
                 this instanceof VPlayer ? getLocation().getYaw() : 0);
     }
 
@@ -690,10 +690,10 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     default void setBodyYaw(float yaw) {
         if (this instanceof org.bukkit.entity.ArmorStand && this instanceof VEntity v) {
             // Vanilla's armor stand turns its head instead: its body follows its yaw
-            v.setProp(SoulEntities.prop.HEAD_YAW, yaw, "LivingEntity.setBodyYaw");
+            v.setProp(HybridEntities.prop.HEAD_YAW, yaw, "LivingEntity.setBodyYaw");
             return;
         }
-        VEntityProps.set(this, SoulEntities.prop.BODY_YAW, yaw, "LivingEntity.setBodyYaw");
+        VEntityProps.set(this, HybridEntities.prop.BODY_YAW, yaw, "LivingEntity.setBodyYaw");
     }
 
     /** Vanilla's {@code knockback}: lessened by the knockback resistance, away from the given direction. */
@@ -735,7 +735,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
             }
             NativeProps.act(
                     this,
-                    org.openbukkit.abi.SoulEntities.entity_action.PLAYER_ATTACK,
+                    org.openbukkit.abi.HybridEntities.entity_action.PLAYER_ATTACK,
                     0,
                     target.getUniqueId(),
                     null,

@@ -30,7 +30,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 /**
  * Measurement plugin of the behaviour comparison (scripts/behave-test.sh): the same on Paper and on
- * Soulshale, it records every event ({@link Recorder}), calls the API by reflection ({@link Fuzz})
+ * Hybrid, it records every event ({@link Recorder}), calls the API by reflection ({@link Fuzz})
  * and reports the state of a test area ({@link Fixture}). Driven by the console command
  * {@code ssbehave <id> <command> [args]}; each answer is one JSON line {@code {"id", "result"}} in
  * {@code out.jsonl} of the data folder. Commands: {@code begin}, {@code end} (the events since

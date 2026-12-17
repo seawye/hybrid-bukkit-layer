@@ -29,25 +29,25 @@ public abstract class VServerExtra implements Server, VServerPaper {
 
     protected VServerExtra() {}
 
-    /** The server's tick statistics ({@code SoulServer.ServerStats}). */
+    /** The server's tick statistics ({@code HybridServer.ServerStats}). */
     static MemorySegment stats() {
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SoulServer.ServerStats.SIZE);
-        out.set(JAVA_INT, SoulServer.ServerStats.size, (int) SoulServer.ServerStats.SIZE);
-        Ctx.check(SoulServer.stats(Native.plugin, out), "server statistics");
+        MemorySegment out = s.alloc(HybridServer.ServerStats.SIZE);
+        out.set(JAVA_INT, HybridServer.ServerStats.size, (int) HybridServer.ServerStats.SIZE);
+        Ctx.check(HybridServer.stats(Native.plugin, out), "server statistics");
         return out;
     }
 
     /** Ticks per second; the server measures the last 100 ticks, so all three averages are that value. */
     @Override
     public double[] getTPS() {
-        double tps = stats().get(JAVA_DOUBLE, SoulServer.ServerStats.tps);
+        double tps = stats().get(JAVA_DOUBLE, HybridServer.ServerStats.tps);
         return new double[] {tps, tps, tps};
     }
 
     @Override
     public double getAverageTickTime() {
-        return stats().get(JAVA_DOUBLE, SoulServer.ServerStats.mspt);
+        return stats().get(JAVA_DOUBLE, HybridServer.ServerStats.mspt);
     }
 
     /** The last 100 tick times in nanoseconds; entry {@code tick % 100} is that tick's, as in Paper. */
@@ -56,7 +56,7 @@ public abstract class VServerExtra implements Server, VServerPaper {
         Native.scratch();
         long[] out = new long[100];
         int[] n = {0};
-        int status = Native.forEach(sink -> SoulServer.tick_times(Native.plugin, sink), item -> {
+        int status = Native.forEach(sink -> HybridServer.tick_times(Native.plugin, sink), item -> {
             if (n[0] < out.length) {
                 out[n[0]++] = item.reinterpret(8).get(JAVA_LONG, 0);
             }
@@ -85,12 +85,12 @@ public abstract class VServerExtra implements Server, VServerPaper {
     }
 
     static boolean serverFlag(int flag) {
-        return SoulServer.hostMinor() >= 7 && (VTickManager.state() & flag) != 0;
+        return HybridServer.hostMinor() >= 7 && (VTickManager.state() & flag) != 0;
     }
 
     @Override
     public boolean isPaused() {
-        return serverFlag(SoulServer.tick_flag.PAUSED);
+        return serverFlag(HybridServer.tick_flag.PAUSED);
     }
 
     // ----- Recipes (VRecipes): the server's recipe manager; the recipes plugins added come back as they added them.
@@ -104,7 +104,7 @@ public abstract class VServerExtra implements Server, VServerPaper {
         try {
             if (!VRecipes.add(recipe)) return false;
         } catch (VRecipes.Unsupported e) {
-            Native.log(SoulCore.log_level.WARN, "Recipe " + keyed.getKey() + " rejected: " + e.getMessage());
+            Native.log(HybridCore.log_level.WARN, "Recipe " + keyed.getKey() + " rejected: " + e.getMessage());
             return false;
         }
         recipes.put(keyed.getKey(), recipe);
@@ -219,7 +219,7 @@ public abstract class VServerExtra implements Server, VServerPaper {
     /** Every recipe goes, the data packs' too, until the next reload (Bukkit's). */
     @Override
     public synchronized void clearRecipes() {
-        Ctx.check(SoulRecipes.clear(Native.plugin), "Server.clearRecipes");
+        Ctx.check(HybridRecipes.clear(Native.plugin), "Server.clearRecipes");
         recipes.clear();
     }
 
@@ -263,7 +263,7 @@ public abstract class VServerExtra implements Server, VServerPaper {
 
         @Override
         public float getTickRate() {
-            return (float) stats().get(JAVA_DOUBLE, SoulServer.ServerStats.tick_rate);
+            return (float) stats().get(JAVA_DOUBLE, HybridServer.ServerStats.tick_rate);
         }
 
         @Override
@@ -281,42 +281,42 @@ public abstract class VServerExtra implements Server, VServerPaper {
 
         private static int state() {
             MemorySegment out = Native.scratch().alloc(4);
-            Ctx.check(SoulServer.tick_state(Native.plugin, out), "ServerTickManager");
+            Ctx.check(HybridServer.tick_state(Native.plugin, out), "ServerTickManager");
             return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0);
         }
 
         @Override
         public boolean isFrozen() {
-            return (state() & SoulServer.tick_flag.FROZEN) != 0;
+            return (state() & HybridServer.tick_flag.FROZEN) != 0;
         }
 
         /** The ticks {@code /tick step} still runs while frozen; 0 when not stepping. */
         @Override
         public int getFrozenTicksToRun() {
-            if (Native.table(SoulServer.NAME, SoulServer.MAJOR, 5).equals(MemorySegment.NULL)) {
+            if (Native.table(HybridServer.NAME, HybridServer.MAJOR, 5).equals(MemorySegment.NULL)) {
                 throw new UnsupportedOperationException(
                         "Open Bukkit Layer: getFrozenTicksToRun needs a newer server (server 1.5)");
             }
             MemorySegment out = Native.scratch().alloc(4);
-            Ctx.check(SoulServer.frozen_ticks_to_run(Native.plugin, out), "ServerTickManager.getFrozenTicksToRun");
+            Ctx.check(HybridServer.frozen_ticks_to_run(Native.plugin, out), "ServerTickManager.getFrozenTicksToRun");
             return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0);
         }
 
         @Override
         public boolean isSprinting() {
-            return (state() & SoulServer.tick_flag.SPRINTING) != 0;
+            return (state() & HybridServer.tick_flag.SPRINTING) != 0;
         }
 
         @Override
         public boolean isStepping() {
-            return (state() & SoulServer.tick_flag.STEPPING) != 0;
+            return (state() & HybridServer.tick_flag.STEPPING) != 0;
         }
 
         /** {@code TickRateManager.runsNormally}: not frozen, or stepping. */
         @Override
         public boolean isRunningNormally() {
             int st = state();
-            return (st & SoulServer.tick_flag.FROZEN) == 0 || (st & SoulServer.tick_flag.STEPPING) != 0;
+            return (st & HybridServer.tick_flag.FROZEN) == 0 || (st & HybridServer.tick_flag.STEPPING) != 0;
         }
 
         /** {@code isEntityFrozen}: while the game does not run normally, all but players and what they ride. */
@@ -339,7 +339,7 @@ public abstract class VServerExtra implements Server, VServerPaper {
         public boolean requestGameToSprint(int ticks) {
             if (ticks <= 0) throw new IllegalArgumentException("Sprint duration must be positive");
             MemorySegment out = Native.scratch().alloc(4);
-            Ctx.check(SoulServer.request_sprint(Native.plugin, ticks, out), "ServerTickManager.requestGameToSprint");
+            Ctx.check(HybridServer.request_sprint(Native.plugin, ticks, out), "ServerTickManager.requestGameToSprint");
             return out.get(JAVA_INT, 0) != 0;
         }
 
@@ -373,34 +373,34 @@ public abstract class VServerExtra implements Server, VServerPaper {
         } else {
             noPausing.add(plugin.getName());
         }
-        Ctx.check(SoulServer.set_pause_allowed(Native.plugin, noPausing.isEmpty() ? 1 : 0), "Server.allowPausing");
+        Ctx.check(HybridServer.set_pause_allowed(Native.plugin, noPausing.isEmpty() ? 1 : 0), "Server.allowPausing");
     }
 
     /** Saves every online player's data now. */
     @Override
     public void savePlayers() {
         if (!Ctx.mine()) throw new IllegalStateException("Server.savePlayers requires an exclusive callback");
-        if (SoulServer.hostMinor() < 9)
+        if (HybridServer.hostMinor() < 9)
             throw new UnsupportedOperationException("Server.savePlayers requires server 1.9");
-        Ctx.check(SoulServer.save_players_now(Ctx.current()), "Server.savePlayers");
+        Ctx.check(HybridServer.save_players_now(Ctx.current()), "Server.savePlayers");
     }
 
     @Override
     public void setWhitelistEnforced(boolean value) {
-        Ctx.check(SoulServer.set_whitelist_enforced(Native.plugin, value ? 1 : 0), "Server.setWhitelistEnforced");
+        Ctx.check(HybridServer.set_whitelist_enforced(Native.plugin, value ? 1 : 0), "Server.setWhitelistEnforced");
     }
 
     /** The spawn protection radius ({@code spawn-protection}), changed for this run. */
     @Override
     public void setSpawnRadius(int value) {
-        Ctx.check(SoulServer.set_spawn_protection(Native.plugin, value), "Server.setSpawnRadius");
+        Ctx.check(HybridServer.set_spawn_protection(Native.plugin, value), "Server.setSpawnRadius");
     }
 
     /** The world players respawn in without a bed or anchor (the dimension of the world spawn). */
     @Override
     public org.bukkit.World getRespawnWorld() {
-        MemorySegment out = Native.scratch().alloc(SoulCore.WorldHandle.SIZE);
-        Ctx.check(SoulServer.respawn_world(Native.plugin, out), "Server.getRespawnWorld");
+        MemorySegment out = Native.scratch().alloc(HybridCore.WorldHandle.SIZE);
+        Ctx.check(HybridServer.respawn_world(Native.plugin, out), "Server.getRespawnWorld");
         org.bukkit.World w = Events.world(out, 0);
         if (w == null) throw new IllegalStateException("Respawn world not loaded");
         return w;
@@ -444,13 +444,13 @@ public abstract class VServerExtra implements Server, VServerPaper {
         }
         MemorySegment out = Native.scratch().alloc(4);
         Ctx.check(
-                SoulMaps.create(
+                HybridMaps.create(
                         Native.plugin,
                         Api.key(((VWorld) world).dimensionKey()),
                         target.getBlockX(),
                         target.getBlockZ(),
                         2,
-                        SoulMaps.map_flag.TRACKING_POSITION | SoulMaps.map_flag.UNLIMITED_TRACKING,
+                        HybridMaps.map_flag.TRACKING_POSITION | HybridMaps.map_flag.UNLIMITED_TRACKING,
                         out),
                 "Server.createExplorerMap");
         int id = out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0);

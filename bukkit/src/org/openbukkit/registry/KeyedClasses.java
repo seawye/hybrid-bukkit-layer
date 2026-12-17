@@ -86,7 +86,7 @@ final class KeyedClasses {
         java.lang.foreign.MemorySegment entry = s.str(key.toString());
         try {
             String json =
-                    Native.readString(buf -> org.openbukkit.abi.SoulData.registry_entry(Native.plugin, r, entry, buf));
+                    Native.readString(buf -> org.openbukkit.abi.HybridData.registry_entry(Native.plugin, r, entry, buf));
             if (json != null && com.google.gson.JsonParser.parseString(json) instanceof com.google.gson.JsonObject o) {
                 return o;
             }
@@ -98,7 +98,7 @@ final class KeyedClasses {
 
     /** Whether the server gives the facts of built-in registry entries (data 1.5, asked once). */
     private static final class Builtin {
-        static final boolean ON = !Native.table(org.openbukkit.abi.SoulData.NAME, org.openbukkit.abi.SoulData.MAJOR, 5)
+        static final boolean ON = !Native.table(org.openbukkit.abi.HybridData.NAME, org.openbukkit.abi.HybridData.MAJOR, 5)
                 .equals(java.lang.foreign.MemorySegment.NULL);
     }
 
@@ -198,7 +198,7 @@ final class KeyedClasses {
                 java.lang.foreign.MemorySegment entry = s.str(key.toString());
                 try {
                     String json = Native.readString(
-                            buf -> org.openbukkit.abi.SoulData.registry_entry(Native.plugin, registry, entry, buf));
+                            buf -> org.openbukkit.abi.HybridData.registry_entry(Native.plugin, registry, entry, buf));
                     if (json != null
                             && com.google.gson.JsonParser.parseString(json) instanceof com.google.gson.JsonObject o) {
                         d = o;

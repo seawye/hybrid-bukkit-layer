@@ -1,5 +1,5 @@
 // A thin host for plugin libraries of the C plugin interface (the Open Bukkit Layer or any
-// other), on the ClangSharp bindings of soulshale.h (namespace OpenBukkit.Native).
+// other), on the ClangSharp bindings of hybrid.h (namespace OpenBukkit.Native).
 //
 // Memory: the root table and the interface tables live in native memory (Host.Table) and stay
 // valid until Host.Dispose; strings from the plugin are borrowed for the call and copied by
@@ -10,11 +10,11 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using OpenBukkit.Native;
-using static OpenBukkit.Native.SoulNative;
+using static OpenBukkit.Native.HybridNative;
 
 namespace OpenBukkit;
 
-/// <summary>The root table (SoulHostRoot) and the interface tables a host offers.</summary>
+/// <summary>The root table (HybridHostRoot) and the interface tables a host offers.</summary>
 public sealed unsafe class Host : IDisposable
 {
     public const ushort AbiMajor = 1;
@@ -30,7 +30,7 @@ public sealed unsafe class Host : IDisposable
     public Host(Action<uint, uint, string> log, ushort abiMinor = 0)
     {
         this.log = log;
-        Root = Table<SoulHostRoot>();
+        Root = Table<HybridHostRoot>();
         Root->abi_major = AbiMajor;
         Root->abi_minor = abiMinor;
         Root->@interface = &OnInterface;
@@ -38,7 +38,7 @@ public sealed unsafe class Host : IDisposable
         Root->last_error = &OnLastError;
     }
 
-    public SoulHostRoot* Root { get; }
+    public HybridHostRoot* Root { get; }
 
     /// <summary>A zeroed record in native memory with its leading <c>size</c> field set, freed by Dispose.</summary>
     public T* Table<T>()
@@ -52,7 +52,7 @@ public sealed unsafe class Host : IDisposable
 
     /// <summary>
     /// Offers an interface table under its name and major version. Every function the table
-    /// leaves null answers SOUL_STATUS_UNSUPPORTED.
+    /// leaves null answers HYBRID_STATUS_UNSUPPORTED.
     /// </summary>
     public void Provide(string name, ushort major, ushort minor, void* table)
     {
@@ -69,31 +69,31 @@ public sealed unsafe class Host : IDisposable
         tables[(name, major)] = ((nint)table, minor);
     }
 
-    /// <summary>Records this thread's last error for last_error and returns SOUL_STATUS_ERROR.</summary>
+    /// <summary>Records this thread's last error for last_error and returns HYBRID_STATUS_ERROR.</summary>
     public static int Fail(string message)
     {
         lastError = message;
-        return SOUL_STATUS_ERROR;
+        return HYBRID_STATUS_ERROR;
     }
 
-    /// <summary>Clears this thread's last error (last_error answers NOT_FOUND after a successful call) and returns SOUL_STATUS_OK.</summary>
+    /// <summary>Clears this thread's last error (last_error answers NOT_FOUND after a successful call) and returns HYBRID_STATUS_OK.</summary>
     public static int Ok()
     {
         lastError = null;
-        return SOUL_STATUS_OK;
+        return HYBRID_STATUS_OK;
     }
 
     /// <summary>Copies a string the plugin passed.</summary>
-    public static string Text(SoulStr s) => s.len == 0 ? string.Empty : Encoding.UTF8.GetString(s.ptr, checked((int)s.len));
+    public static string Text(HybridStr s) => s.len == 0 ? string.Empty : Encoding.UTF8.GetString(s.ptr, checked((int)s.len));
 
     /// <summary>
-    /// Writes a string result into the plugin's buffer and returns the call's status: SOUL_STATUS_OK
-    /// (see Ok), or SOUL_STATUS_BUFFER_TOO_SMALL with the needed length when it does not fit.
+    /// Writes a string result into the plugin's buffer and returns the call's status: HYBRID_STATUS_OK
+    /// (see Ok), or HYBRID_STATUS_BUFFER_TOO_SMALL with the needed length when it does not fit.
     /// </summary>
-    public static int WriteText(SoulStrBuf* output, string value)
+    public static int WriteText(HybridStrBuf* output, string value)
     {
         var status = Write(output, value);
-        if (status == SOUL_STATUS_OK)
+        if (status == HYBRID_STATUS_OK)
         {
             return Ok();
         }
@@ -102,17 +102,17 @@ public sealed unsafe class Host : IDisposable
         return status;
     }
 
-    private static int Write(SoulStrBuf* output, string value)
+    private static int Write(HybridStrBuf* output, string value)
     {
         var bytes = Encoding.UTF8.GetBytes(value);
         output->len = (nuint)bytes.Length;
         if ((nuint)bytes.Length > output->cap)
         {
-            return SOUL_STATUS_BUFFER_TOO_SMALL;
+            return HYBRID_STATUS_BUFFER_TOO_SMALL;
         }
 
         bytes.CopyTo(new Span<byte>(output->ptr, bytes.Length));
-        return SOUL_STATUS_OK;
+        return HYBRID_STATUS_OK;
     }
 
     // Stands in for every function a table leaves out. It ignores its arguments, which is safe
@@ -122,7 +122,7 @@ public sealed unsafe class Host : IDisposable
     private static int Unsupported()
     {
         lastError = "not implemented by this host";
-        return SOUL_STATUS_UNSUPPORTED;
+        return HYBRID_STATUS_UNSUPPORTED;
     }
 
     internal void Register(uint plugin) => Hosts[plugin] = this;
@@ -142,7 +142,7 @@ public sealed unsafe class Host : IDisposable
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void* OnInterface(uint plugin, SoulStr name, ushort major, ushort minMinor, ushort* minorOut)
+    private static void* OnInterface(uint plugin, HybridStr name, ushort major, ushort minMinor, ushort* minorOut)
     {
         if (!Hosts.TryGetValue(plugin, out var host) || !host.tables.TryGetValue((Text(name), major), out var t) || t.Minor < minMinor)
         {
@@ -158,7 +158,7 @@ public sealed unsafe class Host : IDisposable
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static void OnLog(uint plugin, uint level, SoulStr message)
+    private static void OnLog(uint plugin, uint level, HybridStr message)
     {
         if (Hosts.TryGetValue(plugin, out var host))
         {
@@ -167,20 +167,20 @@ public sealed unsafe class Host : IDisposable
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
-    private static int OnLastError(SoulStrBuf* output) => lastError is null ? SOUL_STATUS_NOT_FOUND : Write(output, lastError);
+    private static int OnLastError(HybridStrBuf* output) => lastError is null ? HYBRID_STATUS_NOT_FOUND : Write(output, lastError);
 }
 
-/// <summary>A loaded plugin library and its SoulPluginInfo.</summary>
+/// <summary>A loaded plugin library and its HybridPluginInfo.</summary>
 public sealed unsafe class Plugin
 {
-    private Plugin(SoulPluginInfo* info) => Info = info;
+    private Plugin(HybridPluginInfo* info) => Info = info;
 
-    public SoulPluginInfo* Info { get; }
+    public HybridPluginInfo* Info { get; }
 
-    /// <summary>Loads a plugin library and reads its SoulPluginInfo.</summary>
+    /// <summary>Loads a plugin library and reads its HybridPluginInfo.</summary>
     public static Plugin Open(string path)
     {
-        var entry = (delegate* unmanaged[Cdecl]<SoulPluginInfo*>)NativeLibrary.GetExport(NativeLibrary.Load(path), "soulshale_plugin_abi");
+        var entry = (delegate* unmanaged[Cdecl]<HybridPluginInfo*>)NativeLibrary.GetExport(NativeLibrary.Load(path), "hybrid_plugin_abi");
         var info = entry();
         if (info == null || info->abi_major != Host.AbiMajor)
         {
@@ -198,14 +198,14 @@ public sealed unsafe class Plugin
     }
 
     /// <summary>Runs the plugin's enable hook; ctx is the host's context of the callback.</summary>
-    public void Enable(SoulContext* ctx = null) => Check("enable", Info->enable(ctx));
+    public void Enable(HybridContext* ctx = null) => Check("enable", Info->enable(ctx));
 
     /// <summary>Runs the plugin's disable hook.</summary>
-    public void Disable(SoulContext* ctx = null) => Check("disable", Info->disable(ctx));
+    public void Disable(HybridContext* ctx = null) => Check("disable", Info->disable(ctx));
 
     private static void Check(string hook, int status)
     {
-        if (status != SOUL_STATUS_OK)
+        if (status != HYBRID_STATUS_OK)
         {
             throw new InvalidOperationException($"the plugin's {hook} failed with status {status}");
         }

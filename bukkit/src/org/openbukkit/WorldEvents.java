@@ -80,33 +80,33 @@ final class WorldEvents {
         for (var e : base) {
             m.put(e.getKey(), e.getValue());
         }
-        m.put("org/bukkit/event/block/BlockPlaceEvent", SoulEvents.event.BLOCK_PLACE);
-        m.put("org/bukkit/event/block/BlockMultiPlaceEvent", SoulEvents.event.BLOCK_PLACE);
-        m.put("org/bukkit/event/player/PlayerInteractEvent", SoulEvents.event.PLAYER_INTERACT);
-        m.put("org/bukkit/event/player/PlayerInteractEntityEvent", SoulEvents.event.PLAYER_INTERACT_ENTITY);
-        m.put("org/bukkit/event/player/PlayerInteractAtEntityEvent", SoulEvents.event.PLAYER_INTERACT_ENTITY);
-        m.put("org/bukkit/event/entity/EntityDamageEvent", SoulEvents.event.ENTITY_DAMAGE);
-        m.put("org/bukkit/event/entity/EntityDamageByEntityEvent", SoulEvents.event.ENTITY_DAMAGE);
-        m.put("org/bukkit/event/entity/PlayerDeathEvent", SoulEvents.event.PLAYER_DEATH);
-        m.put("org/bukkit/event/entity/EntityDeathEvent", SoulEvents.event.ENTITY_DROPS);
-        m.put("org/bukkit/event/entity/EntityExplodeEvent", SoulEvents.event.ENTITY_EXPLODE);
-        m.put("org/bukkit/event/block/BlockExplodeEvent", SoulEvents.event.ENTITY_EXPLODE);
-        m.put("org/bukkit/event/block/BlockPistonExtendEvent", SoulEvents.event.BLOCK_PISTON);
-        m.put("org/bukkit/event/block/BlockPistonRetractEvent", SoulEvents.event.BLOCK_PISTON);
-        m.put("org/bukkit/event/block/BlockFromToEvent", SoulEvents.event.BLOCK_FLUID_FLOW);
-        m.put("org/bukkit/event/entity/EntityTargetEvent", SoulEvents.event.ENTITY_TARGET);
-        m.put("org/bukkit/event/entity/EntityTargetLivingEntityEvent", SoulEvents.event.ENTITY_TARGET);
-        m.put("org/bukkit/event/entity/CreatureSpawnEvent", SoulEvents.event.ENTITY_SPAWN);
-        m.put("org/bukkit/event/entity/EntitySpawnEvent", SoulEvents.event.ENTITY_SPAWN);
-        m.put("org/bukkit/event/entity/ItemSpawnEvent", SoulEvents.event.ENTITY_SPAWN);
-        m.put("org/bukkit/event/player/PlayerMoveEvent", SoulEvents.event.PLAYER_MOVE);
-        m.put("org/bukkit/event/block/BlockIgniteEvent", SoulEvents.event.BLOCK_IGNITE);
-        m.put("org/bukkit/event/block/BlockBurnEvent", SoulEvents.event.BLOCK_BURN);
-        m.put("org/bukkit/event/inventory/InventoryOpenEvent", SoulEvents.event.INVENTORY_OPEN);
-        m.put("io/papermc/paper/event/block/BlockLockCheckEvent", SoulEvents.event.INVENTORY_OPEN);
-        m.put("org/bukkit/event/inventory/InventoryClickEvent", SoulEvents.event.INVENTORY_CLICK);
-        m.put("org/bukkit/event/inventory/InventoryDragEvent", SoulEvents.event.INVENTORY_DRAG);
-        m.put("org/bukkit/event/inventory/InventoryCloseEvent", SoulEvents.event.INVENTORY_CLOSE);
+        m.put("org/bukkit/event/block/BlockPlaceEvent", HybridEvents.event.BLOCK_PLACE);
+        m.put("org/bukkit/event/block/BlockMultiPlaceEvent", HybridEvents.event.BLOCK_PLACE);
+        m.put("org/bukkit/event/player/PlayerInteractEvent", HybridEvents.event.PLAYER_INTERACT);
+        m.put("org/bukkit/event/player/PlayerInteractEntityEvent", HybridEvents.event.PLAYER_INTERACT_ENTITY);
+        m.put("org/bukkit/event/player/PlayerInteractAtEntityEvent", HybridEvents.event.PLAYER_INTERACT_ENTITY);
+        m.put("org/bukkit/event/entity/EntityDamageEvent", HybridEvents.event.ENTITY_DAMAGE);
+        m.put("org/bukkit/event/entity/EntityDamageByEntityEvent", HybridEvents.event.ENTITY_DAMAGE);
+        m.put("org/bukkit/event/entity/PlayerDeathEvent", HybridEvents.event.PLAYER_DEATH);
+        m.put("org/bukkit/event/entity/EntityDeathEvent", HybridEvents.event.ENTITY_DROPS);
+        m.put("org/bukkit/event/entity/EntityExplodeEvent", HybridEvents.event.ENTITY_EXPLODE);
+        m.put("org/bukkit/event/block/BlockExplodeEvent", HybridEvents.event.ENTITY_EXPLODE);
+        m.put("org/bukkit/event/block/BlockPistonExtendEvent", HybridEvents.event.BLOCK_PISTON);
+        m.put("org/bukkit/event/block/BlockPistonRetractEvent", HybridEvents.event.BLOCK_PISTON);
+        m.put("org/bukkit/event/block/BlockFromToEvent", HybridEvents.event.BLOCK_FLUID_FLOW);
+        m.put("org/bukkit/event/entity/EntityTargetEvent", HybridEvents.event.ENTITY_TARGET);
+        m.put("org/bukkit/event/entity/EntityTargetLivingEntityEvent", HybridEvents.event.ENTITY_TARGET);
+        m.put("org/bukkit/event/entity/CreatureSpawnEvent", HybridEvents.event.ENTITY_SPAWN);
+        m.put("org/bukkit/event/entity/EntitySpawnEvent", HybridEvents.event.ENTITY_SPAWN);
+        m.put("org/bukkit/event/entity/ItemSpawnEvent", HybridEvents.event.ENTITY_SPAWN);
+        m.put("org/bukkit/event/player/PlayerMoveEvent", HybridEvents.event.PLAYER_MOVE);
+        m.put("org/bukkit/event/block/BlockIgniteEvent", HybridEvents.event.BLOCK_IGNITE);
+        m.put("org/bukkit/event/block/BlockBurnEvent", HybridEvents.event.BLOCK_BURN);
+        m.put("org/bukkit/event/inventory/InventoryOpenEvent", HybridEvents.event.INVENTORY_OPEN);
+        m.put("io/papermc/paper/event/block/BlockLockCheckEvent", HybridEvents.event.INVENTORY_OPEN);
+        m.put("org/bukkit/event/inventory/InventoryClickEvent", HybridEvents.event.INVENTORY_CLICK);
+        m.put("org/bukkit/event/inventory/InventoryDragEvent", HybridEvents.event.INVENTORY_DRAG);
+        m.put("org/bukkit/event/inventory/InventoryCloseEvent", HybridEvents.event.INVENTORY_CLOSE);
         EventStates.kinds(m);
         return Map.copyOf(m);
     }
@@ -115,71 +115,71 @@ final class WorldEvents {
     static void implied(java.util.Set<Integer> kinds) {
         EventStates.implied(kinds);
         // PreCreatureSpawnEvent of spawn eggs comes with the spawn event.
-        if (kinds.contains(SoulEvents.event.PRE_CREATURE_SPAWN)) {
-            kinds.add(SoulEvents.event.ENTITY_SPAWN);
+        if (kinds.contains(HybridEvents.event.PRE_CREATURE_SPAWN)) {
+            kinds.add(HybridEvents.event.ENTITY_SPAWN);
         }
         // AsyncChatCommandDecorateEvent decorates the console's chat commands too.
-        if (kinds.contains(SoulEvents.event.PLAYER_COMMAND)) {
-            kinds.add(SoulEvents.event.SERVER_COMMAND);
+        if (kinds.contains(HybridEvents.event.PLAYER_COMMAND)) {
+            kinds.add(HybridEvents.event.SERVER_COMMAND);
         }
         // PlayerPickupArrowEvent shares the handler list of PlayerPickupItemEvent (the item kind).
-        if (kinds.contains(SoulEvents.event.ENTITY_PICKUP_ITEM)) {
-            kinds.add(SoulEvents.event.PLAYER_PICKUP_ARROW);
+        if (kinds.contains(HybridEvents.event.ENTITY_PICKUP_ITEM)) {
+            kinds.add(HybridEvents.event.PLAYER_PICKUP_ARROW);
         }
         // PlayerPickBlockEvent and PlayerPickEntityEvent share PlayerPickItemEvent's handler list.
-        if (kinds.contains(SoulEvents.event.PLAYER_PICK_BLOCK) || kinds.contains(SoulEvents.event.PLAYER_PICK_ENTITY)) {
-            kinds.add(SoulEvents.event.PLAYER_PICK_BLOCK);
-            kinds.add(SoulEvents.event.PLAYER_PICK_ENTITY);
+        if (kinds.contains(HybridEvents.event.PLAYER_PICK_BLOCK) || kinds.contains(HybridEvents.event.PLAYER_PICK_ENTITY)) {
+            kinds.add(HybridEvents.event.PLAYER_PICK_BLOCK);
+            kinds.add(HybridEvents.event.PLAYER_PICK_ENTITY);
         }
         // PlayerLaunchProjectileEvent takes the stack of the throw before the launch.
-        if (kinds.contains(SoulEvents.event.PROJECTILE_LAUNCH)) {
-            kinds.add(SoulEvents.event.PLAYER_LAUNCH_PROJECTILE);
-            kinds.add(SoulEvents.event.ENTITY_SPAWN);
+        if (kinds.contains(HybridEvents.event.PROJECTILE_LAUNCH)) {
+            kinds.add(HybridEvents.event.PLAYER_LAUNCH_PROJECTILE);
+            kinds.add(HybridEvents.event.ENTITY_SPAWN);
         }
-        if (kinds.contains(SoulEvents.event.INVENTORY_CLICK)
-                || kinds.contains(SoulEvents.event.INVENTORY_DRAG)
-                || kinds.contains(SoulEvents.event.INVENTORY_OPEN)
-                || kinds.contains(SoulEvents.event.INVENTORY_CLOSE)) {
-            kinds.add(SoulEvents.event.INVENTORY_OPEN);
-            kinds.add(SoulEvents.event.INVENTORY_CLOSE);
-            kinds.add(SoulEvents.event.INVENTORY_CLICK);
+        if (kinds.contains(HybridEvents.event.INVENTORY_CLICK)
+                || kinds.contains(HybridEvents.event.INVENTORY_DRAG)
+                || kinds.contains(HybridEvents.event.INVENTORY_OPEN)
+                || kinds.contains(HybridEvents.event.INVENTORY_CLOSE)) {
+            kinds.add(HybridEvents.event.INVENTORY_OPEN);
+            kinds.add(HybridEvents.event.INVENTORY_CLOSE);
+            kinds.add(HybridEvents.event.INVENTORY_CLICK);
         }
         // Death events: a player's death (message, inventory) comes before its drops; the
         // listeners of both share one handler list.
-        if (kinds.contains(SoulEvents.event.PLAYER_DEATH) || kinds.contains(SoulEvents.event.ENTITY_DROPS)) {
-            kinds.add(SoulEvents.event.PLAYER_DEATH);
-            kinds.add(SoulEvents.event.ENTITY_DROPS);
+        if (kinds.contains(HybridEvents.event.PLAYER_DEATH) || kinds.contains(HybridEvents.event.ENTITY_DROPS)) {
+            kinds.add(HybridEvents.event.PLAYER_DEATH);
+            kinds.add(HybridEvents.event.ENTITY_DROPS);
         }
     }
 
     static Events.State create(int kind, MemorySegment header) {
         return switch (kind) {
-            case SoulEvents.event.BLOCK_PLACE -> Place.of(header.reinterpret(SoulEvents.PlayerBlockEvent.SIZE));
-            case SoulEvents.event.PLAYER_INTERACT -> Interact.of(header.reinterpret(SoulEvents.InteractEvent.SIZE));
-            case SoulEvents.event.ENTITY_DAMAGE ->
+            case HybridEvents.event.BLOCK_PLACE -> Place.of(header.reinterpret(HybridEvents.PlayerBlockEvent.SIZE));
+            case HybridEvents.event.PLAYER_INTERACT -> Interact.of(header.reinterpret(HybridEvents.InteractEvent.SIZE));
+            case HybridEvents.event.ENTITY_DAMAGE ->
                 Damage.of(header.reinterpret(
                         NativeProps.hasEvents21()
-                                ? SoulEvents.EntityDamageEvent.SIZE
-                                : SoulEvents.EntityDamageEvent.protection));
-            case SoulEvents.event.PLAYER_DEATH -> PlayerDeath.of(header.reinterpret(SoulEvents.PlayerDeathEvent.SIZE));
-            case SoulEvents.event.ENTITY_DROPS -> Drops.of(header.reinterpret(SoulEvents.EntityDropsEvent.SIZE));
-            case SoulEvents.event.ENTITY_EXPLODE -> Explode.of(header.reinterpret(SoulEvents.ExplodeEvent.SIZE));
-            case SoulEvents.event.BLOCK_PISTON -> Piston.of(header.reinterpret(SoulEvents.PistonEvent.SIZE));
-            case SoulEvents.event.BLOCK_FLUID_FLOW -> Simple.flow(header.reinterpret(SoulEvents.FluidFlowEvent.SIZE));
-            case SoulEvents.event.ENTITY_SPAWN -> Spawn.of(header.reinterpret(SoulEvents.EntitySpawnEvent.SIZE));
-            case SoulEvents.event.ENTITY_TARGET -> Target.of(header.reinterpret(SoulEvents.EntityTargetEvent.SIZE));
-            case SoulEvents.event.PLAYER_INTERACT_ENTITY ->
-                InteractEntity.of(header.reinterpret(SoulEvents.InteractEntityEvent.SIZE));
-            case SoulEvents.event.PLAYER_MOVE -> Move.of(header.reinterpret(SoulEvents.PlayerMoveEvent.SIZE));
-            case SoulEvents.event.BLOCK_IGNITE -> Simple.ignite(header.reinterpret(SoulEvents.IgniteEvent.SIZE));
-            case SoulEvents.event.BLOCK_BURN -> Simple.burn(header.reinterpret(SoulEvents.BlockChangeEvent.SIZE));
-            case SoulEvents.event.INVENTORY_OPEN ->
-                MenuStates.MenuOpen.of(header.reinterpret(SoulEvents.MenuEvent.SIZE));
-            case SoulEvents.event.INVENTORY_CLICK ->
-                MenuStates.Click.of(header.reinterpret(SoulEvents.ClickEvent.SIZE));
-            case SoulEvents.event.INVENTORY_DRAG -> MenuStates.Drag.of(header.reinterpret(SoulEvents.DragEvent.SIZE));
-            case SoulEvents.event.INVENTORY_CLOSE ->
-                MenuStates.MenuClose.of(header.reinterpret(SoulEvents.MenuEvent.SIZE));
+                                ? HybridEvents.EntityDamageEvent.SIZE
+                                : HybridEvents.EntityDamageEvent.protection));
+            case HybridEvents.event.PLAYER_DEATH -> PlayerDeath.of(header.reinterpret(HybridEvents.PlayerDeathEvent.SIZE));
+            case HybridEvents.event.ENTITY_DROPS -> Drops.of(header.reinterpret(HybridEvents.EntityDropsEvent.SIZE));
+            case HybridEvents.event.ENTITY_EXPLODE -> Explode.of(header.reinterpret(HybridEvents.ExplodeEvent.SIZE));
+            case HybridEvents.event.BLOCK_PISTON -> Piston.of(header.reinterpret(HybridEvents.PistonEvent.SIZE));
+            case HybridEvents.event.BLOCK_FLUID_FLOW -> Simple.flow(header.reinterpret(HybridEvents.FluidFlowEvent.SIZE));
+            case HybridEvents.event.ENTITY_SPAWN -> Spawn.of(header.reinterpret(HybridEvents.EntitySpawnEvent.SIZE));
+            case HybridEvents.event.ENTITY_TARGET -> Target.of(header.reinterpret(HybridEvents.EntityTargetEvent.SIZE));
+            case HybridEvents.event.PLAYER_INTERACT_ENTITY ->
+                InteractEntity.of(header.reinterpret(HybridEvents.InteractEntityEvent.SIZE));
+            case HybridEvents.event.PLAYER_MOVE -> Move.of(header.reinterpret(HybridEvents.PlayerMoveEvent.SIZE));
+            case HybridEvents.event.BLOCK_IGNITE -> Simple.ignite(header.reinterpret(HybridEvents.IgniteEvent.SIZE));
+            case HybridEvents.event.BLOCK_BURN -> Simple.burn(header.reinterpret(HybridEvents.BlockChangeEvent.SIZE));
+            case HybridEvents.event.INVENTORY_OPEN ->
+                MenuStates.MenuOpen.of(header.reinterpret(HybridEvents.MenuEvent.SIZE));
+            case HybridEvents.event.INVENTORY_CLICK ->
+                MenuStates.Click.of(header.reinterpret(HybridEvents.ClickEvent.SIZE));
+            case HybridEvents.event.INVENTORY_DRAG -> MenuStates.Drag.of(header.reinterpret(HybridEvents.DragEvent.SIZE));
+            case HybridEvents.event.INVENTORY_CLOSE ->
+                MenuStates.MenuClose.of(header.reinterpret(HybridEvents.MenuEvent.SIZE));
             default -> EventStates.create(kind, header);
         };
     }
@@ -188,15 +188,15 @@ final class WorldEvents {
 
     /** The world of the current context (the event's world); null outside a world. */
     static VWorld contextWorld() {
-        MemorySegment owner = Native.scratchKept().alloc(SoulCore.Owner.SIZE);
-        if (SoulScheduler.current(Ctx.current(), owner) != SoulCore.status.OK) {
+        MemorySegment owner = Native.scratchKept().alloc(HybridCore.Owner.SIZE);
+        if (HybridScheduler.current(Ctx.current(), owner) != HybridCore.status.OK) {
             return null;
         }
-        int kind = owner.get(JAVA_INT, SoulCore.Owner.kind);
-        if (kind != SoulCore.owner.WORLD && kind != SoulCore.owner.REGION && kind != SoulCore.owner.ENTITY) {
+        int kind = owner.get(JAVA_INT, HybridCore.Owner.kind);
+        if (kind != HybridCore.owner.WORLD && kind != HybridCore.owner.REGION && kind != HybridCore.owner.ENTITY) {
             return null;
         }
-        return world(owner, SoulCore.Owner.world);
+        return world(owner, HybridCore.Owner.world);
     }
 
     /** The name of a {@code Key} field, e.g. {@code minecraft:zombie}; empty for none. */
@@ -212,22 +212,22 @@ final class WorldEvents {
 
     /** The entries of an {@code Items} field: its address, sized for {@code count} entries of {@code size} bytes. */
     static MemorySegment items(MemorySegment e, long offset, long size) {
-        long len = e.get(JAVA_LONG, offset + SoulCore.Items.len);
+        long len = e.get(JAVA_LONG, offset + HybridCore.Items.len);
         return len == 0
                 ? MemorySegment.NULL
-                : e.get(ADDRESS, offset + SoulCore.Items.ptr).reinterpret(len * size);
+                : e.get(ADDRESS, offset + HybridCore.Items.ptr).reinterpret(len * size);
     }
 
     /** The number of entries of an {@code Items} field. */
     static int count(MemorySegment e, long offset) {
-        return (int) e.get(JAVA_LONG, offset + SoulCore.Items.len);
+        return (int) e.get(JAVA_LONG, offset + HybridCore.Items.len);
     }
 
     static int[] pos(MemorySegment e, long offset) {
         return new int[] {
-            e.get(JAVA_INT, offset + SoulCore.BlockPos.x),
-            e.get(JAVA_INT, offset + SoulCore.BlockPos.y),
-            e.get(JAVA_INT, offset + SoulCore.BlockPos.z)
+            e.get(JAVA_INT, offset + HybridCore.BlockPos.x),
+            e.get(JAVA_INT, offset + HybridCore.BlockPos.y),
+            e.get(JAVA_INT, offset + HybridCore.BlockPos.z)
         };
     }
 
@@ -275,9 +275,9 @@ final class WorldEvents {
     static List<Block> blocks(VWorld w, MemorySegment e, long offset) {
         int n = count(e, offset);
         List<Block> out = new ArrayList<>(n);
-        MemorySegment list = items(e, offset, SoulCore.BlockPos.SIZE);
+        MemorySegment list = items(e, offset, HybridCore.BlockPos.SIZE);
         for (int i = 0; i < n; i++) {
-            out.add(block(w, pos(list, i * SoulCore.BlockPos.SIZE)));
+            out.add(block(w, pos(list, i * HybridCore.BlockPos.SIZE)));
         }
         return out;
     }
@@ -321,13 +321,13 @@ final class WorldEvents {
         }
 
         static Place of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, SoulEvents.PlayerBlockEvent.player));
-            VWorld w = world(e, SoulEvents.PlayerBlockEvent.world);
+            VPlayer player = Layer.server.players.get(uuid(e, HybridEvents.PlayerBlockEvent.player));
+            VWorld w = world(e, HybridEvents.PlayerBlockEvent.world);
             if (player == null || w == null || !Events.listens(BlockPlaceEvent.class)) {
                 return null;
             }
-            int[] p = pos(e, SoulEvents.PlayerBlockEvent.pos);
-            int placed = e.get(JAVA_INT, SoulEvents.PlayerBlockEvent.state);
+            int[] p = pos(e, HybridEvents.PlayerBlockEvent.pos);
+            int placed = e.get(JAVA_INT, HybridEvents.PlayerBlockEvent.state);
             int now = NativeAccess.state(w, p[0], p[1], p[2]);
             Block block = VBlock.withState(w, p[0], p[1], p[2], Math.max(placed, 0));
             BlockState replaced = VBlockState.create(w, p[0], p[1], p[2], Math.max(now, 0));
@@ -335,11 +335,11 @@ final class WorldEvents {
             Block against;
             EquipmentSlot slot;
             if (ProtectionEvents.SUPPORTED) {
-                // The item, hand and clicked block of the placement (soulshale.events 1.10).
-                hand = stack(e, SoulEvents.PlayerBlockEvent.item);
-                int[] a = pos(e, SoulEvents.PlayerBlockEvent.against);
+                // The item, hand and clicked block of the placement (hybrid.events 1.10).
+                hand = stack(e, HybridEvents.PlayerBlockEvent.item);
+                int[] a = pos(e, HybridEvents.PlayerBlockEvent.against);
                 against = block(w, a);
-                slot = e.get(JAVA_INT, SoulEvents.PlayerBlockEvent.hand) == 1
+                slot = e.get(JAVA_INT, HybridEvents.PlayerBlockEvent.hand) == 1
                         ? EquipmentSlot.OFF_HAND
                         : EquipmentSlot.HAND;
             } else {
@@ -386,18 +386,18 @@ final class WorldEvents {
 
     /** Where on the block the cursor of a use is (Bukkit's {@code getClickedPosition}); null for none (or before events 1.11). */
     private static org.bukkit.util.Vector cursor(MemorySegment e) {
-        if (Integer.toUnsignedLong(e.get(JAVA_INT, SoulCore.EventHeader.size)) < SoulEvents.InteractEvent.SIZE) {
+        if (Integer.toUnsignedLong(e.get(JAVA_INT, HybridCore.EventHeader.size)) < HybridEvents.InteractEvent.SIZE) {
             return null;
         }
-        MemorySegment r = e.reinterpret(SoulEvents.InteractEvent.SIZE);
-        if (r.get(JAVA_INT, SoulEvents.InteractEvent.has_cursor) == 0) {
+        MemorySegment r = e.reinterpret(HybridEvents.InteractEvent.SIZE);
+        if (r.get(JAVA_INT, HybridEvents.InteractEvent.has_cursor) == 0) {
             return null;
         }
-        long at = SoulEvents.InteractEvent.cursor;
+        long at = HybridEvents.InteractEvent.cursor;
         return new org.bukkit.util.Vector(
-                r.get(JAVA_DOUBLE, at + SoulCore.Vec3.x),
-                r.get(JAVA_DOUBLE, at + SoulCore.Vec3.y),
-                r.get(JAVA_DOUBLE, at + SoulCore.Vec3.z));
+                r.get(JAVA_DOUBLE, at + HybridCore.Vec3.x),
+                r.get(JAVA_DOUBLE, at + HybridCore.Vec3.y),
+                r.get(JAVA_DOUBLE, at + HybridCore.Vec3.z));
     }
 
     private static final class Interact extends Events.State {
@@ -414,31 +414,31 @@ final class WorldEvents {
         }
 
         static Interact of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, SoulEvents.InteractEvent.player));
-            VWorld w = world(e, SoulEvents.InteractEvent.world);
+            VPlayer player = Layer.server.players.get(uuid(e, HybridEvents.InteractEvent.player));
+            VWorld w = world(e, HybridEvents.InteractEvent.world);
             if (player == null || w == null || !Events.listens(PlayerInteractEvent.class)) {
                 return null;
             }
-            int a = e.get(JAVA_INT, SoulEvents.InteractEvent.action);
-            boolean off = e.get(JAVA_INT, SoulEvents.InteractEvent.hand) == SoulCore.hand.OFF;
+            int a = e.get(JAVA_INT, HybridEvents.InteractEvent.action);
+            boolean off = e.get(JAVA_INT, HybridEvents.InteractEvent.hand) == HybridCore.hand.OFF;
             Action action = switch (a) {
-                case SoulEvents.interact.USE_ON_BLOCK -> Action.RIGHT_CLICK_BLOCK;
-                case SoulEvents.interact.USE_ITEM -> Action.RIGHT_CLICK_AIR;
-                case SoulEvents.interact.LEFT_CLICK_BLOCK -> Action.LEFT_CLICK_BLOCK;
-                case SoulEvents.interact.LEFT_CLICK_AIR -> Action.LEFT_CLICK_AIR;
+                case HybridEvents.interact.USE_ON_BLOCK -> Action.RIGHT_CLICK_BLOCK;
+                case HybridEvents.interact.USE_ITEM -> Action.RIGHT_CLICK_AIR;
+                case HybridEvents.interact.LEFT_CLICK_BLOCK -> Action.LEFT_CLICK_BLOCK;
+                case HybridEvents.interact.LEFT_CLICK_AIR -> Action.LEFT_CLICK_AIR;
                 default -> Action.PHYSICAL;
             };
             boolean onBlock = action == Action.RIGHT_CLICK_BLOCK
                     || action == Action.LEFT_CLICK_BLOCK
                     || action == Action.PHYSICAL;
-            Block block = onBlock ? block(w, pos(e, SoulEvents.InteractEvent.pos)) : null;
-            ItemStack item = action == Action.PHYSICAL ? null : stack(e, SoulEvents.InteractEvent.item);
+            Block block = onBlock ? block(w, pos(e, HybridEvents.InteractEvent.pos)) : null;
+            ItemStack item = action == Action.PHYSICAL ? null : stack(e, HybridEvents.InteractEvent.item);
             if (item != null && item.isEmpty()) {
                 item = null;
             }
             // Paper names SOUTH for a click into the air.
             BlockFace face = onBlock && action != Action.PHYSICAL
-                    ? face(e.get(JAVA_INT, SoulEvents.InteractEvent.face))
+                    ? face(e.get(JAVA_INT, HybridEvents.InteractEvent.face))
                     : action == Action.PHYSICAL ? BlockFace.SELF : BlockFace.SOUTH;
             // A step on a pressure plate or farmland uses no hand (Paper: none).
             EquipmentSlot hand = action == Action.PHYSICAL ? null : off ? EquipmentSlot.OFF_HAND : EquipmentSlot.HAND;
@@ -466,16 +466,16 @@ final class WorldEvents {
         }
 
         static Piston of(MemorySegment e) {
-            VWorld w = world(e, SoulEvents.PistonEvent.world);
+            VWorld w = world(e, HybridEvents.PistonEvent.world);
             if (w == null) {
                 return null;
             }
-            Block piston = block(w, pos(e, SoulEvents.PistonEvent.pos));
-            BlockFace dir = face(e.get(JAVA_INT, SoulEvents.PistonEvent.facing));
+            Block piston = block(w, pos(e, HybridEvents.PistonEvent.pos));
+            BlockFace dir = face(e.get(JAVA_INT, HybridEvents.PistonEvent.facing));
             // Bukkit lists the moved blocks, then the broken ones.
-            List<Block> moved = new java.util.ArrayList<>(blocks(w, e, SoulEvents.PistonEvent.moved));
-            moved.addAll(blocks(w, e, SoulEvents.PistonEvent.broken));
-            boolean extend = e.get(JAVA_INT, SoulEvents.PistonEvent.extending) != 0;
+            List<Block> moved = new java.util.ArrayList<>(blocks(w, e, HybridEvents.PistonEvent.moved));
+            moved.addAll(blocks(w, e, HybridEvents.PistonEvent.broken));
+            boolean extend = e.get(JAVA_INT, HybridEvents.PistonEvent.extending) != 0;
             if (extend
                     ? !Events.listens(BlockPistonExtendEvent.class)
                     : !Events.listens(BlockPistonRetractEvent.class)) {
@@ -495,12 +495,12 @@ final class WorldEvents {
         }
 
         static Simple flow(MemorySegment e) {
-            VWorld w = world(e, SoulEvents.FluidFlowEvent.world);
+            VWorld w = world(e, HybridEvents.FluidFlowEvent.world);
             if (w == null || !Events.listens(BlockFromToEvent.class)) {
                 return null;
             }
-            Block source = block(w, pos(e, SoulEvents.FluidFlowEvent.from));
-            Block to = block(w, pos(e, SoulEvents.FluidFlowEvent.pos));
+            Block source = block(w, pos(e, HybridEvents.FluidFlowEvent.from));
+            Block to = block(w, pos(e, HybridEvents.FluidFlowEvent.pos));
             // A flow to a neighbour names its face (Paper's events of fluids), else SELF with the target.
             org.bukkit.block.BlockFace face = source.getFace(to);
             return new Simple(
@@ -511,31 +511,31 @@ final class WorldEvents {
         }
 
         static Simple ignite(MemorySegment e) {
-            VWorld w = world(e, SoulEvents.IgniteEvent.world);
+            VWorld w = world(e, HybridEvents.IgniteEvent.world);
             if (w == null || !Events.listens(BlockIgniteEvent.class)) {
                 return null;
             }
-            BlockIgniteEvent.IgniteCause cause = switch (e.get(JAVA_INT, SoulEvents.IgniteEvent.cause)) {
-                case SoulEvents.ignite_cause.FLINT_AND_STEEL -> BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL;
-                case SoulEvents.ignite_cause.LAVA -> BlockIgniteEvent.IgniteCause.LAVA;
-                case SoulEvents.ignite_cause.LIGHTNING -> BlockIgniteEvent.IgniteCause.LIGHTNING;
-                case SoulEvents.ignite_cause.SPREAD -> BlockIgniteEvent.IgniteCause.SPREAD;
-                case SoulEvents.ignite_cause.FIREBALL -> BlockIgniteEvent.IgniteCause.FIREBALL;
-                case SoulEvents.ignite_cause.EXPLOSION -> BlockIgniteEvent.IgniteCause.EXPLOSION;
-                case SoulEvents.ignite_cause.ARROW -> BlockIgniteEvent.IgniteCause.ARROW;
+            BlockIgniteEvent.IgniteCause cause = switch (e.get(JAVA_INT, HybridEvents.IgniteEvent.cause)) {
+                case HybridEvents.ignite_cause.FLINT_AND_STEEL -> BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL;
+                case HybridEvents.ignite_cause.LAVA -> BlockIgniteEvent.IgniteCause.LAVA;
+                case HybridEvents.ignite_cause.LIGHTNING -> BlockIgniteEvent.IgniteCause.LIGHTNING;
+                case HybridEvents.ignite_cause.SPREAD -> BlockIgniteEvent.IgniteCause.SPREAD;
+                case HybridEvents.ignite_cause.FIREBALL -> BlockIgniteEvent.IgniteCause.FIREBALL;
+                case HybridEvents.ignite_cause.EXPLOSION -> BlockIgniteEvent.IgniteCause.EXPLOSION;
+                case HybridEvents.ignite_cause.ARROW -> BlockIgniteEvent.IgniteCause.ARROW;
                 default -> BlockIgniteEvent.IgniteCause.FLINT_AND_STEEL;
             };
-            UUID who = uuid(e, SoulEvents.IgniteEvent.player);
-            Entity igniter = entity(w, who.equals(NIL) ? uuid(e, SoulEvents.IgniteEvent.entity) : who, null);
-            return new Simple(e, new BlockIgniteEvent(block(w, pos(e, SoulEvents.IgniteEvent.pos)), cause, igniter));
+            UUID who = uuid(e, HybridEvents.IgniteEvent.player);
+            Entity igniter = entity(w, who.equals(NIL) ? uuid(e, HybridEvents.IgniteEvent.entity) : who, null);
+            return new Simple(e, new BlockIgniteEvent(block(w, pos(e, HybridEvents.IgniteEvent.pos)), cause, igniter));
         }
 
         static Simple burn(MemorySegment e) {
-            VWorld w = world(e, SoulEvents.BlockChangeEvent.world);
+            VWorld w = world(e, HybridEvents.BlockChangeEvent.world);
             if (w == null || !Events.listens(BlockBurnEvent.class)) {
                 return null;
             }
-            return new Simple(e, new BlockBurnEvent(block(w, pos(e, SoulEvents.BlockChangeEvent.pos)), null));
+            return new Simple(e, new BlockBurnEvent(block(w, pos(e, HybridEvents.BlockChangeEvent.pos)), null));
         }
     }
 
@@ -552,29 +552,29 @@ final class WorldEvents {
         }
 
         static Explode of(MemorySegment e) {
-            VWorld w = world(e, SoulEvents.ExplodeEvent.world);
+            VWorld w = world(e, HybridEvents.ExplodeEvent.world);
             if (w == null) {
                 return null;
             }
-            float radius = e.get(JAVA_FLOAT, SoulEvents.ExplodeEvent.radius);
-            List<Block> list = blocks(w, e, SoulEvents.ExplodeEvent.blocks);
+            float radius = e.get(JAVA_FLOAT, HybridEvents.ExplodeEvent.radius);
+            List<Block> list = blocks(w, e, HybridEvents.ExplodeEvent.blocks);
             ExplosionResult result =
-                    (e.get(JAVA_INT, SoulEvents.ExplodeEvent.flags) & SoulWorlds.explode_flag.BREAK_BLOCKS) != 0
+                    (e.get(JAVA_INT, HybridEvents.ExplodeEvent.flags) & HybridWorlds.explode_flag.BREAK_BLOCKS) != 0
                             ? ExplosionResult.DESTROY
                             : ExplosionResult.KEEP;
-            Entity source = entity(w, uuid(e, SoulEvents.ExplodeEvent.source), null);
+            Entity source = entity(w, uuid(e, HybridEvents.ExplodeEvent.source), null);
             float yield = result == ExplosionResult.DESTROY && radius > 0 && decays(w, source) ? 1.0f / radius : 1.0f;
             Event event;
             if (source != null) {
                 if (!Events.listens(EntityExplodeEvent.class)) {
                     return null;
                 }
-                long c = SoulEvents.ExplodeEvent.center;
+                long c = HybridEvents.ExplodeEvent.center;
                 Location center = new Location(
                         w,
-                        e.get(JAVA_DOUBLE, c + SoulCore.Vec3.x),
-                        e.get(JAVA_DOUBLE, c + SoulCore.Vec3.y),
-                        e.get(JAVA_DOUBLE, c + SoulCore.Vec3.z));
+                        e.get(JAVA_DOUBLE, c + HybridCore.Vec3.x),
+                        e.get(JAVA_DOUBLE, c + HybridCore.Vec3.y),
+                        e.get(JAVA_DOUBLE, c + HybridCore.Vec3.z));
                 if (source instanceof org.bukkit.entity.TNTPrimed) {
                     // primed TNT explodes a sixteenth of its height above its feet; the event has its location
                     try {
@@ -588,8 +588,8 @@ final class WorldEvents {
                 if (!Events.listens(BlockExplodeEvent.class)) {
                     return null;
                 }
-                int[] p = pos(e, SoulEvents.ExplodeEvent.source_pos);
-                int state = e.get(JAVA_INT, SoulEvents.ExplodeEvent.source_state);
+                int[] p = pos(e, HybridEvents.ExplodeEvent.source_pos);
+                int state = e.get(JAVA_INT, HybridEvents.ExplodeEvent.source_state);
                 event = new BlockExplodeEvent(
                         block(w, p), VBlockState.create(w, p[0], p[1], p[2], Math.max(state, 0)), list, yield, result);
             }
@@ -620,8 +620,8 @@ final class WorldEvents {
             if (list.equals(original)) {
                 return;
             }
-            MemorySegment destroy = items(header, SoulEvents.ExplodeEvent.destroy, 1);
-            int n = Math.min(original.size(), count(header, SoulEvents.ExplodeEvent.destroy));
+            MemorySegment destroy = items(header, HybridEvents.ExplodeEvent.destroy, 1);
+            int n = Math.min(original.size(), count(header, HybridEvents.ExplodeEvent.destroy));
             for (int i = 0; i < n; i++) {
                 destroy.set(JAVA_BYTE, i, list.contains(original.get(i)) ? (byte) 1 : (byte) 0);
             }
@@ -725,17 +725,17 @@ final class WorldEvents {
             if (!Events.listens(EntityDamageEvent.class) && !Events.listens(EntityDamageByEntityEvent.class)) {
                 return null;
             }
-            VWorld w = world(e, SoulEvents.EntityDamageEvent.world);
+            VWorld w = world(e, HybridEvents.EntityDamageEvent.world);
             Entity victim =
-                    entity(w, uuid(e, SoulEvents.EntityDamageEvent.entity), key(e, SoulEvents.EntityDamageEvent.kind));
+                    entity(w, uuid(e, HybridEvents.EntityDamageEvent.entity), key(e, HybridEvents.EntityDamageEvent.kind));
             if (victim == null || ApiEvents.killing(victim)) {
                 return null;
             }
-            DamageKind kind = DamageKind.of(e.get(JAVA_INT, SoulEvents.EntityDamageEvent.damage_type));
+            DamageKind kind = DamageKind.of(e.get(JAVA_INT, HybridEvents.EntityDamageEvent.damage_type));
             String typeKey = kind.typeKey;
-            double amount = e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.amount);
-            UUID attackerId = uuid(e, SoulEvents.EntityDamageEvent.attacker);
-            UUID directId = uuid(e, SoulEvents.EntityDamageEvent.direct);
+            double amount = e.get(JAVA_FLOAT, HybridEvents.EntityDamageEvent.amount);
+            UUID attackerId = uuid(e, HybridEvents.EntityDamageEvent.attacker);
+            UUID directId = uuid(e, HybridEvents.EntityDamageEvent.direct);
             Entity attacker = entity(w, attackerId, null);
             Entity direct = directId.equals(attackerId) ? attacker : entity(w, directId, null);
             DamageType type = kind.k == null ? null : Registry.DAMAGE_TYPE.get(kind.k);
@@ -757,7 +757,7 @@ final class WorldEvents {
             if (victim instanceof LivingEntity living && byBlock == null) {
                 // with the server's own reductions as modifiers: getFinalDamage is what it takes
                 float protection =
-                        NativeProps.hasEvents21() ? e.get(JAVA_FLOAT, SoulEvents.EntityDamageEvent.protection) : 0f;
+                        NativeProps.hasEvents21() ? e.get(JAVA_FLOAT, HybridEvents.EntityDamageEvent.protection) : 0f;
                 DamageModifiers.Modifiers m = DamageModifiers.of(living, type, amount, protection);
                 event = damager != null
                         ? new EntityDamageByEntityEvent(damager, victim, cause, built, m.values(), m.functions(), false)
@@ -782,7 +782,7 @@ final class WorldEvents {
             cancel(event.isCancelled());
             if (event.getDamage() != damage) {
                 damage = event.getDamage();
-                header.set(JAVA_FLOAT, SoulEvents.EntityDamageEvent.amount, (float) damage);
+                header.set(JAVA_FLOAT, HybridEvents.EntityDamageEvent.amount, (float) damage);
             }
         }
     }
@@ -837,16 +837,16 @@ final class WorldEvents {
         if (out.equals(MemorySegment.NULL)) {
             return;
         }
-        MemorySegment rec = out.reinterpret(SoulCore.ItemsOut.SIZE);
-        long fn = rec.get(ADDRESS, SoulCore.ItemsOut.set).address();
+        MemorySegment rec = out.reinterpret(HybridCore.ItemsOut.SIZE);
+        long fn = rec.get(ADDRESS, HybridCore.ItemsOut.set).address();
         MethodHandle set = ITEMS_SETTERS.computeIfAbsent(
-                fn, a -> Native.LINKER.downcallHandle(MemorySegment.ofAddress(a), SoulCore.Fn.ItemsSetFn));
+                fn, a -> Native.LINKER.downcallHandle(MemorySegment.ofAddress(a), HybridCore.Fn.ItemsSetFn));
         List<Long> handles = new ArrayList<>(stacks.size());
         try (Arena arena = Arena.ofConfined()) {
             for (ItemStack stack : stacks) {
                 if (stack != null && !stack.getType().isAir() && stack.getAmount() > 0) {
                     long h = Api.stack(VItemStack.snbt(stack));
-                    if (h != SoulCore.item_stack.EMPTY) {
+                    if (h != HybridCore.item_stack.EMPTY) {
                         handles.add(h);
                     }
                 }
@@ -855,10 +855,10 @@ final class WorldEvents {
             for (int i = 0; i < handles.size(); i++) {
                 array.setAtIndex(JAVA_LONG, i, handles.get(i));
             }
-            MemorySegment list = arena.allocate(SoulCore.Items.LAYOUT);
-            list.set(ADDRESS, SoulCore.Items.ptr, array);
-            list.set(JAVA_LONG, SoulCore.Items.len, handles.size());
-            set.invokeExact(rec.get(ADDRESS, SoulCore.ItemsOut.state), list);
+            MemorySegment list = arena.allocate(HybridCore.Items.LAYOUT);
+            list.set(ADDRESS, HybridCore.Items.ptr, array);
+            list.set(JAVA_LONG, HybridCore.Items.len, handles.size());
+            set.invokeExact(rec.get(ADDRESS, HybridCore.ItemsOut.state), list);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {
@@ -899,7 +899,7 @@ final class WorldEvents {
         }
 
         static PlayerDeath of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, SoulEvents.PlayerDeathEvent.player));
+            VPlayer player = Layer.server.players.get(uuid(e, HybridEvents.PlayerDeathEvent.player));
             if (player == null) {
                 return null;
             }
@@ -907,12 +907,12 @@ final class WorldEvents {
             if (!Events.listens(EntityDeathEvent.class)) {
                 return null;
             }
-            VWorld w = world(e, SoulEvents.PlayerDeathEvent.world);
-            Entity killer = entity(w, uuid(e, SoulEvents.PlayerDeathEvent.killer), null);
-            String json = str(e, SoulEvents.PlayerDeathEvent.message);
+            VWorld w = world(e, HybridEvents.PlayerDeathEvent.world);
+            Entity killer = entity(w, uuid(e, HybridEvents.PlayerDeathEvent.killer), null);
+            String json = str(e, HybridEvents.PlayerDeathEvent.message);
             Component message =
                     json.isEmpty() ? null : GsonComponentSerializer.gson().deserialize(json);
-            boolean keep = e.get(JAVA_INT, SoulEvents.PlayerDeathEvent.keep_inventory) != 0;
+            boolean keep = e.get(JAVA_INT, HybridEvents.PlayerDeathEvent.keep_inventory) != 0;
             // What `dropAllDeathLoot` drops: the inventory without Curse of Vanishing, and
             // `getBaseExperienceReward`.
             List<ItemStack> drops = new ArrayList<>();
@@ -925,7 +925,7 @@ final class WorldEvents {
                 }
                 exp = Math.min(player.getLevel() * 7, 100);
             }
-            String damageType = key(e, SoulEvents.PlayerDeathEvent.damage_type);
+            String damageType = key(e, HybridEvents.PlayerDeathEvent.damage_type);
             lastDamage(player, damageType, killer);
             var event = new PlayerDeathEvent(
                     player, source(damageType, killer), drops, exp, 0, 0, 0, message, message != null, keep);
@@ -969,12 +969,12 @@ final class WorldEvents {
             Component now = event.getShowDeathMessages() ? event.deathMessage() : null;
             if (!java.util.Objects.equals(now, message)) {
                 Events.setText(
-                        header.get(ADDRESS, SoulEvents.PlayerDeathEvent.message_out),
+                        header.get(ADDRESS, HybridEvents.PlayerDeathEvent.message_out),
                         now == null ? "" : Texts.json(now),
-                        SoulCore.text_format.JSON);
+                        HybridCore.text_format.JSON);
             }
             // One native switch keeps inventory and level together.
-            header.set(JAVA_INT, SoulEvents.PlayerDeathEvent.keep_inventory, event.getKeepInventory() ? 1 : 0);
+            header.set(JAVA_INT, HybridEvents.PlayerDeathEvent.keep_inventory, event.getKeepInventory() ? 1 : 0);
         }
 
         @Override
@@ -1009,7 +1009,7 @@ final class WorldEvents {
         }
 
         static Drops of(MemorySegment e) {
-            UUID id = uuid(e, SoulEvents.EntityDropsEvent.entity);
+            UUID id = uuid(e, HybridEvents.EntityDropsEvent.entity);
             if (Layer.server.players.get(id) != null) {
                 PendingDrops pending = PENDING_DROPS.remove(id);
                 if (pending != null) {
@@ -1020,16 +1020,16 @@ final class WorldEvents {
             if (!Events.listens(EntityDeathEvent.class)) {
                 return null;
             }
-            VWorld w = world(e, SoulEvents.EntityDropsEvent.world);
-            if (!(entity(w, id, key(e, SoulEvents.EntityDropsEvent.kind)) instanceof LivingEntity victim)) {
+            VWorld w = world(e, HybridEvents.EntityDropsEvent.world);
+            if (!(entity(w, id, key(e, HybridEvents.EntityDropsEvent.kind)) instanceof LivingEntity victim)) {
                 return null;
             }
-            Entity killer = entity(w, uuid(e, SoulEvents.EntityDropsEvent.killer), null);
-            int exp = Math.max(0, e.get(JAVA_INT, SoulEvents.EntityDropsEvent.experience));
-            String damageType = key(e, SoulEvents.EntityDropsEvent.damage_type);
+            Entity killer = entity(w, uuid(e, HybridEvents.EntityDropsEvent.killer), null);
+            int exp = Math.max(0, e.get(JAVA_INT, HybridEvents.EntityDropsEvent.experience));
+            String damageType = key(e, HybridEvents.EntityDropsEvent.damage_type);
             lastDamage(victim, damageType, killer);
             EntityDeathEvent event = new EntityDeathEvent(
-                    victim, source(damageType, killer), stacks(e, SoulEvents.EntityDropsEvent.drops), exp);
+                    victim, source(damageType, killer), stacks(e, HybridEvents.EntityDropsEvent.drops), exp);
             mobDeathDefaults(event, victim);
             return new Drops(e, event);
         }
@@ -1059,10 +1059,10 @@ final class WorldEvents {
         private static void write(
                 MemorySegment e, List<ItemStack> drops, List<ItemStack> original, int exp, int originalExp) {
             if (!drops.equals(original)) {
-                setStacks(e.get(ADDRESS, SoulEvents.EntityDropsEvent.drops_out), drops);
+                setStacks(e.get(ADDRESS, HybridEvents.EntityDropsEvent.drops_out), drops);
             }
             if (exp != originalExp) {
-                e.set(JAVA_INT, SoulEvents.EntityDropsEvent.experience, Math.max(0, exp));
+                e.set(JAVA_INT, HybridEvents.EntityDropsEvent.experience, Math.max(0, exp));
             }
         }
 
@@ -1077,21 +1077,21 @@ final class WorldEvents {
 
     static CreatureSpawnEvent.SpawnReason reason(int r) {
         String name = switch (r) {
-            case SoulEvents.spawn_reason.NATURAL -> "NATURAL";
-            case SoulEvents.spawn_reason.CHUNK_GENERATION -> "CHUNK_GEN";
-            case SoulEvents.spawn_reason.SPAWNER -> "SPAWNER";
-            case SoulEvents.spawn_reason.BREEDING -> "BREEDING";
-            case SoulEvents.spawn_reason.JOCKEY -> "JOCKEY";
-            case SoulEvents.spawn_reason.EVENT -> "RAID";
-            case SoulEvents.spawn_reason.REINFORCEMENT -> "REINFORCEMENTS";
-            case SoulEvents.spawn_reason.TRIGGERED -> "TRAP";
-            case SoulEvents.spawn_reason.BUCKET -> "BUCKET";
-            case SoulEvents.spawn_reason.SPAWN_ITEM_USE -> "SPAWNER_EGG";
-            case SoulEvents.spawn_reason.COMMAND -> "COMMAND";
-            case SoulEvents.spawn_reason.DISPENSER -> "DISPENSE_EGG";
-            case SoulEvents.spawn_reason.PATROL -> "PATROL";
-            case SoulEvents.spawn_reason.TRIAL_SPAWNER -> "TRIAL_SPAWNER";
-            case SoulEvents.spawn_reason.PLUGIN -> "CUSTOM";
+            case HybridEvents.spawn_reason.NATURAL -> "NATURAL";
+            case HybridEvents.spawn_reason.CHUNK_GENERATION -> "CHUNK_GEN";
+            case HybridEvents.spawn_reason.SPAWNER -> "SPAWNER";
+            case HybridEvents.spawn_reason.BREEDING -> "BREEDING";
+            case HybridEvents.spawn_reason.JOCKEY -> "JOCKEY";
+            case HybridEvents.spawn_reason.EVENT -> "RAID";
+            case HybridEvents.spawn_reason.REINFORCEMENT -> "REINFORCEMENTS";
+            case HybridEvents.spawn_reason.TRIGGERED -> "TRAP";
+            case HybridEvents.spawn_reason.BUCKET -> "BUCKET";
+            case HybridEvents.spawn_reason.SPAWN_ITEM_USE -> "SPAWNER_EGG";
+            case HybridEvents.spawn_reason.COMMAND -> "COMMAND";
+            case HybridEvents.spawn_reason.DISPENSER -> "DISPENSE_EGG";
+            case HybridEvents.spawn_reason.PATROL -> "PATROL";
+            case HybridEvents.spawn_reason.TRIAL_SPAWNER -> "TRIAL_SPAWNER";
+            case HybridEvents.spawn_reason.PLUGIN -> "CUSTOM";
             default -> "DEFAULT";
         };
         try {
@@ -1125,18 +1125,18 @@ final class WorldEvents {
         }
 
         static Spawn of(MemorySegment e) {
-            Location at = location(e, SoulEvents.EntitySpawnEvent.at);
+            Location at = location(e, HybridEvents.EntitySpawnEvent.at);
             if (!(at.getWorld() instanceof VWorld w)) {
                 return null;
             }
-            EntityType type = VEntity.typeOf(key(e, SoulEvents.EntitySpawnEvent.kind));
-            CreatureSpawnEvent.SpawnReason reason = reason(e.get(JAVA_INT, SoulEvents.EntitySpawnEvent.reason));
+            EntityType type = VEntity.typeOf(key(e, HybridEvents.EntitySpawnEvent.kind));
+            CreatureSpawnEvent.SpawnReason reason = reason(e.get(JAVA_INT, HybridEvents.EntitySpawnEvent.reason));
             if (aborted(at, type, reason)) {
                 CANCELLED.set(true);
-                e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
+                e.set(JAVA_INT, HybridCore.EventHeader.cancelled, 1);
                 return null;
             }
-            Entity entity = VEntity.pending(w, uuid(e, SoulEvents.EntitySpawnEvent.entity), type, at);
+            Entity entity = VEntity.pending(w, uuid(e, HybridEvents.EntitySpawnEvent.entity), type, at);
             if (entity instanceof LivingEntity living) {
                 if (!Events.listens(CreatureSpawnEvent.class) && !Events.listens(EntitySpawnEvent.class)) {
                     return null;
@@ -1206,13 +1206,13 @@ final class WorldEvents {
 
     private static EntityTargetEvent.TargetReason targetReason(int r) {
         return switch (r) {
-            case SoulEvents.target_reason.CLOSEST_PLAYER -> EntityTargetEvent.TargetReason.CLOSEST_PLAYER;
-            case SoulEvents.target_reason.CLOSEST_ENTITY -> EntityTargetEvent.TargetReason.CLOSEST_ENTITY;
-            case SoulEvents.target_reason.RETALIATE -> EntityTargetEvent.TargetReason.TARGET_ATTACKED_ENTITY;
-            case SoulEvents.target_reason.OWNER -> EntityTargetEvent.TargetReason.OWNER_ATTACKED_TARGET;
-            case SoulEvents.target_reason.DEFEND_VILLAGE -> EntityTargetEvent.TargetReason.DEFEND_VILLAGE;
-            case SoulEvents.target_reason.FORGET -> EntityTargetEvent.TargetReason.FORGOT_TARGET;
-            case SoulEvents.target_reason.PLUGIN -> EntityTargetEvent.TargetReason.CUSTOM;
+            case HybridEvents.target_reason.CLOSEST_PLAYER -> EntityTargetEvent.TargetReason.CLOSEST_PLAYER;
+            case HybridEvents.target_reason.CLOSEST_ENTITY -> EntityTargetEvent.TargetReason.CLOSEST_ENTITY;
+            case HybridEvents.target_reason.RETALIATE -> EntityTargetEvent.TargetReason.TARGET_ATTACKED_ENTITY;
+            case HybridEvents.target_reason.OWNER -> EntityTargetEvent.TargetReason.OWNER_ATTACKED_TARGET;
+            case HybridEvents.target_reason.DEFEND_VILLAGE -> EntityTargetEvent.TargetReason.DEFEND_VILLAGE;
+            case HybridEvents.target_reason.FORGET -> EntityTargetEvent.TargetReason.FORGOT_TARGET;
+            case HybridEvents.target_reason.PLUGIN -> EntityTargetEvent.TargetReason.CUSTOM;
             default -> EntityTargetEvent.TargetReason.UNKNOWN;
         };
     }
@@ -1239,13 +1239,13 @@ final class WorldEvents {
                 return null;
             }
             VWorld w = contextWorld();
-            UUID mob = uuid(e, SoulEvents.EntityTargetEvent.entity);
+            UUID mob = uuid(e, HybridEvents.EntityTargetEvent.entity);
             Entity entity = entity(w, mob, null);
             if (w == null || entity == null) {
                 return null;
             }
-            Entity target = entity(w, uuid(e, SoulEvents.EntityTargetEvent.target), null);
-            EntityTargetEvent.TargetReason reason = targetReason(e.get(JAVA_INT, SoulEvents.EntityTargetEvent.reason));
+            Entity target = entity(w, uuid(e, HybridEvents.EntityTargetEvent.target), null);
+            EntityTargetEvent.TargetReason reason = targetReason(e.get(JAVA_INT, HybridEvents.EntityTargetEvent.reason));
             EntityTargetEvent event = target == null || target instanceof LivingEntity
                     ? new EntityTargetLivingEntityEvent(entity, (LivingEntity) target, reason)
                     : new EntityTargetEvent(entity, target, reason);
@@ -1277,7 +1277,7 @@ final class WorldEvents {
             UUID to = targetId((EntityTargetEvent) event);
             Layer.server.scheduler.onWorld(world, () -> {
                 var s = Native.scratch();
-                SoulAi.set_target(Ctx.current(), s.uuid(mob), s.uuid(to));
+                HybridAi.set_target(Ctx.current(), s.uuid(mob), s.uuid(to));
             });
         }
     }
@@ -1299,19 +1299,19 @@ final class WorldEvents {
                     && !Events.listens(org.bukkit.event.player.PlayerInteractAtEntityEvent.class)) {
                 return null;
             }
-            VPlayer player = Layer.server.players.get(uuid(e, SoulEvents.InteractEntityEvent.player));
+            VPlayer player = Layer.server.players.get(uuid(e, HybridEvents.InteractEntityEvent.player));
             VWorld w = contextWorld();
             if (player == null || w == null) {
                 return null;
             }
-            Entity clicked = entity(w, uuid(e, SoulEvents.InteractEntityEvent.entity), null);
+            Entity clicked = entity(w, uuid(e, HybridEvents.InteractEntityEvent.entity), null);
             if (clicked == null) {
                 return null;
             }
-            EquipmentSlot hand = e.get(JAVA_INT, SoulEvents.InteractEntityEvent.hand) == SoulCore.hand.OFF
+            EquipmentSlot hand = e.get(JAVA_INT, HybridEvents.InteractEntityEvent.hand) == HybridCore.hand.OFF
                     ? EquipmentSlot.OFF_HAND
                     : EquipmentSlot.HAND;
-            long point = SoulEvents.InteractEntityEvent.point;
+            long point = HybridEvents.InteractEntityEvent.point;
             Location base = clicked.getLocation();
             return new InteractEntity(
                     e,
@@ -1319,9 +1319,9 @@ final class WorldEvents {
                             player,
                             clicked,
                             new org.bukkit.util.Vector(
-                                    e.get(JAVA_DOUBLE, point + SoulCore.Vec3.x) - base.getX(),
-                                    e.get(JAVA_DOUBLE, point + SoulCore.Vec3.y) - base.getY(),
-                                    e.get(JAVA_DOUBLE, point + SoulCore.Vec3.z) - base.getZ()),
+                                    e.get(JAVA_DOUBLE, point + HybridCore.Vec3.x) - base.getX(),
+                                    e.get(JAVA_DOUBLE, point + HybridCore.Vec3.y) - base.getY(),
+                                    e.get(JAVA_DOUBLE, point + HybridCore.Vec3.z) - base.getZ()),
                             hand));
         }
     }
@@ -1354,12 +1354,12 @@ final class WorldEvents {
          * the server last put it), and moves below the thresholds fire none.
          */
         static Move of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, SoulEvents.PlayerMoveEvent.player));
+            VPlayer player = Layer.server.players.get(uuid(e, HybridEvents.PlayerMoveEvent.player));
             if (player == null || !Events.listens(PlayerMoveEvent.class)) {
                 return null;
             }
-            Location before = location(e, SoulEvents.PlayerMoveEvent.from);
-            Location to = location(e, SoulEvents.PlayerMoveEvent.to);
+            Location before = location(e, HybridEvents.PlayerMoveEvent.from);
+            Location to = location(e, HybridEvents.PlayerMoveEvent.to);
             Location from = player.moveEventAt;
             Location seen = player.movePacketTo;
             player.movePacketTo = to;
@@ -1391,7 +1391,7 @@ final class WorldEvents {
             // Paper: the player is still where it was before the packet while the event runs,
             // with the packet's onGround.
             player.movedOnGround =
-                    (header.get(JAVA_INT, SoulEvents.PlayerMoveEvent.flags) & SoulWorlds.move_flag.ON_GROUND) != 0;
+                    (header.get(JAVA_INT, HybridEvents.PlayerMoveEvent.flags) & HybridWorlds.move_flag.ON_GROUND) != 0;
             player.movedFrom = before;
             try {
                 Layer.server.pluginManager.call(event, p);
@@ -1402,7 +1402,7 @@ final class WorldEvents {
             // (anti-cheats move it to their set-back there): the server sets the player back to
             // the record's from, which MONITOR may still write (only its cancelling is ignored).
             if (event.isCancelled()) {
-                Events.writeLocation(header, SoulEvents.PlayerMoveEvent.from, event.getFrom());
+                Events.writeLocation(header, HybridEvents.PlayerMoveEvent.from, event.getFrom());
             }
             if (p == EventPriority.MONITOR) {
                 return;
@@ -1410,21 +1410,21 @@ final class WorldEvents {
             cancel(event.isCancelled());
             if (!event.getTo().equals(to)) {
                 to = event.getTo().clone();
-                Events.writeLocation(header, SoulEvents.PlayerMoveEvent.to, to);
+                Events.writeLocation(header, HybridEvents.PlayerMoveEvent.to, to);
             }
         }
     }
 
     static ClickType clickType(int click, int button, int slot) {
         return switch (click) {
-            case SoulEvents.click.QUICK_MOVE -> button == 1 ? ClickType.SHIFT_RIGHT : ClickType.SHIFT_LEFT;
-            case SoulEvents.click.SWAP -> button == 40 ? ClickType.SWAP_OFFHAND : ClickType.NUMBER_KEY;
-            case SoulEvents.click.CLONE -> ClickType.MIDDLE;
-            case SoulEvents.click.THROW ->
+            case HybridEvents.click.QUICK_MOVE -> button == 1 ? ClickType.SHIFT_RIGHT : ClickType.SHIFT_LEFT;
+            case HybridEvents.click.SWAP -> button == 40 ? ClickType.SWAP_OFFHAND : ClickType.NUMBER_KEY;
+            case HybridEvents.click.CLONE -> ClickType.MIDDLE;
+            case HybridEvents.click.THROW ->
                 slot == -999
                         ? (button == 1 ? ClickType.RIGHT : ClickType.LEFT)
                         : button == 1 ? ClickType.CONTROL_DROP : ClickType.DROP;
-            case SoulEvents.click.PICKUP_ALL -> ClickType.DOUBLE_CLICK;
+            case HybridEvents.click.PICKUP_ALL -> ClickType.DOUBLE_CLICK;
             default ->
                 slot == -999
                         ? (button == 1 ? ClickType.WINDOW_BORDER_RIGHT : ClickType.WINDOW_BORDER_LEFT)

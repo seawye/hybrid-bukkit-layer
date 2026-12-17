@@ -49,8 +49,8 @@ import org.openbukkit.abi.*;
 import org.openbukkit.compat.citizens.Bridge;
 
 /**
- * Soulshale's bridge for Citizens, under the name Citizens loads for this Minecraft version: its
- * NPCs are Soulshale NPCs ({@code npc_spawn}), moved by Soulshale's pathfinding and physics.
+ * Hybrid's bridge for Citizens, under the name Citizens loads for this Minecraft version: its
+ * NPCs are Hybrid NPCs ({@code npc_spawn}), moved by Hybrid's pathfinding and physics.
  * Written for the Open Bukkit Layer; it contains no code of Citizens' own bridge. What it does not map is
  * listed in {@code compat/citizens/README.md}.
  */
@@ -95,7 +95,7 @@ public final class NMSImpl implements NMSBridge {
 
     @Override
     public void addOrRemoveFromPlayerList(Entity entity, boolean remove) {
-        // Soulshale's player NPCs are never in the server's player list.
+        // Hybrid's player NPCs are never in the server's player list.
     }
 
     @Override
@@ -184,7 +184,7 @@ public final class NMSImpl implements NMSBridge {
 
     @Override
     public void setShouldJump(Entity entity) {
-        Npcs.set(entity, SoulEntities.prop.JUMP, 1);
+        Npcs.set(entity, HybridEntities.prop.JUMP, 1);
     }
 
     @Override
@@ -275,10 +275,10 @@ public final class NMSImpl implements NMSBridge {
 
     @Override
     public void look(Entity entity, float yaw, float pitch) {
-        Npcs.set(entity, SoulEntities.prop.YAW, yaw);
-        Npcs.set(entity, SoulEntities.prop.BODY_YAW, yaw);
-        Npcs.set(entity, SoulEntities.prop.HEAD_YAW, yaw);
-        Npcs.set(entity, SoulEntities.prop.PITCH, pitch);
+        Npcs.set(entity, HybridEntities.prop.YAW, yaw);
+        Npcs.set(entity, HybridEntities.prop.BODY_YAW, yaw);
+        Npcs.set(entity, HybridEntities.prop.HEAD_YAW, yaw);
+        Npcs.set(entity, HybridEntities.prop.PITCH, pitch);
     }
 
     @Override
@@ -290,8 +290,8 @@ public final class NMSImpl implements NMSBridge {
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
         float pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
         if (headOnly) {
-            Npcs.set(entity, SoulEntities.prop.HEAD_YAW, yaw);
-            Npcs.set(entity, SoulEntities.prop.PITCH, pitch);
+            Npcs.set(entity, HybridEntities.prop.HEAD_YAW, yaw);
+            Npcs.set(entity, HybridEntities.prop.PITCH, pitch);
         } else {
             look(entity, yaw, pitch);
         }
@@ -300,35 +300,35 @@ public final class NMSImpl implements NMSBridge {
     @Override
     public float getHeadYaw(Entity entity) {
         return (float) Bridge.property(
-                entity, SoulEntities.prop.HEAD_YAW, entity.getLocation().getYaw());
+                entity, HybridEntities.prop.HEAD_YAW, entity.getLocation().getYaw());
     }
 
     @Override
     public float getYaw(Entity entity) {
         return (float) Bridge.property(
-                entity, SoulEntities.prop.YAW, entity.getLocation().getYaw());
+                entity, HybridEntities.prop.YAW, entity.getLocation().getYaw());
     }
 
     @Override
     public void setHeadYaw(Entity entity, float yaw) {
-        Npcs.set(entity, SoulEntities.prop.HEAD_YAW, yaw);
+        Npcs.set(entity, HybridEntities.prop.HEAD_YAW, yaw);
     }
 
     @Override
     public void setBodyYaw(Entity entity, float yaw) {
-        Npcs.set(entity, SoulEntities.prop.BODY_YAW, yaw);
+        Npcs.set(entity, HybridEntities.prop.BODY_YAW, yaw);
     }
 
     @Override
     public void setHeadAndBodyYaw(Entity entity, float yaw) {
-        Npcs.set(entity, SoulEntities.prop.YAW, yaw);
-        Npcs.set(entity, SoulEntities.prop.BODY_YAW, yaw);
-        Npcs.set(entity, SoulEntities.prop.HEAD_YAW, yaw);
+        Npcs.set(entity, HybridEntities.prop.YAW, yaw);
+        Npcs.set(entity, HybridEntities.prop.BODY_YAW, yaw);
+        Npcs.set(entity, HybridEntities.prop.HEAD_YAW, yaw);
     }
 
     @Override
     public void setPitch(Entity entity, float pitch) {
-        Npcs.set(entity, SoulEntities.prop.PITCH, pitch);
+        Npcs.set(entity, HybridEntities.prop.PITCH, pitch);
     }
 
     @Override
@@ -336,14 +336,14 @@ public final class NMSImpl implements NMSBridge {
             Entity entity, Iterable<Player> to, boolean position, Float bodyYaw, Float pitch, Float headYaw) {
         // The server sends the NPC's rotation to everyone who sees it (gap: per player).
         if (bodyYaw != null) {
-            Npcs.set(entity, SoulEntities.prop.YAW, bodyYaw);
-            Npcs.set(entity, SoulEntities.prop.BODY_YAW, bodyYaw);
+            Npcs.set(entity, HybridEntities.prop.YAW, bodyYaw);
+            Npcs.set(entity, HybridEntities.prop.BODY_YAW, bodyYaw);
         }
         if (pitch != null) {
-            Npcs.set(entity, SoulEntities.prop.PITCH, pitch);
+            Npcs.set(entity, HybridEntities.prop.PITCH, pitch);
         }
         if (headYaw != null) {
-            Npcs.set(entity, SoulEntities.prop.HEAD_YAW, headYaw);
+            Npcs.set(entity, HybridEntities.prop.HEAD_YAW, headYaw);
         }
     }
 
@@ -364,7 +364,7 @@ public final class NMSImpl implements NMSBridge {
 
     @Override
     public boolean isSneaking(Entity entity) {
-        return Bridge.property(entity, SoulEntities.prop.POSE, 0) == 5;
+        return Bridge.property(entity, HybridEntities.prop.POSE, 0) == 5;
     }
 
     @Override

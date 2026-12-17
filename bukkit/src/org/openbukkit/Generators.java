@@ -61,58 +61,58 @@ final class Generators {
 
     /** Registers the generator {@code bukkit} ({@code load} only). */
     static void register() {
-        if (!SoulSlots.available()) {
+        if (!HybridSlots.available()) {
             Native.log(
-                    SoulCore.log_level.INFO,
+                    HybridCore.log_level.INFO,
                     "The server has no named world generators: Bukkit plugin generators are not available");
             return;
         }
-        MemorySegment spec = Arena.global().allocate(SoulSlots.GeneratorSpec.SIZE, 8);
-        spec.set(JAVA_INT, SoulSlots.GeneratorSpec.size, (int) SoulSlots.GeneratorSpec.SIZE);
+        MemorySegment spec = Arena.global().allocate(HybridSlots.GeneratorSpec.SIZE, 8);
+        spec.set(JAVA_INT, HybridSlots.GeneratorSpec.size, (int) HybridSlots.GeneratorSpec.SIZE);
         byte[] name = NAME.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         spec.set(
                 ADDRESS,
-                SoulSlots.GeneratorSpec.name + SoulCore.Str.ptr,
+                HybridSlots.GeneratorSpec.name + HybridCore.Str.ptr,
                 Arena.global().allocateFrom(java.lang.foreign.ValueLayout.JAVA_BYTE, name));
-        spec.set(JAVA_LONG, SoulSlots.GeneratorSpec.name + SoulCore.Str.len, name.length);
+        spec.set(JAVA_LONG, HybridSlots.GeneratorSpec.name + HybridCore.Str.len, name.length);
         spec.set(
                 JAVA_INT,
-                SoulSlots.GeneratorSpec.flags,
-                SoulSlots.hostMinor() < 4 ? 0 : SoulSlots.generator_flag.BLOCK_ENTITIES);
-        spec.set(ADDRESS, SoulSlots.GeneratorSpec.user, MemorySegment.NULL);
+                HybridSlots.GeneratorSpec.flags,
+                HybridSlots.hostMinor() < 4 ? 0 : HybridSlots.generator_flag.BLOCK_ENTITIES);
+        spec.set(ADDRESS, HybridSlots.GeneratorSpec.user, MemorySegment.NULL);
         spec.set(
                 ADDRESS,
-                SoulSlots.GeneratorSpec.create,
-                Native.upcall(Generators.class, "create", SoulSlots.Fn.GeneratorCreateFn));
+                HybridSlots.GeneratorSpec.create,
+                Native.upcall(Generators.class, "create", HybridSlots.Fn.GeneratorCreateFn));
         spec.set(
                 ADDRESS,
-                SoulSlots.GeneratorSpec.destroy,
-                Native.upcall(Generators.class, "destroy", SoulSlots.Fn.GeneratorDestroyFn));
+                HybridSlots.GeneratorSpec.destroy,
+                Native.upcall(Generators.class, "destroy", HybridSlots.Fn.GeneratorDestroyFn));
         spec.set(
                 ADDRESS,
-                SoulSlots.GeneratorSpec.steps,
-                Native.upcall(Generators.class, "steps", SoulSlots.Fn.GeneratorStepsFn));
+                HybridSlots.GeneratorSpec.steps,
+                Native.upcall(Generators.class, "steps", HybridSlots.Fn.GeneratorStepsFn));
         spec.set(
                 ADDRESS,
-                SoulSlots.GeneratorSpec.run_step,
-                Native.upcall(Generators.class, "runStep", SoulSlots.Fn.GeneratorStepFn));
+                HybridSlots.GeneratorSpec.run_step,
+                Native.upcall(Generators.class, "runStep", HybridSlots.Fn.GeneratorStepFn));
         spec.set(
                 ADDRESS,
-                SoulSlots.GeneratorSpec.biomes,
-                Native.upcall(Generators.class, "biomesAt", SoulSlots.Fn.GeneratorBiomesFn));
+                HybridSlots.GeneratorSpec.biomes,
+                Native.upcall(Generators.class, "biomesAt", HybridSlots.Fn.GeneratorBiomesFn));
         spec.set(
                 ADDRESS,
-                SoulSlots.GeneratorSpec.populate,
-                Native.upcall(Generators.class, "populateStep", SoulSlots.Fn.GeneratorPopulateFn));
-        if (SoulSlots.hostMinor() >= 5) {
+                HybridSlots.GeneratorSpec.populate,
+                Native.upcall(Generators.class, "populateStep", HybridSlots.Fn.GeneratorPopulateFn));
+        if (HybridSlots.hostMinor() >= 5) {
             spec.set(
                     ADDRESS,
-                    SoulSlots.GeneratorSpec.populate_with_data,
-                    Native.upcall(Generators.class, "populateWithData", SoulSlots.Fn.GeneratorPopulateDataFn));
+                    HybridSlots.GeneratorSpec.populate_with_data,
+                    Native.upcall(Generators.class, "populateWithData", HybridSlots.Fn.GeneratorPopulateDataFn));
         }
-        int status = SoulSlots.generator(Native.plugin, spec);
-        if (status != SoulCore.status.OK) {
-            Native.log(SoulCore.log_level.WARN, "Could not register the world generator " + NAME + " (" + status + ")");
+        int status = HybridSlots.generator(Native.plugin, spec);
+        if (status != HybridCore.status.OK) {
+            Native.log(HybridCore.log_level.WARN, "Could not register the world generator " + NAME + " (" + status + ")");
             return;
         }
         registered = true;
@@ -244,24 +244,24 @@ final class Generators {
         MemorySegment instance = out.reinterpret(ADDRESS.byteSize());
         instance.set(ADDRESS, 0, MemorySegment.NULL);
         try {
-            MemorySegment w = world.reinterpret(SoulSlots.GenWorld.SIZE);
-            String dimension = Native.string(w.asSlice(SoulSlots.GenWorld.dimension, SoulCore.Str.SIZE));
-            String name = bukkitName(dimension, Native.string(w.asSlice(SoulSlots.GenWorld.name, SoulCore.Str.SIZE)));
-            String chosen = Native.string(w.asSlice(SoulSlots.GenWorld.generator_id, SoulCore.Str.SIZE));
+            MemorySegment w = world.reinterpret(HybridSlots.GenWorld.SIZE);
+            String dimension = Native.string(w.asSlice(HybridSlots.GenWorld.dimension, HybridCore.Str.SIZE));
+            String name = bukkitName(dimension, Native.string(w.asSlice(HybridSlots.GenWorld.name, HybridCore.Str.SIZE)));
+            String chosen = Native.string(w.asSlice(HybridSlots.GenWorld.generator_id, HybridCore.Str.SIZE));
             var info = VGenWorldInfo.create(
                     name,
                     dimension,
-                    w.get(JAVA_LONG, SoulSlots.GenWorld.seed),
-                    w.get(JAVA_INT, SoulSlots.GenWorld.min_y),
-                    w.get(JAVA_INT, SoulSlots.GenWorld.height));
-            int count = (int) w.get(JAVA_LONG, SoulSlots.GenWorld.biomes + SoulCore.Items.len);
+                    w.get(JAVA_LONG, HybridSlots.GenWorld.seed),
+                    w.get(JAVA_INT, HybridSlots.GenWorld.min_y),
+                    w.get(JAVA_INT, HybridSlots.GenWorld.height));
+            int count = (int) w.get(JAVA_LONG, HybridSlots.GenWorld.biomes + HybridCore.Items.len);
             MemorySegment keys = count == 0
                     ? MemorySegment.NULL
-                    : w.get(ADDRESS, SoulSlots.GenWorld.biomes + SoulCore.Items.ptr)
-                            .reinterpret(count * SoulCore.Str.SIZE);
+                    : w.get(ADDRESS, HybridSlots.GenWorld.biomes + HybridCore.Items.ptr)
+                            .reinterpret(count * HybridCore.Str.SIZE);
             String[] biomeKeys = new String[count];
             for (int i = 0; i < count; i++) {
-                biomeKeys[i] = Native.string(keys.asSlice(i * SoulCore.Str.SIZE, SoulCore.Str.SIZE));
+                biomeKeys[i] = Native.string(keys.asSlice(i * HybridCore.Str.SIZE, HybridCore.Str.SIZE));
             }
             Pending pending = PENDING.remove(name);
             ChunkGenerator generator;
@@ -273,7 +273,7 @@ final class Generators {
                 generator = fromPlugin(name, chosen);
             }
             if (generator == null) {
-                return SoulCore.status.OK;
+                return HybridCore.status.OK;
             }
             if (biomes == null) {
                 biomes = generator.getDefaultBiomeProvider(info);
@@ -287,15 +287,15 @@ final class Generators {
                 Layer.server.initCreated(dimension);
             }
             Native.log(
-                    SoulCore.log_level.INFO,
+                    HybridCore.log_level.INFO,
                     "World " + name + " is generated by " + generator.getClass().getName()
                             + (created.parallel ? "" : " (one chunk at a time: not parallel capable)")
                             + (created.builtIn == 0 ? "" : " with Vanilla steps " + created.describeSteps()));
-            return SoulCore.status.OK;
+            return HybridCore.status.OK;
         } catch (Throwable t) {
             Native.log(
-                    SoulCore.log_level.ERROR, "Could not create the Bukkit generator of a world: " + Native.trace(t));
-            return SoulCore.status.ERROR;
+                    HybridCore.log_level.ERROR, "Could not create the Bukkit generator of a world: " + Native.trace(t));
+            return HybridCore.status.ERROR;
         }
     }
 
@@ -307,7 +307,7 @@ final class Generators {
         Plugin plugin = Layer.server.pluginManager.getPlugin(pluginName);
         if (plugin == null) {
             Native.log(
-                    SoulCore.log_level.ERROR,
+                    HybridCore.log_level.ERROR,
                     "World " + world + ": the generator plugin " + pluginName + " is not installed");
             return null;
         }
@@ -319,7 +319,7 @@ final class Generators {
         }
         if (!plugin.isEnabled()) {
             Native.log(
-                    SoulCore.log_level.ERROR,
+                    HybridCore.log_level.ERROR,
                     "World " + world + ": the generator plugin " + plugin.getName()
                             + " is not enabled yet (is it load: STARTUP?)");
             return null;
@@ -327,7 +327,7 @@ final class Generators {
         ChunkGenerator generator = plugin.getDefaultWorldGenerator(world, id);
         if (generator == null) {
             Native.log(
-                    SoulCore.log_level.ERROR,
+                    HybridCore.log_level.ERROR,
                     "World " + world + ": plugin " + plugin.getName() + " has no generator"
                             + (id == null ? "" : " with the id " + id));
         }
@@ -336,29 +336,29 @@ final class Generators {
 
     /** The {@code GenChunk} records of an {@code Items<GenChunk>}. */
     private static MemorySegment records(MemorySegment chunks) {
-        long count = chunks.get(JAVA_LONG, SoulCore.Items.len);
+        long count = chunks.get(JAVA_LONG, HybridCore.Items.len);
         return count == 0
                 ? MemorySegment.NULL
-                : chunks.get(ADDRESS, SoulCore.Items.ptr).reinterpret(count * SoulSlots.GenChunk.SIZE);
+                : chunks.get(ADDRESS, HybridCore.Items.ptr).reinterpret(count * HybridSlots.GenChunk.SIZE);
     }
 
     /** The {@code u32} array of an {@code ItemsMut<u32>} field; {@code NULL} when it is empty. */
     private static MemorySegment ints(MemorySegment rec, long offset) {
-        long len = rec.get(JAVA_LONG, offset + SoulCore.Items.len);
+        long len = rec.get(JAVA_LONG, offset + HybridCore.Items.len);
         return len == 0
                 ? MemorySegment.NULL
-                : rec.get(ADDRESS, offset + SoulCore.Items.ptr).reinterpret(len * JAVA_INT.byteSize());
+                : rec.get(ADDRESS, offset + HybridCore.Items.ptr).reinterpret(len * JAVA_INT.byteSize());
     }
 
     private static int steps(MemorySegment instance, MemorySegment out) {
         Instance g = INSTANCES.get(instance.address());
         if (g == null) {
-            return SoulCore.status.INVALID_ARGUMENT;
+            return HybridCore.status.INVALID_ARGUMENT;
         }
-        MemorySegment mask = out.reinterpret(SoulSlots.GenStepMask.SIZE);
-        mask.set(JAVA_INT, SoulSlots.GenStepMask.built_in, g.builtIn);
-        mask.set(JAVA_INT, SoulSlots.GenStepMask.plugin, g.plugin);
-        return SoulCore.status.OK;
+        MemorySegment mask = out.reinterpret(HybridSlots.GenStepMask.SIZE);
+        mask.set(JAVA_INT, HybridSlots.GenStepMask.built_in, g.builtIn);
+        mask.set(JAVA_INT, HybridSlots.GenStepMask.plugin, g.plugin);
+        return HybridCore.status.OK;
     }
 
     /**
@@ -369,22 +369,22 @@ final class Generators {
     private static int biomesAt(MemorySegment instance, MemorySegment positions, MemorySegment out) {
         Instance g = INSTANCES.get(instance.address());
         if (g == null) {
-            return SoulCore.status.INVALID_ARGUMENT;
+            return HybridCore.status.INVALID_ARGUMENT;
         }
         try {
-            long n = Math.min(positions.get(JAVA_LONG, SoulCore.Items.len), out.get(JAVA_LONG, SoulCore.Items.len));
+            long n = Math.min(positions.get(JAVA_LONG, HybridCore.Items.len), out.get(JAVA_LONG, HybridCore.Items.len));
             if (n > 0) {
                 g.cellBiomes(
-                        positions.get(ADDRESS, SoulCore.Items.ptr).reinterpret(n * SoulCore.BlockPos.SIZE),
-                        out.get(ADDRESS, SoulCore.Items.ptr).reinterpret(n * JAVA_INT.byteSize()),
+                        positions.get(ADDRESS, HybridCore.Items.ptr).reinterpret(n * HybridCore.BlockPos.SIZE),
+                        out.get(ADDRESS, HybridCore.Items.ptr).reinterpret(n * JAVA_INT.byteSize()),
                         n);
             }
-            return SoulCore.status.OK;
+            return HybridCore.status.OK;
         } catch (Throwable t) {
             Native.log(
-                    SoulCore.log_level.ERROR,
+                    HybridCore.log_level.ERROR,
                     "The biome provider of world " + g.info.getName() + " failed: " + Native.trace(t));
-            return SoulCore.status.ERROR;
+            return HybridCore.status.ERROR;
         }
     }
 
@@ -398,14 +398,14 @@ final class Generators {
 
     private static int populateWithData(
             MemorySegment instance, MemorySegment chunks, MemorySegment tiles, MemorySegment entities) {
-        return runBatch(instance, SoulSlots.gen_step.POPULATE, chunks, tiles, entities);
+        return runBatch(instance, HybridSlots.gen_step.POPULATE, chunks, tiles, entities);
     }
 
     private static int runBatch(
             MemorySegment instance, int step, MemorySegment chunks, MemorySegment tiles, MemorySegment entities) {
         Instance g = INSTANCES.get(instance.address());
         if (g == null) {
-            return SoulCore.status.INVALID_ARGUMENT;
+            return HybridCore.status.INVALID_ARGUMENT;
         }
         long now = System.nanoTime();
         if (now - lastStep > 1_000_000_000L) {
@@ -413,14 +413,14 @@ final class Generators {
         }
         try {
             MemorySegment all = records(chunks);
-            long count = all.byteSize() / SoulSlots.GenChunk.SIZE;
+            long count = all.byteSize() / HybridSlots.GenChunk.SIZE;
             for (long i = 0; i < count; i++) {
-                MemorySegment rec = all.asSlice(i * SoulSlots.GenChunk.SIZE, SoulSlots.GenChunk.SIZE);
-                int x = rec.get(JAVA_INT, SoulSlots.GenChunk.x);
-                int z = rec.get(JAVA_INT, SoulSlots.GenChunk.z);
-                MemorySegment blocks = ints(rec, SoulSlots.GenChunk.blocks);
-                MemorySegment biomes = ints(rec, SoulSlots.GenChunk.biomes);
-                if (step == SoulSlots.gen_step.POPULATE) {
+                MemorySegment rec = all.asSlice(i * HybridSlots.GenChunk.SIZE, HybridSlots.GenChunk.SIZE);
+                int x = rec.get(JAVA_INT, HybridSlots.GenChunk.x);
+                int z = rec.get(JAVA_INT, HybridSlots.GenChunk.z);
+                MemorySegment blocks = ints(rec, HybridSlots.GenChunk.blocks);
+                MemorySegment biomes = ints(rec, HybridSlots.GenChunk.biomes);
+                if (step == HybridSlots.gen_step.POPULATE) {
                     try (Arena scope = Arena.ofConfined()) {
                         var region = VLimitedRegion.of(
                                 blocks.reinterpret(scope, null),
@@ -438,17 +438,17 @@ final class Generators {
                     g.run(step, x, z, blocks, biomes);
                 }
             }
-            return SoulCore.status.OK;
+            return HybridCore.status.OK;
         } catch (Throwable t) {
             String what = switch (step) {
-                case SoulSlots.gen_step.BIOMES ->
+                case HybridSlots.gen_step.BIOMES ->
                     "The biome provider " + g.biomes.getClass().getName();
-                case SoulSlots.gen_step.POPULATE -> "A block populator";
+                case HybridSlots.gen_step.POPULATE -> "A block populator";
                 default -> "The Bukkit generator " + g.generator.getClass().getName();
             };
             Native.log(
-                    SoulCore.log_level.ERROR, what + " of world " + g.info.getName() + " failed: " + Native.trace(t));
-            return SoulCore.status.ERROR;
+                    HybridCore.log_level.ERROR, what + " of world " + g.info.getName() + " failed: " + Native.trace(t));
+            return HybridCore.status.ERROR;
         }
     }
 
@@ -506,7 +506,7 @@ final class Generators {
                 defaults = generator.getDefaultPopulators(world());
             } catch (RuntimeException e) {
                 Native.log(
-                        SoulCore.log_level.WARN,
+                        HybridCore.log_level.WARN,
                         "World " + info.getName() + ": " + generator.getClass().getName()
                                 + ".getDefaultPopulators failed: " + Native.trace(e));
             }
@@ -529,7 +529,7 @@ final class Generators {
                     region.add(p);
                 } else {
                     Native.log(
-                            SoulCore.log_level.WARN,
+                            HybridCore.log_level.WARN,
                             "World " + info.getName() + ": the populator "
                                     + p.getClass().getName()
                                     + " only has the old populate(World, Random, Chunk), which the layer does not run");
@@ -541,47 +541,47 @@ final class Generators {
             // come with the decorations only, as in Paper (the server's features step).
             int v = 0;
             if (generator.shouldGenerateNoise(info, new Random(info.getSeed()), 0, 0)) {
-                v |= SoulSlots.gen_step.NOISE;
+                v |= HybridSlots.gen_step.NOISE;
             }
             if (generator.shouldGenerateSurface(info, new Random(info.getSeed()), 0, 0)) {
-                v |= SoulSlots.gen_step.SURFACE;
+                v |= HybridSlots.gen_step.SURFACE;
             }
             if (generator.shouldGenerateCaves(info, new Random(info.getSeed()), 0, 0)) {
-                v |= SoulSlots.gen_step.CAVES;
+                v |= HybridSlots.gen_step.CAVES;
             }
             if (generator.shouldGenerateDecorations(info, new Random(info.getSeed()), 0, 0)) {
-                v |= SoulSlots.gen_step.DECORATIONS;
+                v |= HybridSlots.gen_step.DECORATIONS;
             }
             if (generator.shouldGenerateStructures(info, new Random(info.getSeed()), 0, 0)) {
-                v |= SoulSlots.gen_step.STRUCTURES;
+                v |= HybridSlots.gen_step.STRUCTURES;
             }
             if (generator.shouldGenerateMobs(info, new Random(info.getSeed()), 0, 0)) {
-                v |= SoulSlots.gen_step.MOBS;
+                v |= HybridSlots.gen_step.MOBS;
             }
             if (biomes == null) {
-                v |= SoulSlots.gen_step.BIOMES;
+                v |= HybridSlots.gen_step.BIOMES;
             }
             this.builtIn = v;
-            int p = biomes == null ? 0 : SoulSlots.gen_step.BIOMES;
+            int p = biomes == null ? 0 : HybridSlots.gen_step.BIOMES;
             if (legacy) {
-                p |= SoulSlots.gen_step.NOISE;
+                p |= HybridSlots.gen_step.NOISE;
             } else {
                 // Only the steps the generator implements: the others would copy the chunk for nothing.
                 if (c.getMethod("generateNoise", args).getDeclaringClass() != ChunkGenerator.class) {
-                    p |= SoulSlots.gen_step.NOISE;
+                    p |= HybridSlots.gen_step.NOISE;
                 }
                 if (c.getMethod("generateSurface", args).getDeclaringClass() != ChunkGenerator.class) {
-                    p |= SoulSlots.gen_step.SURFACE;
+                    p |= HybridSlots.gen_step.SURFACE;
                 }
                 if (c.getMethod("generateBedrock", args).getDeclaringClass() != ChunkGenerator.class) {
-                    p |= SoulSlots.gen_step.BEDROCK;
+                    p |= HybridSlots.gen_step.BEDROCK;
                 }
                 if (c.getMethod("generateCaves", args).getDeclaringClass() != ChunkGenerator.class) {
-                    p |= SoulSlots.gen_step.CAVES;
+                    p |= HybridSlots.gen_step.CAVES;
                 }
             }
             if (regionPopulators.length > 0) {
-                p |= SoulSlots.gen_step.POPULATE;
+                p |= HybridSlots.gen_step.POPULATE;
             }
             this.plugin = p;
         }
@@ -615,7 +615,7 @@ final class Generators {
 
         /** One of the generator's steps on a chunk, one call at a time unless it is parallel capable. */
         void run(int step, int x, int z, MemorySegment blocks, MemorySegment biomeCells) {
-            if (step == SoulSlots.gen_step.BIOMES) {
+            if (step == HybridSlots.gen_step.BIOMES) {
                 fillBiomes(x, z, biomeCells);
             } else if (parallel || ownMojangGenerator()) {
                 fill(step, x, z, blocks, biomeCells);
@@ -674,10 +674,10 @@ final class Generators {
             NmsBiomes.Source nms =
                     NmsMode.running() ? NmsBiomes.of(info.getKey().toString()) : null;
             for (long i = 0; i < n; i++) {
-                long at = i * SoulCore.BlockPos.SIZE;
-                int x = positions.get(JAVA_INT, at + SoulCore.BlockPos.x);
-                int y = positions.get(JAVA_INT, at + SoulCore.BlockPos.y);
-                int z = positions.get(JAVA_INT, at + SoulCore.BlockPos.z);
+                long at = i * HybridCore.BlockPos.SIZE;
+                int x = positions.get(JAVA_INT, at + HybridCore.BlockPos.x);
+                int y = positions.get(JAVA_INT, at + HybridCore.BlockPos.y);
+                int z = positions.get(JAVA_INT, at + HybridCore.BlockPos.z);
                 int id = nms != null
                         ? ids.id(nms.biome(x >> 2, y >> 2, z >> 2))
                         : ids.id(biomes.getBiome(info, x, y, z));
@@ -726,7 +726,7 @@ final class Generators {
                 } catch (ReflectiveOperationException | RuntimeException e) {
                     Throwable cause = e instanceof java.lang.reflect.InvocationTargetException t ? t.getCause() : e;
                     Native.log(
-                            SoulCore.log_level.WARN,
+                            HybridCore.log_level.WARN,
                             "World " + info.getName() + ": World." + method.getName()
                                     + " of the generator while the world was created failed: " + cause);
                 }
@@ -793,10 +793,10 @@ final class Generators {
                 return;
             }
             switch (step) {
-                case SoulSlots.gen_step.NOISE -> generator.generateNoise(info, random, x, z, data);
-                case SoulSlots.gen_step.SURFACE -> generator.generateSurface(info, random, x, z, data);
-                case SoulSlots.gen_step.BEDROCK -> generator.generateBedrock(info, random, x, z, data);
-                case SoulSlots.gen_step.CAVES -> generator.generateCaves(info, random, x, z, data);
+                case HybridSlots.gen_step.NOISE -> generator.generateNoise(info, random, x, z, data);
+                case HybridSlots.gen_step.SURFACE -> generator.generateSurface(info, random, x, z, data);
+                case HybridSlots.gen_step.BEDROCK -> generator.generateBedrock(info, random, x, z, data);
+                case HybridSlots.gen_step.CAVES -> generator.generateCaves(info, random, x, z, data);
                 default -> {}
             }
         }

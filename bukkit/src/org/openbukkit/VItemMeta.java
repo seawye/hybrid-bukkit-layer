@@ -1199,7 +1199,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         long stack = Api.stack("{id:" + Snbt.quote(item.toString()) + ",count:1}");
         String component;
         try {
-            component = org.openbukkit.jvm.Native.readString(buf -> org.openbukkit.abi.SoulItems.component(
+            component = org.openbukkit.jvm.Native.readString(buf -> org.openbukkit.abi.HybridItems.component(
                     org.openbukkit.jvm.Native.plugin,
                     stack,
                     org.openbukkit.jvm.Native.scratchKept().str(MODIFIERS),

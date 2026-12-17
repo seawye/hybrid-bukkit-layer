@@ -28,7 +28,7 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.util.Vector;
 
 /**
- * The fields of the packets Soulshale maps for ProtocolLib, in the order of the Vanilla 26.4
+ * The fields of the packets Hybrid maps for ProtocolLib, in the order of the Vanilla 26.4
  * packet classes, with their wire formats. A packet is decoded into its fields; bytes after the
  * mapped fields are kept and written back unchanged.
  */
@@ -86,7 +86,7 @@ public final class Codecs {
     private static final Map<String, Codec> CLIENTBOUND = new HashMap<>();
     private static final Map<String, Codec> SERVERBOUND = new HashMap<>();
 
-    /** The codec of a play packet; null for packets whose fields Soulshale does not map. */
+    /** The codec of a play packet; null for packets whose fields Hybrid does not map. */
     public static Codec of(boolean clientbound, String name) {
         return (clientbound ? CLIENTBOUND : SERVERBOUND).get(name);
     }
@@ -379,7 +379,7 @@ public final class Codecs {
 
     // ----- Entity metadata (SynchedEntityData.DataValue)
 
-    /** The values Soulshale cannot decode, from the first such value to the end marker. */
+    /** The values Hybrid cannot decode, from the first such value to the end marker. */
     record RawValues(byte[] bytes) {}
 
     private static Field dataValues() {
@@ -397,7 +397,7 @@ public final class Codecs {
                         WrappedDataWatcher.Serializer s = WrappedDataWatcher.Registry.byId(type);
                         Object value = s == null ? null : readValue(in, type);
                         if (s == null || value == UNKNOWN) {
-                            // Values after one Soulshale cannot decode are kept as bytes.
+                            // Values after one Hybrid cannot decode are kept as bytes.
                             out.add(new WrappedDataValue(-1, null, new RawValues(in.restFrom(start))));
                             return out;
                         }

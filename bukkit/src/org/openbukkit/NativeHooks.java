@@ -32,9 +32,9 @@ public final class NativeHooks {
         if (HOOKS.isEmpty()) {
             return;
         }
-        MemorySegment upcall = Native.upcall(NativeHooks.class, "run", SoulEvents.Fn.EventFn);
+        MemorySegment upcall = Native.upcall(NativeHooks.class, "run", HybridEvents.Fn.EventFn);
         for (int kind : HOOKS.keySet()) {
-            Api.subscribe(kind, SoulCore.priority.NORMAL, 0, upcall, MemorySegment.ofAddress(kind));
+            Api.subscribe(kind, HybridCore.priority.NORMAL, 0, upcall, MemorySegment.ofAddress(kind));
         }
     }
 
@@ -49,11 +49,11 @@ public final class NativeHooks {
                 hook.handle(header);
             }
         } catch (Throwable t) {
-            RepeatedErrors.log(SoulCore.log_level.ERROR, "Native event hook failed", t);
+            RepeatedErrors.log(HybridCore.log_level.ERROR, "Native event hook failed", t);
         } finally {
             Ctx.set(previous);
             Native.epoch++;
         }
-        return SoulCore.status.OK;
+        return HybridCore.status.OK;
     }
 }

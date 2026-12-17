@@ -46,7 +46,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
         MenuStates.checkInventory(
-                SoulInventories.menu_slot(Ctx.current(), s.uuid(uuid), slot, out), "InventoryView.getItem");
+                HybridInventories.menu_slot(Ctx.current(), s.uuid(uuid), slot, out), "InventoryView.getItem");
         String snbt = Api.takeInventory(out.get(JAVA_LONG, 0));
         return VItemStack.fromSnbt(snbt.isEmpty() ? "{}" : snbt);
     }
@@ -57,7 +57,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
         try {
             var s = Native.scratch();
             MenuStates.checkInventory(
-                    SoulInventories.set_menu_slot(Ctx.current(), s.uuid(uuid), slot, handle), "InventoryView.setItem");
+                    HybridInventories.set_menu_slot(Ctx.current(), s.uuid(uuid), slot, handle), "InventoryView.setItem");
         } finally {
             Api.release(handle);
         }
@@ -69,7 +69,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
      */
     void broadcastChanges() {
         try {
-            SoulInventories.broadcast_changes(Ctx.current(), Native.scratch().uuid(uuid));
+            HybridInventories.broadcast_changes(Ctx.current(), Native.scratch().uuid(uuid));
         } catch (UnsupportedOperationException e) {
             // an older server: the next tick reports the changes
         }
@@ -80,7 +80,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
     @SuppressWarnings("ReturnValueIgnored")
     private void atOnceOrAfter(java.util.function.IntSupplier write) {
         int status = write.getAsInt();
-        if (status == SoulCore.status.WRONG_OWNER && Events.depth > 0) {
+        if (status == HybridCore.status.WRONG_OWNER && Events.depth > 0) {
             VInventoryView view = openView;
             long session = view == null ? 0 : view.session;
             Layer.server.scheduler.onWorld(worldId(), () -> {
@@ -208,7 +208,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
             view.session = 0;
             view.remote = false;
         }
-        if (view.target == null && custom == null && SoulMenuTargets.available())
+        if (view.target == null && custom == null && HybridMenuTargets.available())
             view.target = VMenuTarget.capture(view.top);
         if (view.target == null
                 && custom == null
@@ -279,7 +279,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
             String title = Texts.json(view.title);
             long container = custom != null ? custom.container() : 0;
             if (custom != null && container == 0) {
-                Native.log(SoulCore.log_level.WARN, "Could not make the menu's container for " + name);
+                Native.log(HybridCore.log_level.WARN, "Could not make the menu's container for " + name);
                 return;
             }
             if (custom != null) custom.viewers.add(this);
@@ -287,18 +287,18 @@ public abstract class VPlayerMenus extends VPlayerProps {
                     ? merchant.merchant.offersSnbt()
                     : null;
             var s = Native.scratch();
-            MemorySegment spec = s.alloc(SoulInventories.MenuSpec.SIZE);
+            MemorySegment spec = s.alloc(HybridInventories.MenuSpec.SIZE);
             spec.fill((byte) 0);
-            spec.set(JAVA_INT, SoulInventories.MenuSpec.size, (int) SoulInventories.MenuSpec.SIZE);
-            MemorySegment.copy(s.str(menuType), 0, spec, SoulInventories.MenuSpec.menu_type, SoulCore.Str.SIZE);
-            MemorySegment.copy(EntityApi.json(s, title), 0, spec, SoulInventories.MenuSpec.title, SoulCore.Text.SIZE);
+            spec.set(JAVA_INT, HybridInventories.MenuSpec.size, (int) HybridInventories.MenuSpec.SIZE);
+            MemorySegment.copy(s.str(menuType), 0, spec, HybridInventories.MenuSpec.menu_type, HybridCore.Str.SIZE);
+            MemorySegment.copy(EntityApi.json(s, title), 0, spec, HybridInventories.MenuSpec.title, HybridCore.Text.SIZE);
             MemorySegment.copy(
-                    s.items(s.alloc(SoulInventories.SlotItem.SIZE), 0),
+                    s.items(s.alloc(HybridInventories.SlotItem.SIZE), 0),
                     0,
                     spec,
-                    SoulInventories.MenuSpec.items,
-                    SoulCore.Items.SIZE);
-            spec.set(JAVA_LONG, SoulInventories.MenuSpec.container, container);
+                    HybridInventories.MenuSpec.items,
+                    HybridCore.Items.SIZE);
+            spec.set(JAVA_LONG, HybridInventories.MenuSpec.container, container);
             org.bukkit.Location at = switch (view.top) {
                 case VMenuInventory m -> m.bound;
                 case VContainerState.VDoubleChest chest -> chest.getLeftSide().getLocation();
@@ -306,15 +306,15 @@ public abstract class VPlayerMenus extends VPlayerProps {
                 default -> null;
             };
             if (at != null || view.top instanceof VEnderChest) {
-                spec.set(JAVA_INT, SoulInventories.MenuSpec.bound, 1);
+                spec.set(JAVA_INT, HybridInventories.MenuSpec.bound, 1);
             }
             if (at != null) {
-                spec.set(JAVA_INT, SoulInventories.MenuSpec.block + SoulCore.BlockPos.x, at.getBlockX());
-                spec.set(JAVA_INT, SoulInventories.MenuSpec.block + SoulCore.BlockPos.y, at.getBlockY());
-                spec.set(JAVA_INT, SoulInventories.MenuSpec.block + SoulCore.BlockPos.z, at.getBlockZ());
+                spec.set(JAVA_INT, HybridInventories.MenuSpec.block + HybridCore.BlockPos.x, at.getBlockX());
+                spec.set(JAVA_INT, HybridInventories.MenuSpec.block + HybridCore.BlockPos.y, at.getBlockY());
+                spec.set(JAVA_INT, HybridInventories.MenuSpec.block + HybridCore.BlockPos.z, at.getBlockZ());
             }
             if (offers != null) {
-                MemorySegment.copy(s.str(offers), 0, spec, SoulInventories.MenuSpec.offers, SoulCore.Str.SIZE);
+                MemorySegment.copy(s.str(offers), 0, spec, HybridInventories.MenuSpec.offers, HybridCore.Str.SIZE);
             }
             pendingView = view;
 
@@ -324,11 +324,11 @@ public abstract class VPlayerMenus extends VPlayerProps {
             try {
                 status = view.target != null
                         ? view.target.open(view, menuType, title, windowId)
-                        : SoulInventories.open_menu(Ctx.current(), s.uuid(uuid), spec, windowId);
+                        : HybridInventories.open_menu(Ctx.current(), s.uuid(uuid), spec, windowId);
             } finally {
                 openingMenu = false;
             }
-            if (status == SoulCore.status.OK && pendingView == view) {
+            if (status == HybridCore.status.OK && pendingView == view) {
                 view.containerId = windowId.get(JAVA_INT, 0);
                 openView = view;
                 if (!VMenuTarget.attach(view)) {
@@ -340,9 +340,9 @@ public abstract class VPlayerMenus extends VPlayerProps {
                 if (view instanceof VMenuViews.Typed typed) typed.syncMachine(true);
                 if (view.top instanceof VMenuInventory m && m.merchant != null) m.merchant.trader = (VPlayer) this;
             } else {
-                if (status != SoulCore.status.OK) {
+                if (status != HybridCore.status.OK) {
                     Native.log(
-                            SoulCore.log_level.WARN, "Could not open a menu for " + name + " (status " + status + ")");
+                            HybridCore.log_level.WARN, "Could not open a menu for " + name + " (status " + status + ")");
                 }
                 if (custom != null) {
                     custom.viewerLeft(this);
@@ -415,11 +415,11 @@ public abstract class VPlayerMenus extends VPlayerProps {
                     var scratch = Native.scratch();
                     var closed = scratch.alloc(4);
                     int status = requested.remote
-                            ? SoulMenuTargets.close_remote(Ctx.current(), scratch.uuid(uuid), session, closed)
-                            : SoulMenuTargets.close_target(Ctx.current(), scratch.uuid(uuid), session, closed);
-                    if (status != SoulCore.status.OK || closed.get(JAVA_INT, 0) == 0) return;
+                            ? HybridMenuTargets.close_remote(Ctx.current(), scratch.uuid(uuid), session, closed)
+                            : HybridMenuTargets.close_target(Ctx.current(), scratch.uuid(uuid), session, closed);
+                    if (status != HybridCore.status.OK || closed.get(JAVA_INT, 0) == 0) return;
                 } else
-                    SoulInventories.close_menu(Ctx.current(), Native.scratch().uuid(uuid));
+                    HybridInventories.close_menu(Ctx.current(), Native.scratch().uuid(uuid));
             } finally {
                 closeReason = null;
             }
@@ -450,7 +450,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
         String json = Texts.json(title);
         Runnable send = () -> {
             var s = Native.scratch();
-            SoulInventories.set_menu_title(Ctx.current(), s.uuid(uuid), EntityApi.json(s, json));
+            HybridInventories.set_menu_title(Ctx.current(), s.uuid(uuid), EntityApi.json(s, json));
         };
         if (Events.inMenuEvent) {
             Layer.server.scheduler.onWorld(worldId(), send);
@@ -468,7 +468,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
         MenuStates.checkInventory(
-                SoulInventories.menu_cursor(Ctx.current(), s.uuid(uuid), out), "InventoryView.getCursor");
+                HybridInventories.menu_cursor(Ctx.current(), s.uuid(uuid), out), "InventoryView.getCursor");
         String snbt = Api.takeInventory(out.get(JAVA_LONG, 0));
         return snbt.isEmpty() ? VItemStack.empty() : VItemStack.fromSnbt(snbt);
     }
@@ -484,7 +484,7 @@ public abstract class VPlayerMenus extends VPlayerProps {
         long handle = Api.inventoryStack(snbt);
         try {
             MenuStates.checkInventory(
-                    SoulInventories.set_menu_cursor(
+                    HybridInventories.set_menu_cursor(
                             Ctx.current(), Native.scratch().uuid(uuid), handle),
                     "InventoryView.setCursor");
         } finally {
@@ -511,21 +511,21 @@ public abstract class VPlayerMenus extends VPlayerProps {
 
     @Override
     public void updateInventory() {
-        if (SoulPlayers.hostMinor() < 17) {
+        if (HybridPlayers.hostMinor() < 17) {
             broadcastChanges();
             return;
         }
         atOnceOrAfter(() ->
-                SoulPlayers.resend_inventory(Ctx.current(), Native.scratch().uuid(uuid)));
+                HybridPlayers.resend_inventory(Ctx.current(), Native.scratch().uuid(uuid)));
     }
 
     @Override
     public org.bukkit.entity.Entity getSpectatorTarget() {
-        if (SoulPlayers.hostMinor() < 17) return null;
+        if (HybridPlayers.hostMinor() < 17) return null;
         var s = Native.scratch();
-        MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
-        int status = SoulPlayers.spectator_target(Ctx.current(), s.uuid(uuid), out);
-        return status == SoulCore.status.OK ? Layer.server.getEntity(Native.uuid(out)) : null;
+        MemorySegment out = s.alloc(HybridCore.Uuid.SIZE);
+        int status = HybridPlayers.spectator_target(Ctx.current(), s.uuid(uuid), out);
+        return status == HybridCore.status.OK ? Layer.server.getEntity(Native.uuid(out)) : null;
     }
 
     @Override
@@ -538,6 +538,6 @@ public abstract class VPlayerMenus extends VPlayerProps {
 
     @Override
     public void updateCommands() {
-        SoulCommands.update(Native.plugin, Native.scratch().uuid(uuid));
+        HybridCommands.update(Native.plugin, Native.scratch().uuid(uuid));
     }
 }

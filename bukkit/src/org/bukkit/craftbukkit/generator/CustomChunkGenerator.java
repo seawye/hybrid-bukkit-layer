@@ -21,7 +21,7 @@ import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 
 /**
  * Compatibility name of the Mojang chunk generator of a world that a Bukkit plugin generates
- * (NMS mode): the shadow level's generator, wrapping the dimension's Vanilla generator. Soulshale
+ * (NMS mode): the shadow level's generator, wrapping the dimension's Vanilla generator. Hybrid
  * generates the world's chunks itself (the plugin's {@link org.bukkit.generator.ChunkGenerator}
  * through the API); plugins that replace or wrap this generator (Iris) find it here, and the
  * layer reads the biome source they install. Mojang's steps go to the wrapped generator.

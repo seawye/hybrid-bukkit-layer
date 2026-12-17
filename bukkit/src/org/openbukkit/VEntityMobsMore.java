@@ -355,7 +355,7 @@ final class VEntityMobsMore {
             if (this instanceof org.bukkit.entity.Villager) {
                 VEntityActions.act(
                         this,
-                        org.openbukkit.abi.SoulEntities.entity_action.VILLAGER_ADD_TRADES,
+                        org.openbukkit.abi.HybridEntities.entity_action.VILLAGER_ADD_TRADES,
                         1,
                         null,
                         null,

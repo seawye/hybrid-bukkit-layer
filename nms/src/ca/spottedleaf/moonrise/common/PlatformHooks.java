@@ -18,7 +18,7 @@ public interface PlatformHooks {
 
     /**
      * Loads a chunk (generates it when {@code gen}) and calls {@code onComplete} on the server
-     * thread with it, null when it does not exist and is not generated. Soulshale loads the chunk
+     * thread with it, null when it does not exist and is not generated. Hybrid loads the chunk
      * and hands over a copy of it: the server's chunk stays the server's.
      */
     void scheduleChunkLoad(
@@ -31,7 +31,7 @@ public interface PlatformHooks {
             Priority priority,
             Consumer<ChunkAccess> onComplete);
 
-    /** The hooks on Soulshale. */
+    /** The hooks on Hybrid. */
     final class Shadow implements PlatformHooks {
         static final Shadow INSTANCE = new Shadow();
 

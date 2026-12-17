@@ -68,7 +68,7 @@ public abstract class VContainerState extends VTileState implements Container {
         return get("LootTableSeed") instanceof Number n ? n.longValue() : 0;
     }
 
-    /** Soulshale refills no lootable container (Paper's replenishable lootables are off). */
+    /** Hybrid refills no lootable container (Paper's replenishable lootables are off). */
     public boolean isRefillEnabled() {
         return false;
     }
@@ -274,7 +274,7 @@ public abstract class VContainerState extends VTileState implements Container {
         public boolean isBlocked() {
             return isPlaced()
                     && NativeProps.blockNumber(
-                                    this, org.openbukkit.abi.SoulBlocks.block_prop.CHEST_BLOCKED, "Chest.isBlocked")
+                                    this, org.openbukkit.abi.HybridBlocks.block_prop.CHEST_BLOCKED, "Chest.isBlocked")
                             != 0;
         }
 

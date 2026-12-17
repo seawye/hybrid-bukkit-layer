@@ -18,7 +18,7 @@ import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
  * Paper's configuration tasks on a tapped connection: when it enters the configuration, the
  * connection gets Mojang's configuration listener and Paper's
  * {@code PlayerConnectionInitialConfigureEvent}; plugins add their {@link ConfigurationTask}s to
- * the listener's queue (Emotecraft) and finish them from their handlers. Soulshale keeps the
+ * the listener's queue (Emotecraft) and finish them from their handlers. Hybrid keeps the
  * client in configuration ({@link NmsHost#holdConfiguration}) until the last task is done, then
  * finishes the configuration itself. Only while some plugin listens to the event.
  */

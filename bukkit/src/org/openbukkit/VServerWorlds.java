@@ -26,11 +26,11 @@ public abstract class VServerWorlds extends VServerAccess {
         for (long handle : handles) {
             if (handle == -1) continue;
             WorldApi.Info info = WorldApi.infoOf(handle);
-            if ((info.flags() & SoulWorlds.world_flag.LOADED) == 0) continue;
+            if ((info.flags() & HybridWorlds.world_flag.LOADED) == 0) continue;
             int id = Native.index(handle);
             while (next.size() <= id) next.add(null);
             String key = info.dimension();
-            boolean extra = (info.flags() & SoulWorlds.world_flag.EXTRA) != 0;
+            boolean extra = (info.flags() & HybridWorlds.world_flag.EXTRA) != 0;
             try {
                 next.set(id, (VWorld) VWorld.NEW.invokeExact(handle, key, VWorld.defaultName(key, extra)));
             } catch (Throwable t) {
@@ -113,9 +113,9 @@ public abstract class VServerWorlds extends VServerAccess {
             };
         }
         int environment = switch (creator.environment()) {
-            case NETHER -> SoulWorlds.environment.NETHER;
-            case THE_END -> SoulWorlds.environment.THE_END;
-            default -> SoulWorlds.environment.NORMAL;
+            case NETHER -> HybridWorlds.environment.NETHER;
+            case THE_END -> HybridWorlds.environment.THE_END;
+            default -> HybridWorlds.environment.NORMAL;
         };
         // before the record: asking the plugin may use this thread's scratch
         String dimensionType = WorldStems.dimensionType(name, chunkGenerator);
@@ -124,30 +124,30 @@ public abstract class VServerWorlds extends VServerAccess {
         // Its own memory, not the thread's scratch: the WorldInitEvent of a plugin-generated
         // world runs plugins while the server creates it (initCreated).
         try (java.lang.foreign.Arena arena = java.lang.foreign.Arena.ofConfined()) {
-            MemorySegment spec = arena.allocate(SoulWorlds.WorldCreate.SIZE, 8);
-            spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SoulWorlds.WorldCreate.size, (int)
-                    SoulWorlds.WorldCreate.SIZE);
-            str(arena, spec, SoulWorlds.WorldCreate.name, keyed ? key : creator.name());
-            spec.set(java.lang.foreign.ValueLayout.JAVA_INT, SoulWorlds.WorldCreate.environment, environment);
-            str(arena, spec, SoulWorlds.WorldCreate.generator, generator);
-            spec.set(java.lang.foreign.ValueLayout.JAVA_LONG, SoulWorlds.WorldCreate.seed, creator.seed());
+            MemorySegment spec = arena.allocate(HybridWorlds.WorldCreate.SIZE, 8);
+            spec.set(java.lang.foreign.ValueLayout.JAVA_INT, HybridWorlds.WorldCreate.size, (int)
+                    HybridWorlds.WorldCreate.SIZE);
+            str(arena, spec, HybridWorlds.WorldCreate.name, keyed ? key : creator.name());
+            spec.set(java.lang.foreign.ValueLayout.JAVA_INT, HybridWorlds.WorldCreate.environment, environment);
+            str(arena, spec, HybridWorlds.WorldCreate.generator, generator);
+            spec.set(java.lang.foreign.ValueLayout.JAVA_LONG, HybridWorlds.WorldCreate.seed, creator.seed());
             // As Paper: a plugin generator's Vanilla parts are those of the creator's world type
             int base = chunkGenerator == null
                     ? 0
                     : switch (creator.type()) {
-                        case FLAT -> SoulWorlds.world_create_flag.FLAT_BASE;
-                        case AMPLIFIED -> SoulWorlds.world_create_flag.AMPLIFIED_BASE;
-                        case LARGE_BIOMES -> SoulWorlds.world_create_flag.LARGE_BIOMES_BASE;
+                        case FLAT -> HybridWorlds.world_create_flag.FLAT_BASE;
+                        case AMPLIFIED -> HybridWorlds.world_create_flag.AMPLIFIED_BASE;
+                        case LARGE_BIOMES -> HybridWorlds.world_create_flag.LARGE_BIOMES_BASE;
                         default -> 0;
                     };
             spec.set(
                     java.lang.foreign.ValueLayout.JAVA_INT,
-                    SoulWorlds.WorldCreate.flags,
-                    SoulWorlds.world_create_flag.SEED
+                    HybridWorlds.WorldCreate.flags,
+                    HybridWorlds.world_create_flag.SEED
                             | base
-                            | (creator.generateStructures() ? 0 : SoulWorlds.world_create_flag.NO_STRUCTURES));
+                            | (creator.generateStructures() ? 0 : HybridWorlds.world_create_flag.NO_STRUCTURES));
             if (dimensionType != null) {
-                str(arena, spec, SoulWorlds.WorldCreate.dimension_type, dimensionType);
+                str(arena, spec, HybridWorlds.WorldCreate.dimension_type, dimensionType);
             }
             // As Paper: a new world takes the generator's fixed spawn instead of searching one
             // (which generates chunks while the server waits)
@@ -157,28 +157,28 @@ public abstract class VServerWorlds extends VServerAccess {
             if (spawn != null) {
                 spec.set(
                         java.lang.foreign.ValueLayout.JAVA_DOUBLE,
-                        SoulWorlds.WorldCreate.spawn + SoulCore.Vec3.x,
+                        HybridWorlds.WorldCreate.spawn + HybridCore.Vec3.x,
                         spawn[0]);
                 spec.set(
                         java.lang.foreign.ValueLayout.JAVA_DOUBLE,
-                        SoulWorlds.WorldCreate.spawn + SoulCore.Vec3.y,
+                        HybridWorlds.WorldCreate.spawn + HybridCore.Vec3.y,
                         spawn[1]);
                 spec.set(
                         java.lang.foreign.ValueLayout.JAVA_DOUBLE,
-                        SoulWorlds.WorldCreate.spawn + SoulCore.Vec3.z,
+                        HybridWorlds.WorldCreate.spawn + HybridCore.Vec3.z,
                         spawn[2]);
-                spec.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, SoulWorlds.WorldCreate.spawn_yaw, (float) spawn[3]);
+                spec.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, HybridWorlds.WorldCreate.spawn_yaw, (float) spawn[3]);
                 spec.set(
                         java.lang.foreign.ValueLayout.JAVA_INT,
-                        SoulWorlds.WorldCreate.flags,
-                        spec.get(java.lang.foreign.ValueLayout.JAVA_INT, SoulWorlds.WorldCreate.flags)
-                                | SoulWorlds.world_create_flag.SPAWN);
+                        HybridWorlds.WorldCreate.flags,
+                        spec.get(java.lang.foreign.ValueLayout.JAVA_INT, HybridWorlds.WorldCreate.flags)
+                                | HybridWorlds.world_create_flag.SPAWN);
             }
-            MemorySegment out = arena.allocate(SoulCore.WorldHandle.SIZE, 8);
+            MemorySegment out = arena.allocate(HybridCore.WorldHandle.SIZE, 8);
             Creating creating = new Creating(creator, key, name, dimensionType, new VWorld[1]);
             CREATING.set(creating);
             try {
-                Ctx.check(SoulWorlds.open(Ctx.current(), spec, out), "Server.createWorld");
+                Ctx.check(HybridWorlds.open(Ctx.current(), spec, out), "Server.createWorld");
                 initialized = creating.initialized[0];
             } finally {
                 CREATING.remove();
@@ -266,10 +266,10 @@ public abstract class VServerWorlds extends VServerAccess {
         CREATING.remove();
         long handle;
         try (java.lang.foreign.Arena arena = java.lang.foreign.Arena.ofConfined()) {
-            MemorySegment name = arena.allocate(SoulCore.Str.SIZE, 8);
+            MemorySegment name = arena.allocate(HybridCore.Str.SIZE, 8);
             str(arena, name, 0, dimension);
-            MemorySegment out = arena.allocate(SoulCore.WorldHandle.SIZE, 8);
-            Ctx.check(SoulWorlds.find(Native.plugin, name, out), "World initialization");
+            MemorySegment out = arena.allocate(HybridCore.WorldHandle.SIZE, 8);
+            Ctx.check(HybridWorlds.find(Native.plugin, name, out), "World initialization");
             handle = Native.handle(out, 0);
         }
         VWorld world = createdWorld(handle, c.key, c.name, c.creator, c.dimensionType);
@@ -288,8 +288,8 @@ public abstract class VServerWorlds extends VServerAccess {
         byte[] bytes = value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         MemorySegment data = arena.allocate(Math.max(1, bytes.length));
         MemorySegment.copy(bytes, 0, data, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, bytes.length);
-        record.set(java.lang.foreign.ValueLayout.ADDRESS, offset + SoulCore.Str.ptr, data);
-        record.set(java.lang.foreign.ValueLayout.JAVA_LONG, offset + SoulCore.Str.len, bytes.length);
+        record.set(java.lang.foreign.ValueLayout.ADDRESS, offset + HybridCore.Str.ptr, data);
+        record.set(java.lang.foreign.ValueLayout.JAVA_LONG, offset + HybridCore.Str.len, bytes.length);
     }
 
     private VWorld createdWorld(
@@ -317,11 +317,11 @@ public abstract class VServerWorlds extends VServerAccess {
         if (!(world instanceof VWorld loaded)
                 || !Ctx.mine()
                 || world(loaded.id) != loaded
-                || SoulWorlds.hostMinor() < 19) {
+                || HybridWorlds.hostMinor() < 19) {
             return false;
         }
-        int status = SoulWorlds.unload_now(Ctx.current(), Native.scratch().world(loaded.handle), save ? 1 : 0);
-        if (status != SoulCore.status.OK) return false;
+        int status = HybridWorlds.unload_now(Ctx.current(), Native.scratch().world(loaded.handle), save ? 1 : 0);
+        if (status != HybridCore.status.OK) return false;
         Api.forgetWorld(loaded.handle);
         List<VWorld> next = new ArrayList<>(worlds);
         next.set(loaded.id, null);

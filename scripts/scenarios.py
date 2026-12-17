@@ -7,7 +7,7 @@ are in creative mode on a smooth stone platform at y 199 from (-4, -4) to (8, 4)
 "drop": regular expressions of chat and console lines left out (lines only timing produces).
 "reference_gap": why a plugin of the scenario cannot run on the Paper reference (the plugin's own
 incompatibility with that Minecraft version, or a Paper bug, see gap_when). Only while Paper really leaves a plugin disabled or
-unloaded: then the Soulshale side runs alone (it must start, its bots join, every plugin enables,
+unloaded: then the Hybrid side runs alone (it must start, its bots join, every plugin enables,
 no probe answers an error, no errors only it logs), status no-reference. Otherwise the scenario
 compares as usual.
 "gap_when": [<label>, <regex>]: the reference_gap holds while Paper's recorded result of <label>
@@ -16,10 +16,10 @@ but does something wrong).
 "unsupported": {"why", "log"}: the plugin refuses this Minecraft version on every server (its own
 version check). While both servers leave it disabled and both logs match "log", nothing can be
 compared: status unsupported.
-"deviations": {<label>: {"why", "expect": [<regex>, ...]}}: results where Soulshale deliberately
+"deviations": {<label>: {"why", "expect": [<regex>, ...]}}: results where Hybrid deliberately
 differs from Paper (Paper's behaviour is a bug there): the label is not compared with Paper, its
-Soulshale result (as JSON) must match every regex instead.
-"expect": {<label>: [<regex>, ...]}: what Soulshale's result of a label (as JSON) must contain, also
+Hybrid result (as JSON) must match every regex instead.
+"expect": {<label>: [<regex>, ...]}: what Hybrid's result of a label (as JSON) must contain, also
 when there is no reference to compare with (reference_gap): a result that misses one is a
 difference.
 The suite re-tests every scenario with a reference_gap or unsupported against the newest Paper
@@ -119,7 +119,7 @@ SCENARIOS = [
         "a /give pt00001 diamond 5", "a /tp pt00001 6.5 200 2.5", "wait 1",
         "probe give player pt00001", "b hello from b", "chat chat",
         "con setblock 2 200 2 stone", "b !dig 2 200 2", "wait 1", "probe dig blocks world 2 200 2 2 200 2",
-        # Paper lists the players newest first, Vanilla (and Soulshale) in join order.
+        # Paper lists the players newest first, Vanilla (and Hybrid) in join order.
         "run list list", "chat end",
         # A plugin's own thread reads positions (voice chat plugins on their UDP thread).
         "probe near thread_pos pt00001", "con tp pt00001 300.5 200 0.5", "wait 1", "probe far thread_pos pt00001",
@@ -402,7 +402,7 @@ SCENARIOS = [
     {"name": "Vehicle create", "plugins": [],
      "deviations": {
          **{label: {"why": "Paper's dispenser takes the boat or minecart out even when a plugin cancels its"
-                           " VehicleCreateEvent, so the item is lost; Soulshale keeps it in the dispenser",
+                           " VehicleCreateEvent, so the item is lost; Hybrid keeps it in the dispenser",
                     "expect": [r"has the following block data: 2\b"]}
             for label in ("console:cancel_cart_disp", "console:cancel_boat_disp")},
      },
@@ -527,7 +527,7 @@ SCENARIOS = [
     # that calls back into the server from its chunk steps, getDefaultPopulators and WorldInitEvent
     # inside a synchronized method (plot plugins): no deadlock, no crash, the world loads.
     {"name": "World creation reentrancy", "plugins": ["local:reentrancy"],
-     "files": {"soulshale.toml": 'profile = "paper"\n\n[plugins.openbukkit]\nauto-update = false\n\n'
+     "files": {"hybrid.toml": 'profile = "paper"\n\n[plugins.openbukkit]\nauto-update = false\n\n'
                                  '[performance.threads]\ncompute = 16\n'},
      "drop": [r"[Gg]enerat", r"Preparing", r"took \d+"], "steps": [
         "con reentrancy create reentrant", "wait 20", "probe worlds worlds",
@@ -726,7 +726,7 @@ SCENARIOS = [
         "run keepalive it keepalive",
     ],
      "deviations": {
-         "console:tracking": {"why": "Spigot's TrackingRange answers the ranges of spigot.yml; Soulshale tracks"
+         "console:tracking": {"why": "Spigot's TrackingRange answers the ranges of spigot.yml; Hybrid tracks"
                                      " every entity at its type's Vanilla range, the range the caller passes in",
                               "expect": [r"tracking: zombie 128 -> 128"]},
      }},
@@ -757,16 +757,16 @@ SCENARIOS = [
               r"view: got effect( removed)? self 22"],
      "deviations": {
          **{label: {"why": "Paper shows the world's border again after a respawn or a world change while"
-                           " getWorldBorder still answers the player's own border; Soulshale keeps showing it",
+                           " getWorldBorder still answers the player's own border; Hybrid keeps showing it",
                     "expect": [r'"pt00001": \[[^]]*view: border center=-20\.0,5\.0 size=80\.0 warning=3 blocks 400',
                                r"view: bar 'Scenario Bar 2' p=0\.25", r"view: objective side 'Side 2'",
                                r"view: team red display='red' prefix='\[R\] ' suffix=' !'", r"^(?!.*violation)"]}
             for label in ("view:respawn", "view:nether", "view:back")},
-         "console:players_quit": {"why": "Paper's BossBar.getPlayers still lists a player that quit; Soulshale"
+         "console:players_quit": {"why": "Paper's BossBar.getPlayers still lists a player that quit; Hybrid"
                                           " drops it with the quit",
                                    "expect": [r"bar players: \[\], b online: false"]},
          "view:swing": {"why": "Paper 26.4 sends no animate packet for swingMainHand of a player;"
-                               " Soulshale sends Vanilla's swing to the trackers and the player itself",
+                               " Hybrid sends Vanilla's swing to the trackers and the player itself",
                         "expect": [r'"pt00000": \[[^]]*view: got animate self action=0',
                                    r'"pt00001": \[[^]]*view: got animate other action=0', r"^(?!.*violation)"]},
      },

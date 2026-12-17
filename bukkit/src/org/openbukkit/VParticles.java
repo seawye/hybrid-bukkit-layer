@@ -19,8 +19,8 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.openbukkit.abi.SoulCore;
-import org.openbukkit.abi.SoulPlayers;
+import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.HybridPlayers;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -134,7 +134,7 @@ final class VParticles {
             boolean force) {
         var s = Native.scratch();
         MemorySegment spec = spec(s, particle, x, y, z, count, dx, dy, dz, speed, force);
-        SoulPlayers.spawn_particle(Native.plugin, s.uuid(player), spec);
+        HybridPlayers.spawn_particle(Native.plugin, s.uuid(player), spec);
     }
 
     private static MemorySegment spec(
@@ -149,18 +149,18 @@ final class VParticles {
             double dz,
             double speed,
             boolean force) {
-        MemorySegment spec = s.alloc(SoulPlayers.ParticleSpec.SIZE);
-        spec.set(JAVA_INT, SoulPlayers.ParticleSpec.size, (int) SoulPlayers.ParticleSpec.SIZE);
-        spec.asSlice(SoulPlayers.ParticleSpec.particle, SoulCore.Str.SIZE).copyFrom(s.str(particle));
-        spec.set(JAVA_DOUBLE, SoulPlayers.ParticleSpec.pos + SoulCore.Vec3.x, x);
-        spec.set(JAVA_DOUBLE, SoulPlayers.ParticleSpec.pos + SoulCore.Vec3.y, y);
-        spec.set(JAVA_DOUBLE, SoulPlayers.ParticleSpec.pos + SoulCore.Vec3.z, z);
-        spec.set(JAVA_DOUBLE, SoulPlayers.ParticleSpec.delta + SoulCore.Vec3.x, dx);
-        spec.set(JAVA_DOUBLE, SoulPlayers.ParticleSpec.delta + SoulCore.Vec3.y, dy);
-        spec.set(JAVA_DOUBLE, SoulPlayers.ParticleSpec.delta + SoulCore.Vec3.z, dz);
-        spec.set(JAVA_FLOAT, SoulPlayers.ParticleSpec.speed, (float) speed);
-        spec.set(JAVA_INT, SoulPlayers.ParticleSpec.count, count);
-        spec.set(JAVA_INT, SoulPlayers.ParticleSpec.force, force ? 1 : 0);
+        MemorySegment spec = s.alloc(HybridPlayers.ParticleSpec.SIZE);
+        spec.set(JAVA_INT, HybridPlayers.ParticleSpec.size, (int) HybridPlayers.ParticleSpec.SIZE);
+        spec.asSlice(HybridPlayers.ParticleSpec.particle, HybridCore.Str.SIZE).copyFrom(s.str(particle));
+        spec.set(JAVA_DOUBLE, HybridPlayers.ParticleSpec.pos + HybridCore.Vec3.x, x);
+        spec.set(JAVA_DOUBLE, HybridPlayers.ParticleSpec.pos + HybridCore.Vec3.y, y);
+        spec.set(JAVA_DOUBLE, HybridPlayers.ParticleSpec.pos + HybridCore.Vec3.z, z);
+        spec.set(JAVA_DOUBLE, HybridPlayers.ParticleSpec.delta + HybridCore.Vec3.x, dx);
+        spec.set(JAVA_DOUBLE, HybridPlayers.ParticleSpec.delta + HybridCore.Vec3.y, dy);
+        spec.set(JAVA_DOUBLE, HybridPlayers.ParticleSpec.delta + HybridCore.Vec3.z, dz);
+        spec.set(JAVA_FLOAT, HybridPlayers.ParticleSpec.speed, (float) speed);
+        spec.set(JAVA_INT, HybridPlayers.ParticleSpec.count, count);
+        spec.set(JAVA_INT, HybridPlayers.ParticleSpec.force, force ? 1 : 0);
         return spec;
     }
 
@@ -277,7 +277,7 @@ final class VParticles {
         send(at, effect, data, near);
     }
 
-    /** A level event for players: through {@code soulshale.client}, else as Vanilla's packet. */
+    /** A level event for players: through {@code hybrid.client}, else as Vanilla's packet. */
     static void send(Location at, Effect effect, int data, java.util.Collection<java.util.UUID> players) {
         if (players.isEmpty()) {
             return;
