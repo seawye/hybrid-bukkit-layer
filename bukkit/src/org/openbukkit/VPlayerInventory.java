@@ -46,11 +46,26 @@ public abstract class VPlayerInventory extends VHumanInventory {
 
     /** The stack in a slot as a mirror of it ({@link #MAIN_HAND}: the selected one), null when empty. */
     private VItemStack read(int index) {
-        if (Ctx.asyncTask()) return player.live(() -> read(index));
+        if (player.leaving && !player.isValid()) {
+            return null;
+        }
+        if (Ctx.asyncTask()) {
+            int id = player.worldId();
+            return Layer.server.scheduler.onWorldAndWait(id, () -> {
+                if (player.leaving && !player.isValid()) {
+                    return null;
+                }
+                return read(index);
+            });
+        }
         player.requireSession();
         String slot = name(index);
         String[] snbt = new String[1];
-        MenuStates.checkInventory(EntityApi.slot(player.getUniqueId(), slot, snbt), "PlayerInventory.getItem");
+        int status = EntityApi.slot(player.getUniqueId(), slot, snbt);
+        if (status != HybridCore.status.OK && player.leaving) {
+            return null;
+        }
+        MenuStates.checkInventory(status, "PlayerInventory.getItem");
         VItemStack v = VItemStack.fromSnbt(snbt[0]);
         return v.isEmpty() ? null : v.mirror(this, index);
     }
