@@ -699,7 +699,13 @@ public final class Layer implements JvmPlugin {
         NmsMode.beforeLoad(c.file);
         ClassLoader libraries = null;
         boolean ownLibraries = true;
-        File data = new File(c.file.getParentFile(), description.getName());
+        // Match Paper/Spigot: keep plugin data folders relative to the server working directory
+        // when possible (e.g. `plugins/Foo`), so plugins building `jdbc:h2:./<dataFolder>/...`
+        // do not produce invalid `./C:/...` paths on Windows.
+        File rawData = new File(c.file.getParentFile(), description.getName());
+        Path cwd = Path.of("").toAbsolutePath().normalize();
+        Path dataPath = rawData.toPath().toAbsolutePath().normalize();
+        File data = dataPath.startsWith(cwd) ? cwd.relativize(dataPath).toFile() : rawData;
         if (c.loader != null) {
             libraries = PaperBootstrap.libraries(c.file, description, data, c.loader);
         } else if (!description.getLibraries().isEmpty()) {
