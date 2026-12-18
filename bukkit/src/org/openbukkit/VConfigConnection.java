@@ -24,19 +24,27 @@ import org.bukkit.plugin.Plugin;
  */
 final class VConfigConnection implements PlayerConfigurationConnection {
     private final PlayerProfile profile;
-    private final InetAddress address;
+    private final InetSocketAddress clientAddress;
     /** The connection a plugin sent back to configuration ({@code network.reconfigure}); 0 at the login. */
     final long reconfiguring;
     /** The message of a plugin's {@link #disconnect}, null while the player may join. */
     Component kick;
 
     VConfigConnection(PlayerProfile profile, InetAddress address) {
-        this(profile, address, 0);
+        this(profile, new InetSocketAddress(address, 0), 0);
+    }
+
+    VConfigConnection(PlayerProfile profile, InetSocketAddress clientAddress) {
+        this(profile, clientAddress, 0);
     }
 
     VConfigConnection(PlayerProfile profile, InetAddress address, long reconfiguring) {
+        this(profile, new InetSocketAddress(address, 0), reconfiguring);
+    }
+
+    VConfigConnection(PlayerProfile profile, InetSocketAddress clientAddress, long reconfiguring) {
         this.profile = profile;
-        this.address = address;
+        this.clientAddress = clientAddress;
         this.reconfiguring = reconfiguring;
     }
 
@@ -156,7 +164,7 @@ final class VConfigConnection implements PlayerConfigurationConnection {
 
     @Override
     public InetSocketAddress getClientAddress() {
-        return new InetSocketAddress(address, 0);
+        return clientAddress;
     }
 
     @Override

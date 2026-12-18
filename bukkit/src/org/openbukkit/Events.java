@@ -755,6 +755,7 @@ final class Events {
             this.player = player;
             message = fromJson(str(e, HybridEvents.PlayerJoinEvent.message));
             event = new PlayerQuitEvent(player, message, PlayerQuitEvent.QuitReason.DISCONNECTED);
+            player.snapshotForQuit();
             player.leaving = true;
         }
 

@@ -172,6 +172,10 @@ public abstract class VServer extends VServerWorlds {
         } else if (world != null) {
             p.world = world;
         }
+        // Finish tapped configuration validation (PlayerConnectionValidateLoginEvent) BEFORE
+        // adding the player to onlinePlayers, so single-session plugins like AuthMe 6 do not
+        // see the joining player as already online.
+        NmsMode.finishConfiguration(id);
         VPlayer before = players.put(id, p);
         if (before != null) {
             joinOrder.remove(before);

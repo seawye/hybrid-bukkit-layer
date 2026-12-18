@@ -630,7 +630,10 @@ final class ClientEvents {
         }
         MemorySegment e = login.header;
         Component message = login.cancelled() ? fromJson(str(e, HybridEvents.LoginEvent.message)) : null;
-        VLoginConnection connection = new VLoginConnection(profile, address);
+        InetSocketAddress clientAddress = NmsMode.loginAddress(profile.getId(), address);
+        VLoginConnection connection = clientAddress != null
+                ? new VLoginConnection(profile, clientAddress)
+                : new VLoginConnection(profile, address);
         var event = new PlayerConnectionValidateLoginEvent(connection, message);
         Layer.server.pluginManager.callEvent(event);
         if (connection.kick() != null) {

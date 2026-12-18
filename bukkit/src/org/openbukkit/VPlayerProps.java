@@ -55,10 +55,27 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     }
 
     void change(Runnable action) {
-        live(() -> {
-            action.run();
-            return null;
-        });
+        if (leaving && !isValid()) {
+            return;
+        }
+        if (Ctx.asyncTask()) {
+            requireSession();
+            int id = worldId();
+            Layer.server.scheduler.onWorldAndWait(id, () -> {
+                if (leaving && !isValid()) {
+                    return null;
+                }
+                if (worldId() != id) {
+                    throw new IllegalStateException("Player changed worlds");
+                }
+                requireSession();
+                action.run();
+                return null;
+            });
+            return;
+        }
+        requireSession();
+        action.run();
     }
 
     /** A client request may run later, but only for its original session and world. */
@@ -162,14 +179,121 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     /** The connection has ended, but the world keeps the player until the quit handlers return. */
     volatile boolean leaving;
 
+    /** Last known game mode, kept after disconnect for quit/async listeners (LuckPerms, etc.). */
+    volatile org.bukkit.GameMode lastGameMode = org.bukkit.GameMode.SURVIVAL;
+
+    /** Last known entity properties captured at quit so post-quit readers match Paper's CraftPlayer. */
+    final java.util.Map<Integer, Double> quitProps = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static final int[] QUIT_SNAPSHOT_PROPS = {
+        HybridEntities.prop.HEALTH,
+        HybridEntities.prop.PLAYER_WALK_SPEED,
+        HybridEntities.prop.PLAYER_FLY_SPEED,
+        HybridEntities.prop.PLAYER_FOOD,
+        HybridEntities.prop.PLAYER_SATURATION,
+        HybridEntities.prop.PLAYER_EXHAUSTION,
+        HybridEntities.prop.PLAYER_MAY_FLY,
+        HybridEntities.prop.PLAYER_FLYING,
+        HybridEntities.prop.PLAYER_XP_LEVEL,
+        HybridEntities.prop.PLAYER_XP_PROGRESS,
+        HybridEntities.prop.PLAYER_XP_TOTAL,
+        HybridEntities.prop.GLIDING,
+        HybridEntities.prop.SWIMMING,
+        HybridEntities.prop.SNEAKING,
+        HybridEntities.prop.SPRINTING,
+        HybridEntities.prop.NO_DAMAGE_TICKS,
+    };
+
+    private static double defaultQuitProp(int prop) {
+        if (prop == HybridEntities.prop.HEALTH) return 20.0;
+        if (prop == HybridEntities.prop.PLAYER_WALK_SPEED) return 0.1;
+        if (prop == HybridEntities.prop.PLAYER_FLY_SPEED) return 0.05;
+        if (prop == HybridEntities.prop.PLAYER_FOOD) return 20.0;
+        if (prop == HybridEntities.prop.PLAYER_SATURATION) return 5.0;
+        return 0.0;
+    }
+
+    double quitProp(int prop) {
+        return quitProps.getOrDefault(prop, defaultQuitProp(prop));
+    }
+
+    /** Captures the player's last live state right before {@link #leaving} is set on disconnect. */
+    void snapshotForQuit() {
+        try {
+            getWorld();
+        } catch (RuntimeException ignored) {
+            // keep last known world
+        }
+        try {
+            getLocation();
+        } catch (RuntimeException ignored) {
+            // keep last known location
+        }
+        try {
+            lastGameMode = getGameMode();
+        } catch (RuntimeException ignored) {
+            // keep last known game mode
+        }
+        int[] status = new int[1];
+        for (int prop : QUIT_SNAPSHOT_PROPS) {
+            try {
+                Native.scratch();
+                double value = Api.prop(uuid, prop, status);
+                if (status[0] == HybridCore.status.OK) {
+                    quitProps.put(prop, value);
+                }
+            } catch (RuntimeException ignored) {
+                // skip unreadable property
+            }
+        }
+    }
+
+    private double readProp(int prop) {
+        Native.scratch();
+        int[] status = new int[1];
+        double value = Api.prop(uuid, prop, status);
+        if (status[0] != HybridCore.status.OK && leaving) {
+            return quitProp(prop);
+        }
+        Ctx.check(status[0], "Player property " + prop);
+        return value;
+    }
+
+    private void writeProp(int prop, double value, boolean refusable) {
+        Native.scratch();
+        int status = Api.setProp(uuid, prop, value);
+        if (status != HybridCore.status.OK && leaving) {
+            quitProps.put(prop, value);
+            return;
+        }
+        if (!refusable || status != HybridCore.status.ERROR) {
+            Ctx.check(status, "Player property " + prop);
+        }
+        if (leaving) {
+            quitProps.put(prop, value);
+        }
+    }
+
     double get(int prop) {
-        return live(() -> {
-            Native.scratch();
-            int[] status = new int[1];
-            double value = Api.prop(uuid, prop, status);
-            Ctx.check(status[0], "Player property " + prop);
-            return value;
-        });
+        if (leaving && !isValid()) {
+            return quitProp(prop);
+        }
+        if (Ctx.asyncTask()) {
+            requireSession();
+            int id = worldId();
+            return Layer.server.scheduler.onWorldAndWait(id, () -> {
+                if (leaving && !isValid()) {
+                    return quitProp(prop);
+                }
+                if (worldId() != id) {
+                    throw new IllegalStateException("Player changed worlds");
+                }
+                requireSession();
+                return readProp(prop);
+            });
+        }
+        requireSession();
+        return readProp(prop);
     }
 
     void set(int prop, double value) {
@@ -177,13 +301,29 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     }
 
     void set(int prop, double value, boolean refusable) {
-        change(() -> {
-            Native.scratch();
-            int status = Api.setProp(uuid, prop, value);
-            if (!refusable || status != HybridCore.status.ERROR) {
-                Ctx.check(status, "Player property " + prop);
-            }
-        });
+        if (leaving && !isValid()) {
+            quitProps.put(prop, value);
+            return;
+        }
+        if (Ctx.asyncTask()) {
+            requireSession();
+            int id = worldId();
+            Layer.server.scheduler.onWorldAndWait(id, () -> {
+                if (leaving && !isValid()) {
+                    quitProps.put(prop, value);
+                    return null;
+                }
+                if (worldId() != id) {
+                    throw new IllegalStateException("Player changed worlds");
+                }
+                requireSession();
+                writeProp(prop, value, refusable);
+                return null;
+            });
+            return;
+        }
+        requireSession();
+        writeProp(prop, value, refusable);
     }
 
     /** The base entity of a lent player can lack its survival data, including the mandatory XP level. */

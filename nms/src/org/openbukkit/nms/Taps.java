@@ -8,6 +8,8 @@ import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.papermc.paper.network.ChannelInitializeListenerHolder;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -402,6 +404,40 @@ public final class Taps {
     /** The tapped channel of an online player, null when the player's connection is not tapped. */
     static TapChannel channel(UUID player) {
         return BY_PLAYER.get(player);
+    }
+
+    /**
+     * The client's real socket address (including its ephemeral port) from an open tapped channel
+     * during login, so {@code PlayerLoginConnection.getAddress()} matches the later
+     * {@code PlayerConfigurationConnection.getAddress()} (AuthMe 6's PendingConnectionRegistry
+     * keys claims by {@code String.valueOf(connection.getAddress())}).
+     */
+    static InetSocketAddress loginAddress(UUID player, InetAddress ip) {
+        TapChannel byPlayer = player == null ? null : BY_PLAYER.get(player);
+        if (byPlayer != null
+                && byPlayer.isActive()
+                && byPlayer.remoteAddress() instanceof InetSocketAddress isa) {
+            return isa;
+        }
+        TapChannel match = null;
+        for (TapChannel c : BY_CONNECTION.values()) {
+            if (!c.isActive() || c.state > CONFIGURATION) {
+                continue;
+            }
+            if (player != null
+                    && c.profile != null
+                    && player.equals(c.profile.id())
+                    && c.remoteAddress() instanceof InetSocketAddress isa) {
+                return isa;
+            }
+            if (ip != null
+                    && c.remoteAddress() instanceof InetSocketAddress isa
+                    && ip.equals(isa.getAddress())
+                    && (match == null || c.lastPacket > match.lastPacket)) {
+                match = c;
+            }
+        }
+        return match != null && match.remoteAddress() instanceof InetSocketAddress isa ? isa : null;
     }
 
     /**

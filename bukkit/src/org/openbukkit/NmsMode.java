@@ -880,6 +880,31 @@ public final class NmsMode {
         }
     }
 
+    /** The client's real socket address (with port) during login when tapped, else null. */
+    static java.net.InetSocketAddress loginAddress(UUID player, java.net.InetAddress ip) {
+        if (running) {
+            try {
+                return NmsBridge.loginAddress(player, ip);
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    /** Finishes tapped configuration validation before the player is inserted into onlinePlayers. */
+    static void finishConfiguration(UUID player) {
+        if (running) {
+            try {
+                NmsBridge.finishConfiguration(player);
+            } catch (Throwable t) {
+                Native.log(
+                        HybridCore.log_level.ERROR,
+                        "NMS mode: configuration finish for " + player + ": " + Native.trace(t));
+            }
+        }
+    }
+
     /** A player joined: its mirror exists from now on (Mojang's player list shows every player). */
     static void joined(UUID player) {
         if (running) {

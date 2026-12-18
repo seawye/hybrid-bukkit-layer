@@ -65,6 +65,9 @@ public abstract class VPlayer extends VPlayerDisplay
     }
 
     private VWorld currentWorld() {
+        if (leaving && !isValid() && world != null) {
+            return world;
+        }
         int id = EntityApi.worldIndex(info(), HybridPlayers.PlayerInfo.world);
         VWorld current = Layer.server.world(id);
         if (current == null) {
@@ -875,23 +878,34 @@ public abstract class VPlayer extends VPlayerDisplay
     @Override
     public GameMode getGameMode() {
         // players.info answers on any thread (LuckPerms reads the game mode asynchronously).
+        if (leaving && !isValid()) {
+            return lastGameMode;
+        }
         if (!isOnline() && Layer.server.joining(uuid) == this) {
             // Before the player is in a world (pre-login, login): the mode a new player gets.
             return Bukkit.getDefaultGameMode();
         }
         Native.scratch();
         int mode = info().get(JAVA_INT, HybridPlayers.PlayerInfo.game_mode);
-        return switch (mode) {
+        GameMode gm = switch (mode) {
             case 1 -> GameMode.CREATIVE;
             case 2 -> GameMode.ADVENTURE;
             case 3 -> GameMode.SPECTATOR;
             case 0 -> GameMode.SURVIVAL;
             default -> throw new IllegalStateException("Unknown player game mode " + mode);
         };
+        lastGameMode = gm;
+        return gm;
     }
 
     @Override
     public void setGameMode(GameMode mode) {
+        if (leaving && !isValid()) {
+            if (mode != null) {
+                lastGameMode = mode;
+            }
+            return;
+        }
         if (Ctx.asyncTask()) {
             change(() -> setGameMode(mode));
             return;

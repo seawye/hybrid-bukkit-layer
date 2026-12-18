@@ -326,6 +326,14 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         if (into == null) {
             return null;
         }
+        if (this instanceof VPlayer p && p.leaving && !p.isValid()) {
+            World w = lastWorld != null ? lastWorld : world;
+            into.setWorld(w);
+            into.set(lastX, lastY, lastZ);
+            into.setYaw(lastYaw);
+            into.setPitch(lastPitch);
+            return into;
+        }
         checkSession();
         if (this instanceof VPlayer player) {
             Location at = Commands.origin(player);
@@ -350,7 +358,12 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             into.setPitch(lastPitch);
             return into;
         }
-        if (Ctx.asyncTask()) return onOwner(() -> getLocation(into));
+        if (Ctx.asyncTask()) {
+            if (this instanceof VPlayer) {
+                return Layer.server.scheduler.onWorldAndWait(worldId(), () -> getLocation(into));
+            }
+            return onOwner(() -> getLocation(into));
+        }
         var s = Native.scratch();
         MemorySegment out = s.alloc(HybridCore.Location.SIZE);
         int status = HybridEntities.location(Ctx.current(), s.uuid(uuid), out);

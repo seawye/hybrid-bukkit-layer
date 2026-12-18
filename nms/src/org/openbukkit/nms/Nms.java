@@ -577,6 +577,16 @@ public final class Nms {
         return Mirrors.player(uuid);
     }
 
+    /** The client's real socket address (with port) from a tapped login channel, or null. */
+    public static java.net.InetSocketAddress loginAddress(UUID player, java.net.InetAddress ip) {
+        return Taps.loginAddress(player, ip);
+    }
+
+    /** Transitions a tapped connection from configuration to play before the player is listed online. */
+    public static void finishConfiguration(UUID uuid) {
+        Taps.joined(uuid);
+    }
+
     /** A player joined: the mirror, and the player's tapped connection is in play from now on. */
     public static ServerPlayer joined(UUID uuid) {
         Taps.joined(uuid);

@@ -217,6 +217,14 @@ final class NmsBridge implements NmsHost {
         return org.openbukkit.nms.Values.item(v.rawSnbt());
     }
 
+    static java.net.InetSocketAddress loginAddress(UUID player, java.net.InetAddress ip) {
+        return Nms.loginAddress(player, ip);
+    }
+
+    static void finishConfiguration(UUID player) {
+        Nms.finishConfiguration(player);
+    }
+
     static void joined(UUID player) {
         Nms.joined(player);
     }
