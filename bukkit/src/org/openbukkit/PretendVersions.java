@@ -46,7 +46,11 @@ final class PretendVersions {
             new Known("DecentHolograms", "2.10.", "26.3"),
             // Picks its internals wrapper by version and has none newer than 26.3; NMS mode adds
             // the one Mojang method its 26.3 wrapper calls that 26.4 changed (TagValueInput.create).
-            new Known("InteractiveChat", "2026.1.", "26.3"));
+            new Known("InteractiveChat", "2026.1.", "26.3"),
+            // TAB 6.2.x supports up to 26.3 and refuses 26.4 by version string check.
+            new Known("TAB", "6.2.", "26.3"),
+            // FlectonePulse 1.15.x shades PacketEvents 2.14.3 which supports up to 26.3.
+            new Known("FlectonePulse", "1.15.", "26.3"));
 
     /** {@code bukkit.pretend-versions}: plugin name to version, or "off". */
     private static volatile Map<String, String> configured = Map.of();
