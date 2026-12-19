@@ -96,16 +96,17 @@ public abstract class VPlayerInventory extends VHumanInventory {
         }
         if (Ctx.asyncTask()) {
             int id = player.worldId();
+            final int slot = cacheIndex;
             try {
                 return Layer.server.scheduler.onWorldAndWait(id, () -> {
                     if (player.isSessionInactive() || (!player.isOnline() && player.everJoined)) {
-                        return cached(cacheIndex);
+                        return cached(slot);
                     }
                     return read(index);
                 });
             } catch (IllegalStateException e) {
                 if (player.isSessionInactive() || (!player.isOnline() && player.everJoined)) {
-                    return cached(cacheIndex);
+                    return cached(slot);
                 }
                 throw e;
             }
