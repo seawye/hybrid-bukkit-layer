@@ -64,7 +64,7 @@ jobs:
     env:
       RUSTFLAGS: ${{ matrix.rustflags }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup toolchain install --profile minimal
       - uses: Swatinem/rust-cache@v2
         with:
@@ -79,7 +79,7 @@ jobs:
       - name: Verify host triple
         run: |
           test "$(rustc -vV | sed -n 's/^host: //p')" = "${{ matrix.target }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: library-${{ matrix.target }}
           path: target/release/${{ matrix.library }}
@@ -95,9 +95,9 @@ jobs:
       version: ${{ steps.pkg.outputs.version }}
       java: ${{ steps.pkg.outputs.java }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Set up JDK 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
@@ -105,12 +105,12 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: openbukkit-package
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/openbukkit
           key: openbukkit-libs-${{ hashFiles('bukkit/resources/libraries.txt', 'compat/*/libraries.txt', 'nms/minecraft.txt') }}
           restore-keys: openbukkit-libs-
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: library-*
           path: native-libs
@@ -145,7 +145,7 @@ jobs:
           cat out/SHA256SUMS
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "java=$java" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: hybrid-bukkit-packages
           path: out/
@@ -159,26 +159,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: seawye/hybrid
           ref: ${{ inputs.hybrid_ref || 'main' }}
           token: ${{ secrets.HYBRID_REPO_TOKEN }}
           persist-credentials: false
       - name: Set up JDK 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
       - run: rustup toolchain install --profile minimal
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.cache/hybrid/vanilla-data
           key: vanilla-data-v2-${{ hashFiles('data/**/version.toml', 'tools/extractor/src/**/*.java', '!tools/extractor/src/**/golden/**', 'crates/hybrid-datagen/src/cache.rs', 'crates/hybrid-datagen/src/vanilla.rs', 'crates/hybrid-datagen/src/normalize.rs', 'crates/hybrid-datagen/src/keep.rs') }}
           restore-keys: vanilla-data-v2-
       - name: Export vanilla-data
         run: cargo xtask vanilla export "$RUNNER_TEMP/vanilla-data"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: vanilla-data
           path: ${{ runner.temp }}/vanilla-data
@@ -208,17 +208,17 @@ jobs:
       CFLAGS_x86_64_unknown_linux_gnu: -mevex512
     steps:
       - run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: seawye/hybrid
           ref: ${{ inputs.hybrid_ref || 'main' }}
           token: ${{ secrets.HYBRID_REPO_TOKEN }}
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: vanilla-data
           path: ${{ runner.temp }}/vanilla-data
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: hybrid-bukkit-packages
           path: ${{ runner.temp }}/openbukkit-packages
@@ -289,7 +289,7 @@ jobs:
       - name: Smoke test binary
         if: matrix.smoke
         run: bin/${{ matrix.file }} --version
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: bin-${{ matrix.os }}-${{ matrix.arch }}-${{ matrix.file }}
           path: bin/*
@@ -303,24 +303,24 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: seawye/hybrid
           ref: ${{ inputs.hybrid_ref || 'main' }}
           token: ${{ secrets.HYBRID_REPO_TOKEN }}
           persist-credentials: false
       - name: Set up JDK 25
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "25"
       - name: Install packaging tools
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends p7zip-full xz-utils
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: bin-*
           path: bins
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: hybrid-bukkit-packages
           path: bukkit-layer
@@ -398,7 +398,7 @@ jobs:
           fi
       - name: Upload public workflow artifact (only when explicitly requested)
         if: ${{ inputs.upload_public_artifact == true }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: hybrid-dist
           path: |
