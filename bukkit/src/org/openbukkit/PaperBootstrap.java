@@ -94,36 +94,39 @@ final class PaperBootstrap {
             throws Exception {
         String key = jar.length() + ":" + jar.lastModified() + ":" + loaderClass;
         Path cacheFile = libraryCacheFile(description.getName());
-        List<Path> paths = readLibraryCache(cacheFile, key);
-        if (paths == null) {
-            Context context = context(jar, description, data);
-            paths = new ArrayList<>();
-            try (URLClassLoader own = new LoaderClassLoader(
-                    description.getName() + "-loader",
-                    new URL[] {jar.toURI().toURL()},
-                    PaperBootstrap.class.getClassLoader())) {
-                PluginLoader loader = Class.forName(loaderClass, true, own)
-                        .asSubclass(PluginLoader.class)
-                        .getDeclaredConstructor()
-                        .newInstance();
-                List<ClassPathLibrary> wanted = new ArrayList<>();
-                loader.classloader(new PluginClasspathBuilder() {
-                    @Override
-                    public PluginClasspathBuilder addLibrary(ClassPathLibrary library) {
-                        wanted.add(library);
-                        return this;
-                    }
+        List<Path> cached = readLibraryCache(cacheFile, key);
+        Context context = context(jar, description, data);
+        List<Path> paths = new ArrayList<>();
+        try (URLClassLoader own = new LoaderClassLoader(
+                description.getName() + "-loader",
+                new URL[] {jar.toURI().toURL()},
+                PaperBootstrap.class.getClassLoader())) {
+            PluginLoader loader = Class.forName(loaderClass, true, own)
+                    .asSubclass(PluginLoader.class)
+                    .getDeclaredConstructor()
+                    .newInstance();
+            List<ClassPathLibrary> wanted = new ArrayList<>();
+            // Always run loader.classloader(...) so plugin side effects (e.g. System.setProperty) execute.
+            loader.classloader(new PluginClasspathBuilder() {
+                @Override
+                public PluginClasspathBuilder addLibrary(ClassPathLibrary library) {
+                    wanted.add(library);
+                    return this;
+                }
 
-                    @Override
-                    public PluginProviderContext getContext() {
-                        return context;
-                    }
-                });
+                @Override
+                public PluginProviderContext getContext() {
+                    return context;
+                }
+            });
+            if (cached != null) {
+                paths.addAll(cached);
+            } else {
                 for (ClassPathLibrary library : wanted) {
                     library.register(paths::add);
                 }
+                writeLibraryCache(cacheFile, key, paths);
             }
-            writeLibraryCache(cacheFile, key, paths);
         }
         if (paths.isEmpty()) {
             return null;
