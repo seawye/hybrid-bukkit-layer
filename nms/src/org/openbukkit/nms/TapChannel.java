@@ -288,12 +288,22 @@ final class TapChannel extends AbstractChannel {
     }
 
     /** Ensures {@code unbundler} sits after {@link #ENCODING} (closer to tail) as in Paper's pipeline. */
-    void ensureEncoderOrder() {
+    void ensureEncoderOrder(ProtocolInfo<?> outbound) {
         ChannelPipeline p = pipeline();
-        ChannelHandler unbundler = p.get("unbundler");
-        if (unbundler != null && p.get(ENCODING) != null) {
-            p.remove("unbundler");
-            p.addAfter(ENCODING, "unbundler", unbundler);
+        if (p.get("unbundler") == null || p.get(ENCODING) == null) {
+            return;
+        }
+        java.util.List<String> names = p.names();
+        int encIdx = names.indexOf(ENCODING);
+        int unbIdx = names.indexOf("unbundler");
+        if (encIdx >= 0 && unbIdx > encIdx) {
+            return;
+        }
+        BundlerInfo bundler = outbound == null ? null : outbound.bundlerInfo();
+        p.remove("unbundler");
+        if (bundler != null) {
+            // PacketBundleUnpacker is not @Sharable, so Netty forbids re-adding the removed instance.
+            p.addAfter(ENCODING, "unbundler", new PacketBundleUnpacker(bundler));
         }
     }
 

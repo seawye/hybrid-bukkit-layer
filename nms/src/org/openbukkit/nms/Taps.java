@@ -324,7 +324,7 @@ public final class Taps {
         }
         c.loop.call(() -> {
             c.connection.setupOutboundProtocol(outbound);
-            c.ensureEncoderOrder();
+            c.ensureEncoderOrder(outbound);
             return null;
         });
         BY_CONNECTION.put(id, c);
@@ -365,6 +365,7 @@ public final class Taps {
         }
         c.loop.call(() -> {
             channel.connection.setupOutboundProtocol(outbound);
+            channel.ensureEncoderOrder(outbound);
             return null;
         });
         synchronized (c.stateLock) {
