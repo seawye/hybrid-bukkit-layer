@@ -6,11 +6,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.FluidState;
 
 /**
@@ -48,17 +50,28 @@ final class ShadowChunk extends LevelChunk {
         for (int i = 0; i + 2 < positions.length; i += 3) {
             BlockPos pos = new BlockPos(positions[i], positions[i + 1], positions[i + 2]);
             BlockEntity entity = level.getBlockEntity(pos);
-            if (entity == null) {
-                throw new IllegalStateException("Missing block entity at " + pos);
+            if (entity != null) {
+                entities.put(pos, entity);
             }
-            entities.put(pos, entity);
         }
         Fields.set(chunk, ChunkAccess.class, "blockEntities", entities);
+        Fields.set(
+                chunk,
+                ChunkAccess.class,
+                "heightmaps",
+                new java.util.EnumMap<>(Heightmap.Types.class));
+        Fields.set(chunk, ChunkAccess.class, "pendingBlockEntities", new java.util.HashMap<>());
+        Fields.set(
+                chunk,
+                ChunkAccess.class,
+                "postProcessing",
+                new it.unimi.dsi.fastutil.shorts.ShortList[level.getSectionsCount()]);
         Object data = Nms.host().newPersistentData();
         if (data != null) {
             // Paper's chunk container (plugins mark chunks in it, Iris its structure sections); per view, empty
             Fields.set(chunk, ChunkAccess.class, "persistentDataContainer", data);
         }
+        chunk.getSections();
         return chunk;
     }
 
@@ -88,7 +101,49 @@ final class ShadowChunk extends LevelChunk {
             sections[i] = BlocksSection.of(blocks.palettes()[i], blocks.indices()[i]);
         }
         chunk.shadowSections = sections;
+        Fields.set(chunk, ChunkAccess.class, "sections", sections);
         return chunk;
+    }
+
+    @Override
+    public BlockState setBlockState(BlockPos pos, BlockState state, int flags) {
+        BlockState previous = getBlockState(pos);
+        if (previous == state) {
+            return null;
+        }
+        if (!getLevel().setBlock(pos, state, flags)) {
+            return null;
+        }
+        LevelChunkSection[] sections = shadowSections;
+        if (sections != null) {
+            int index = getSectionIndex(pos.getY());
+            if (index >= 0 && index < sections.length && sections[index] instanceof BlocksSection bs) {
+                bs.setState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15, state);
+            }
+        }
+        return previous;
+    }
+
+    @Override
+    public void setBlockEntity(BlockEntity blockEntity) {
+        BlockPos pos = blockEntity.getBlockPos();
+        if (!getBlockState(pos).hasBlockEntity()) {
+            return;
+        }
+        blockEntity.setLevel(getLevel());
+        blockEntity.clearRemoved();
+        getBlockEntities().put(pos.immutable(), blockEntity);
+        if (getLevel() instanceof ShadowLevel level) {
+            level.saveBlockEntity(blockEntity);
+        }
+    }
+
+    @Override
+    public void removeBlockEntity(BlockPos pos) {
+        BlockEntity removed = getBlockEntities().remove(pos);
+        if (removed != null) {
+            removed.setRemoved();
+        }
     }
 
     @Override
@@ -119,6 +174,7 @@ final class ShadowChunk extends LevelChunk {
                         pos.getMinBlockZ());
             }
             shadowSections = sections;
+            Fields.set(this, ChunkAccess.class, "sections", sections);
         }
         return sections;
     }
@@ -159,6 +215,14 @@ final class ShadowChunk extends LevelChunk {
             return level.getFluidState(new BlockPos(this.x + x, this.y + y, this.z + z));
         }
 
+        @Override
+        public BlockState setBlockState(int x, int y, int z, BlockState state) {
+            BlockPos pos = new BlockPos(this.x + x, this.y + y, this.z + z);
+            BlockState prev = level.getBlockState(pos);
+            level.setBlock(pos, state, Block.UPDATE_ALL);
+            return prev;
+        }
+
         /** Unknown without reading every block: callers read the blocks. */
         @Override
         public boolean hasOnlyAir() {
@@ -187,6 +251,33 @@ final class ShadowChunk extends LevelChunk {
         public BlockState getBlockState(int x, int y, int z) {
             int i = indices == null ? 0 : indices[((y & 15) * 16 + (z & 15)) * 16 + (x & 15)] & 0xffff;
             return net.minecraft.world.level.block.Block.BLOCK_STATE_REGISTRY.byIdOrThrow(palette[i]);
+        }
+
+        void setState(int x, int y, int z, BlockState state) {
+            int stateId = Block.BLOCK_STATE_REGISTRY.getIdOrThrow(state);
+            int paletteIndex = -1;
+            for (int i = 0; i < palette.length; i++) {
+                if (palette[i] == stateId) {
+                    paletteIndex = i;
+                    break;
+                }
+            }
+            if (paletteIndex < 0) {
+                paletteIndex = palette.length;
+                palette = java.util.Arrays.copyOf(palette, paletteIndex + 1);
+                palette[paletteIndex] = stateId;
+            }
+            if (indices == null) {
+                indices = new short[4096];
+            }
+            indices[((y & 15) * 16 + (z & 15)) * 16 + (x & 15)] = (short) paletteIndex;
+        }
+
+        @Override
+        public BlockState setBlockState(int x, int y, int z, BlockState state) {
+            BlockState prev = getBlockState(x, y, z);
+            setState(x, y, z, state);
+            return prev;
         }
 
         @Override

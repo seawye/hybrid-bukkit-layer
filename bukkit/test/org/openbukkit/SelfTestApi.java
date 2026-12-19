@@ -689,8 +689,8 @@ final class SelfTestApi {
                         null, 0, 0, 0, 0, new java.util.LinkedHashMap<>(java.util.Map.of("id", "minecraft:furnace"))))
                 .getSnapshotInventory();
         check(
-                VFolia.callbackOwner(7, true) == VScheduler.GLOBAL && VFolia.callbackOwner(7, false) == 7,
-                "menu-capable callbacks borrow worlds before plugin invocation");
+                VFolia.callbackOwner(7, true) == 7 && VFolia.callbackOwner(7, false) == 7,
+                "Folia callbacks stay on their owning world thread");
         var storage = new VirtualStorage();
         var first = storage.reserve(key, inv);
         var next = storage.reserve(new VirtualStorage.Block(2L, 3, 4, 5, 8), inv);

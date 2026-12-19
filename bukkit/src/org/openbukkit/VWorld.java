@@ -449,7 +449,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
     public List<Player> getPlayers() {
         List<Player> out = new ArrayList<>();
         for (VPlayer p : Layer.server.joinOrder) {
-            if (!p.leaving && p.isOnline() && p.worldId() == id) {
+            if (!p.disconnected && !p.leaving && p.isOnline() && p.worldId() == id) {
                 out.add(p);
             }
         }
@@ -855,11 +855,11 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     @Override
     public Entity getEntity(UUID uuid) {
-        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(VScheduler.GLOBAL, () -> getEntity(uuid));
         VPlayer player = Layer.server.players.get(uuid);
-        if (player != null && !player.leaving) {
+        if (player != null && !player.leaving && !player.disconnected) {
             return player.getWorld() == this ? player : null;
         }
+        if (Ctx.asyncTask()) return Layer.server.scheduler.onWorldAndWait(VScheduler.GLOBAL, () -> getEntity(uuid));
         var s = Native.scratch();
         MemorySegment entity = s.uuid(uuid);
         MemorySegment at = s.alloc(HybridCore.Location.SIZE);

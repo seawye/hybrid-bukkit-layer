@@ -279,8 +279,21 @@ final class TapChannel extends AbstractChannel {
         ProtocolInfo<?> info = state == Taps.PLAY ? Nms.clientbound() : ConfigurationProtocols.CLIENTBOUND;
         p.replace(name, "encoder", new PacketEncoder<>(info));
         BundlerInfo bundler = info.bundlerInfo();
-        if (bundler != null && p.get("unbundler") == null) {
+        if (p.get("unbundler") != null) {
+            p.remove("unbundler");
+        }
+        if (bundler != null) {
             p.addAfter(p.get(ENCODING) != null ? ENCODING : "encoder", "unbundler", new PacketBundleUnpacker(bundler));
+        }
+    }
+
+    /** Ensures {@code unbundler} sits after {@link #ENCODING} (closer to tail) as in Paper's pipeline. */
+    void ensureEncoderOrder() {
+        ChannelPipeline p = pipeline();
+        ChannelHandler unbundler = p.get("unbundler");
+        if (unbundler != null && p.get(ENCODING) != null) {
+            p.remove("unbundler");
+            p.addAfter(ENCODING, "unbundler", unbundler);
         }
     }
 
@@ -291,7 +304,8 @@ final class TapChannel extends AbstractChannel {
         // Hybrid feeds whole frames: no read demand to wait for.
         pipeline.remove(FlowControlHandler.class);
         pipeline.replace(DECODER, DECODER, new Inbound(protocol(true)));
-        pipeline.addAfter("prepender", COLLECTOR, new Outbound());
+        // Before prepender so plugin outbound handlers added after prepender or before encoder run before capture.
+        pipeline.addBefore("prepender", COLLECTOR, new Outbound());
         // Until the protocol is set the encoder is Mojang's outbound_config, replaced in place later.
         pipeline.addAfter(pipeline.get("encoder") != null ? "encoder" : "outbound_config", ENCODING, new Encoding());
         connection.configurePacketHandler(pipeline);
@@ -440,10 +454,13 @@ final class TapChannel extends AbstractChannel {
             if (!buf.isReadable()) {
                 return packet;
             }
+            why = "bytes left over (" + buf.readableBytes() + " of " + body.length + " remaining)";
         } catch (SkipPacketDecoderException e) {
             return null;
         } catch (RuntimeException e) {
-            why = e.toString();
+            why = describeCause(e);
+        } finally {
+            buf.release();
         }
         if (state == Taps.LOGIN && clientProtocol != -1 && clientProtocol != SharedConstants.getProtocolVersion()) {
             // A client of an older version that Hybrid translates logs in in its own form:
@@ -459,9 +476,62 @@ final class TapChannel extends AbstractChannel {
                     .log(
                             NmsHost.WARN,
                             "Plugin handlers that work on packet objects do not see packet " + key
-                                    + ", Mojang's codec cannot read it: " + why);
+                                    + " (state=" + stateName(state)
+                                    + ", direction=" + (serverbound ? "serverbound" : "clientbound")
+                                    + ", id=" + id
+                                    + ", readableBytes=" + body.length
+                                    + ", hex=" + hexPrefix(body, 32)
+                                    + "), Mojang's codec cannot read it: " + why);
         }
         return null;
+    }
+
+    private static String stateName(int state) {
+        return switch (state) {
+            case Taps.HANDSHAKE -> "HANDSHAKE";
+            case Taps.STATUS -> "STATUS";
+            case Taps.LOGIN -> "LOGIN";
+            case Taps.CONFIGURATION -> "CONFIGURATION";
+            case Taps.PLAY -> "PLAY";
+            default -> "UNKNOWN(" + state + ")";
+        };
+    }
+
+    private static String describeCause(Throwable t) {
+        StringBuilder sb = new StringBuilder();
+        Throwable cur = t;
+        int depth = 0;
+        while (cur != null && depth < 6) {
+            if (depth > 0) {
+                sb.append(" <- ");
+            }
+            sb.append(cur.getClass().getSimpleName());
+            String msg = cur.getMessage();
+            if (msg != null && !msg.isEmpty()) {
+                sb.append(": ").append(msg);
+            }
+            Throwable next = cur.getCause();
+            if (next == cur) {
+                break;
+            }
+            cur = next;
+            depth++;
+        }
+        return sb.toString();
+    }
+
+    private static String hexPrefix(byte[] bytes, int max) {
+        int n = Math.min(bytes.length, max);
+        StringBuilder sb = new StringBuilder(n * 2 + (bytes.length > max ? 3 : 0));
+        for (int i = 0; i < n; i++) {
+            int b = bytes[i] & 0xFF;
+            sb.append(Character.forDigit(b >>> 4, 16));
+            sb.append(Character.forDigit(b & 0x0F, 16));
+        }
+        if (bytes.length > max) {
+            sb.append("...");
+        }
+        return sb.toString();
     }
 
     /**
@@ -561,9 +631,7 @@ final class TapChannel extends AbstractChannel {
     private boolean capture(Object msg, boolean serverbound) {
         if (!serverbound && encoding && msg instanceof ByteBuf frame && captured == null) {
             encoding = false;
-            byte[] out = new byte[frame.readableBytes()];
-            frame.getBytes(frame.readerIndex(), out);
-            captured = out;
+            captured = captureOutboundBytes(frame);
             ReferenceCountUtil.release(frame);
             return true;
         }
@@ -574,11 +642,40 @@ final class TapChannel extends AbstractChannel {
                 || (msg != original && original.refCnt() != 0)) {
             return false;
         }
-        byte[] out = new byte[buf.readableBytes()];
-        buf.getBytes(buf.readerIndex(), out);
-        captured = out;
+        if (serverbound) {
+            byte[] out = new byte[buf.readableBytes()];
+            buf.getBytes(buf.readerIndex(), out);
+            captured = out;
+        } else {
+            captured = captureOutboundBytes(buf);
+        }
         ReferenceCountUtil.release(buf);
         return true;
+    }
+
+    private byte[] captureOutboundBytes(ByteBuf frame) {
+        if (pipeline().get("prepender") != null) {
+            int idx = frame.readerIndex();
+            int end = frame.writerIndex();
+            int length = 0;
+            int shift = 0;
+            while (idx < end && shift < 21) {
+                byte b = frame.getByte(idx++);
+                length |= (b & 0x7F) << shift;
+                if ((b & 0x80) == 0) {
+                    if (length >= 0 && idx + length == end) {
+                        byte[] out = new byte[length];
+                        frame.getBytes(idx, out);
+                        return out;
+                    }
+                    break;
+                }
+                shift += 7;
+            }
+        }
+        byte[] out = new byte[frame.readableBytes()];
+        frame.getBytes(frame.readerIndex(), out);
+        return out;
     }
 
     /**
@@ -679,8 +776,6 @@ final class TapChannel extends AbstractChannel {
                             }
                         }
                     }
-                    ReferenceCountUtil.release(msg);
-                } else if (msg instanceof Packet<?>) {
                     ReferenceCountUtil.release(msg);
                 } else {
                     ctx.fireChannelRead(msg);

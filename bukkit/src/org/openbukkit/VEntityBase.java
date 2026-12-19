@@ -326,7 +326,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         if (into == null) {
             return null;
         }
-        if (this instanceof VPlayer p && p.leaving && !p.isValid()) {
+        if (this instanceof VPlayer p && (p.isSessionInactive() || (!p.isOnline() && p.everJoined))) {
             World w = lastWorld != null ? lastWorld : world;
             into.setWorld(w);
             into.set(lastX, lastY, lastZ);
@@ -359,7 +359,26 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             return into;
         }
         if (Ctx.asyncTask()) {
-            if (this instanceof VPlayer) {
+            if (this instanceof VPlayer p) {
+                VPlayerProps.SnapshotCache snap = p.readLiveSnapshot();
+                if (snap != null) {
+                    VWorld w = Layer.server.world(snap.worldIndex());
+                    if (w != null) {
+                        into.setWorld(w);
+                        into.set(snap.x(), snap.y(), snap.z());
+                        into.setYaw(snap.yaw());
+                        into.setPitch(snap.pitch());
+                        return into;
+                    }
+                }
+                if (p.isSessionInactive()) {
+                    World w = lastWorld != null ? lastWorld : world;
+                    into.setWorld(w);
+                    into.set(lastX, lastY, lastZ);
+                    into.setYaw(lastYaw);
+                    into.setPitch(lastPitch);
+                    return into;
+                }
                 return Layer.server.scheduler.onWorldAndWait(worldId(), () -> getLocation(into));
             }
             return onOwner(() -> getLocation(into));
@@ -426,6 +445,9 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     @Override
     public List<Entity> getPassengers() {
         checkSession();
+        if (this instanceof VPlayer p && (p.isSessionInactive() || (!p.isOnline() && p.everJoined))) {
+            return List.of();
+        }
         if (Ctx.asyncTask()) return onOwner(this::getPassengers);
         if (VWorldGaps.Unspawned.isUnspawned(this)) return List.of();
         List<Entity> riders = removedRiders;
@@ -435,6 +457,9 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         var s = Native.scratch();
         int[] status = new int[1];
         List<UUID> ids = EntityApi.uuids(sink -> HybridEntities.passengers(Ctx.current(), s.uuid(uuid), sink), status);
+        if (status[0] == HybridCore.status.NOT_FOUND && this instanceof VPlayer p && p.everJoined) {
+            return List.of();
+        }
         Ctx.check(status[0], "Entity.getPassengers");
         List<Entity> result = new ArrayList<>(ids.size());
         for (UUID id : ids) {
@@ -448,11 +473,17 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     @Override
     public java.util.Set<org.bukkit.entity.Player> getTrackedBy() {
         checkSession();
+        if (this instanceof VPlayer p && (p.isSessionInactive() || (!p.isOnline() && p.everJoined))) {
+            return java.util.Set.of();
+        }
         if (VWorldGaps.Unspawned.isUnspawned(this) || removedRiders != null) return java.util.Set.of();
         if (Ctx.asyncTask()) return onOwner(this::getTrackedBy);
         var s = Native.scratch();
         int[] status = new int[1];
         List<UUID> ids = EntityApi.uuids(sink -> HybridEntities.viewers(Ctx.current(), s.uuid(uuid), sink), status);
+        if (status[0] == HybridCore.status.NOT_FOUND && this instanceof VPlayer p && p.everJoined) {
+            return java.util.Set.of();
+        }
         Ctx.check(status[0], "Entity.getTrackedBy");
         java.util.Set<org.bukkit.entity.Player> result = new java.util.HashSet<>();
         for (UUID id : ids) {
@@ -528,11 +559,32 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         if (this instanceof VEntity v && v.removedData != null) return kept(prop, fallback);
         var state = VWorldGaps.Unspawned.state(this);
         if (state != null) return state.property(prop, fallback);
+        if (this instanceof VPlayer p) {
+            if (p.isSessionInactive() || (!p.isOnline() && p.everJoined)) {
+                Double q = p.quitProps.get(prop);
+                return q != null ? q : fallback;
+            }
+            if (Ctx.asyncTask()) {
+                VPlayerProps.SnapshotCache snap = p.readLiveSnapshot();
+                if (snap != null) {
+                    Double v = snap.propValue(prop);
+                    if (v != null) {
+                        return v;
+                    }
+                }
+            }
+        }
         if (Ctx.asyncTask()) return onOwner(() -> prop(prop, fallback));
         checkSession();
         Native.scratch();
         int[] status = new int[1];
         double value = Api.prop(uuid, prop, status);
+        if (status[0] == HybridCore.status.NOT_FOUND
+                && this instanceof VPlayer p
+                && (p.leaving || p.disconnected || p.everJoined)) {
+            Double q = p.quitProps.get(prop);
+            return q != null ? q : fallback;
+        }
         if (status[0] == HybridCore.status.INVALID_ARGUMENT && localPlayerProperty(prop)) return kept(prop, fallback);
         Ctx.check(status[0], "Entity property " + prop);
         return value;
@@ -635,7 +687,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
 
     /** The messages of {@link IllegalStateException}s that are the API's answer itself, for a gone entity too (as Paper's). */
     private static final java.util.Set<String> ANSWERS = java.util.Set.of(
-            "Player session is no longer active",
+            "Player is not online",
             "Entity not leashed",
             "Cannot wakeup if not sleeping",
             "Entity not converting",
@@ -815,14 +867,23 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
 
     final void requirePresent() {
         checkSession();
+        if (this instanceof VPlayer p && (p.isSessionInactive() || (!p.isOnline() && p.everJoined))) {
+            return;
+        }
         var s = Native.scratch();
-        Ctx.check(
-                HybridEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(HybridCore.Location.SIZE)), "Entity presence");
+        int status = HybridEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(HybridCore.Location.SIZE));
+        if (status == HybridCore.status.NOT_FOUND && this instanceof VPlayer p && p.everJoined) {
+            return;
+        }
+        Ctx.check(status, "Entity presence");
     }
 
     final void checkSession() {
-        if (this instanceof VPlayer p && Layer.server.players.get(uuid) != p) {
-            throw new IllegalStateException("Player session is no longer current");
+        if (this instanceof VPlayer p) {
+            if (p.disconnected || p.leaving || p.everJoined || p.isValid() || Layer.server.joining(uuid) == p) {
+                return;
+            }
+            throw new IllegalStateException("Player is not online");
         }
     }
 
@@ -838,7 +899,13 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             throw new UnsupportedOperationException(what + " requires a live entity");
         }
         checkSession();
+        if (this instanceof VPlayer p && (p.isSessionInactive() || (!p.isOnline() && p.everJoined))) {
+            return;
+        }
         int status = Ctx.asyncTask() ? onOwner(call::getAsInt) : call.getAsInt();
+        if (status == HybridCore.status.NOT_FOUND && this instanceof VPlayer p && p.everJoined) {
+            return;
+        }
         Ctx.check(status, what);
     }
 
@@ -852,6 +919,11 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             state.setProperty(prop, value);
             return;
         }
+        if (this instanceof VPlayer p && (p.isSessionInactive() || (!p.isOnline() && p.everJoined))) {
+            p.quitProps.put(prop, value);
+            keep(prop, value);
+            return;
+        }
         if (Ctx.asyncTask()) {
             onOwner(() -> {
                 setProp(prop, value, what);
@@ -862,6 +934,10 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         checkSession();
         Native.scratch();
         int status = Api.setProp(uuid, prop, value);
+        if (status == HybridCore.status.NOT_FOUND && this instanceof VPlayer p && p.everJoined) {
+            p.quitProps.put(prop, value);
+            return;
+        }
         if (status == HybridCore.status.INVALID_ARGUMENT && localPlayerProperty(prop)) {
             keep(prop, value);
             return;

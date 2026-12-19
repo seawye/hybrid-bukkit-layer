@@ -16,6 +16,7 @@ import java.util.function.Consumer;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.plugin.Plugin;
+import org.openbukkit.abi.HybridCore;
 
 /**
  * Paper's region schedulers (the Folia API that Paper also offers) on the layer's scheduler: as on
@@ -60,6 +61,7 @@ public final class VFolia {
         private volatile ExecutionState state = ExecutionState.IDLE;
         private volatile Runnable cancel = () -> {};
         private volatile Consumer<ScheduledTask> body = t -> {};
+        private volatile boolean escalated;
 
         FTask(Plugin plugin, boolean repeating) {
             this.plugin = plugin;
@@ -74,18 +76,41 @@ public final class VFolia {
                 }
                 state = ExecutionState.RUNNING;
             }
+            boolean handedOff = false;
             try {
                 body.accept(this);
+            } catch (Ctx.WrongOwnerException e) {
+                if (!repeating && !escalated) {
+                    escalated = true;
+                    handedOff = true;
+                    Layer.server.scheduler.sync(
+                            plugin, () -> runOnce(body), 0, 0, VScheduler.GLOBAL);
+                } else {
+                    reportTaskException(e);
+                }
+            } catch (Throwable t) {
+                reportTaskException(t);
             } finally {
                 synchronized (this) {
                     if (state == ExecutionState.CANCELLED_RUNNING) {
                         state = ExecutionState.CANCELLED;
-                    } else if (state == ExecutionState.RUNNING) {
+                    } else if (state == ExecutionState.RUNNING && !handedOff) {
                         state = repeating ? ExecutionState.IDLE : ExecutionState.FINISHED;
+                    } else if (handedOff && state == ExecutionState.RUNNING) {
+                        state = ExecutionState.IDLE;
                     }
                 }
             }
             return true;
+        }
+
+        private void reportTaskException(Throwable t) {
+            RepeatedErrors.log(
+                    HybridCore.log_level.WARN,
+                    "Folia task of " + (plugin == null ? "the layer" : plugin.getName()) + " threw",
+                    t);
+            VPluginManager.reportException(new com.destroystokyo.paper.exception.ServerInternalException(
+                    "Folia task of " + (plugin == null ? "the layer" : plugin.getName()) + " generated an exception", t));
         }
 
         @Override
@@ -154,10 +179,12 @@ public final class VFolia {
         }
     }
 
-    /** Location and entity callbacks can synchronously open menus in another loaded world.
-     * Enter the callback only after the host has lent all of them. */
+    /**
+     * World- and entity-bound callbacks execute on their owning world thread; cross-world calls
+     * are deferred to {@link VScheduler#GLOBAL} only if {@code WRONG_OWNER} occurs.
+     */
     static int callbackOwner(int world, boolean sharedMenus) {
-        return sharedMenus ? VScheduler.GLOBAL : world;
+        return world;
     }
 
     /** A task on the owner of a world ({@link VScheduler#GLOBAL}: the main thread). */

@@ -43,9 +43,19 @@ final class Mirrors {
 
     private static final long REFRESH_NANOS = 25_000_000L;
 
-    private record PlayerMirror(ServerPlayer player, long[] refreshed) {}
+    private static final class PlayerMirror {
+        final ServerPlayer player;
+        volatile long refreshedAt;
+        final Object refreshLock = new Object();
+
+        PlayerMirror(ServerPlayer player, long refreshedAt) {
+            this.player = player;
+            this.refreshedAt = refreshedAt;
+        }
+    }
 
     private static final Map<UUID, PlayerMirror> PLAYERS = new ConcurrentHashMap<>();
+    private static final Map<UUID, Object> CREATING = new ConcurrentHashMap<>();
     private static final Map<Integer, Entity> BY_ID = new ConcurrentHashMap<>();
     private static final Map<UUID, Entity> ENTITIES = new ConcurrentHashMap<>();
 
@@ -53,7 +63,7 @@ final class Mirrors {
     static ServerPlayer player(UUID uuid) {
         PlayerMirror m = PLAYERS.get(uuid);
         long now = System.nanoTime();
-        if (m != null && now - m.refreshed[0] < REFRESH_NANOS) {
+        if (m != null && now - m.refreshedAt < REFRESH_NANOS) {
             return m.player;
         }
         NmsHost.Player info = Nms.host().player(uuid);
@@ -62,17 +72,34 @@ final class Mirrors {
             return null;
         }
         if (m == null) {
-            synchronized (Mirrors.class) {
-                m = PLAYERS.get(uuid);
-                if (m == null) {
-                    m = new PlayerMirror(create(info), new long[1]);
-                    PLAYERS.put(uuid, m);
-                    add(m.player);
+            Object lock = CREATING.computeIfAbsent(uuid, k -> new Object());
+            try {
+                synchronized (lock) {
+                    m = PLAYERS.get(uuid);
+                    if (m == null) {
+                        ServerPlayer created = create(info);
+                        NmsHost.Player latest = Nms.host().player(uuid);
+                        if (latest == null) {
+                            closeChannel(created);
+                            return null;
+                        }
+                        m = new PlayerMirror(created, System.nanoTime());
+                        PLAYERS.put(uuid, m);
+                        add(created);
+                        info = latest;
+                    }
                 }
+            } finally {
+                CREATING.remove(uuid, lock);
             }
         }
-        refresh(m.player, info);
-        m.refreshed[0] = now;
+        synchronized (m.refreshLock) {
+            long checkNow = System.nanoTime();
+            if (PLAYERS.get(uuid) == m && checkNow - m.refreshedAt >= REFRESH_NANOS) {
+                refresh(m.player, info);
+                m.refreshedAt = checkNow;
+            }
+        }
         return m.player;
     }
 
@@ -85,14 +112,30 @@ final class Mirrors {
         ServerPlayer p = m.player;
         BY_ID.remove(p.getId(), p);
         PaperMembers.valid(p, false);
-        Nms.server().getPlayerList().getPlayers().remove(p);
-        Nms.server().getPlayerList().getPlayersByUUID().remove(uuid);
+        var server = Nms.server();
+        if (server != null && server.getPlayerList() != null) {
+            server.getPlayerList().getPlayers().remove(p);
+            server.getPlayerList().getPlayersByUUID().remove(uuid, p);
+        }
         if (p.level() instanceof ShadowLevel level) {
             level.playerList().remove(p);
         }
+        closeChannel(p);
+    }
+
+    private static void closeChannel(ServerPlayer p) {
+        if (p.connection == null) {
+            return;
+        }
         Connection connection =
                 (Connection) Fields.get(p.connection, ServerCommonPacketListenerImpl.class, "connection");
-        ((io.netty.channel.Channel) Fields.get(connection, Connection.class, "channel")).close();
+        if (connection == null) {
+            return;
+        }
+        io.netty.channel.Channel ch = (io.netty.channel.Channel) Fields.get(connection, Connection.class, "channel");
+        if (ch != null) {
+            ch.close();
+        }
     }
 
     static Entity byNetworkId(int id) {
@@ -234,10 +277,13 @@ final class Mirrors {
         ChannelPipeline pipeline = channel.pipeline();
         Connection.configureSerialization(pipeline, PacketFlow.SERVERBOUND, false, null);
         connection.configurePacketHandler(pipeline);
-        VirtualChannel.loop().register(channel).syncUninterruptibly();
-        // The register future completes before channelActive (which sets Connection.channel)
-        // runs in the same loop task: wait for a task queued after it.
-        channel.eventLoop().submit(() -> {}).syncUninterruptibly();
+        var reg = VirtualChannel.loop().register(channel);
+        if (!channel.eventLoop().inEventLoop()) {
+            reg.syncUninterruptibly();
+            // The register future completes before channelActive (which sets Connection.channel)
+            // runs in the same loop task: wait for a task queued after it.
+            channel.eventLoop().submit(() -> {}).syncUninterruptibly();
+        }
         connection.setupOutboundProtocol(Nms.clientbound());
         Fields.set(listener, ServerCommonPacketListenerImpl.class, "connection", connection);
         connection.setupInboundProtocol(Nms.serverbound(), listener);
@@ -360,7 +406,7 @@ final class Mirrors {
     }
 
     private static void refresh(ServerPlayer p, NmsHost.Player info) {
-        if (!((ShadowLevel) p.level()).dimensionName().equals(info.dimension())) {
+        if (info.dimension() != null && !((ShadowLevel) p.level()).dimensionName().equals(info.dimension())) {
             ((ShadowLevel) p.level()).playerList().remove(p);
             ShadowLevel level = Nms.level(info.dimension());
             p.setServerLevel(level);
@@ -371,12 +417,18 @@ final class Mirrors {
             p.setId(info.entityId());
             BY_ID.put(p.getId(), p);
         }
-        p.snapTo(info.x(), info.y(), info.z(), info.yaw(), info.pitch());
-        p.setYHeadRot(info.yaw());
+        if (Double.isFinite(info.x())
+                && Double.isFinite(info.y())
+                && Double.isFinite(info.z())
+                && Float.isFinite(info.yaw())
+                && Float.isFinite(info.pitch())) {
+            p.snapTo(info.x(), info.y(), info.z(), info.yaw(), info.pitch());
+            p.setYHeadRot(info.yaw());
+        }
         Fields.set(p.gameMode, ServerPlayerGameMode.class, "gameModeForPlayer", GameType.byId(info.gameMode()));
         Fields.setInt(p.connection, ServerCommonPacketListenerImpl.class, "latency", info.ping());
         // The client's view distance (ServerPlayer.requestedViewDistance(), as Mojang's updateOptions sets it)
-        Fields.setInt(p, ServerPlayer.class, "requestedViewDistance", info.viewDistance());
+        Fields.setInt(p, ServerPlayer.class, "requestedViewDistance", Math.max(2, info.viewDistance()));
     }
 
     /** Every online player's mirror (created where missing), as {@code PlayerList.getPlayers()} shows them. */

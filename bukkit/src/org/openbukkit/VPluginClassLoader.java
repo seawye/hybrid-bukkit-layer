@@ -36,8 +36,6 @@ public class VPluginClassLoader extends URLClassLoader implements ConfiguredPlug
     private LegacyApi legacy;
     /** Built for 1.12 or older (no api-version): sees the legacy materials ({@link LegacyMaterialCalls}). */
     private boolean legacyMaterials;
-    /** The Minecraft version this plugin is told ({@link PretendVersions}); null: the real one. */
-    private volatile String pretendVersion;
 
     /** A class of this plugin as the layer loads it: rewritten for the current API ({@code UnsafeValues.processClass}). */
     byte[] process(String name, byte[] bytes) {
@@ -176,7 +174,6 @@ public class VPluginClassLoader extends URLClassLoader implements ConfiguredPlug
 
     /** Adapts this plugin's classes to the current API when it is built against an older one. */
     void adaptToApi(String current) {
-        pretendVersion = PretendVersions.of(description, logger);
         if (description.getAPIVersion() == null) {
             // As Paper says it.
             logger.warning("Legacy plugin " + description.getFullName() + " does not specify an api-version.");
@@ -186,11 +183,6 @@ public class VPluginClassLoader extends URLClassLoader implements ConfiguredPlug
         if (LegacyApi.older(description.getAPIVersion(), current)) {
             legacy = LegacyApi.open(file, description, this);
         }
-    }
-
-    /** The Minecraft version this plugin is told, null for the real one ({@link PretendVersions}). */
-    String pretendVersion() {
-        return pretendVersion;
     }
 
     /**
@@ -284,8 +276,8 @@ public class VPluginClassLoader extends URLClassLoader implements ConfiguredPlug
                     // not in its libraries
                 }
             }
-            // Minecraft's names never come from another plugin: its stand-ins (markers, adapter
-            // stubs) are for that plugin only.
+            // Minecraft's names never come from another plugin: its adapter stubs are for that
+            // plugin only.
             if (c == null && checkGlobal && !name.startsWith("net.minecraft.")) {
                 for (VPluginClassLoader other : ALL) {
                     if (other == this) {
@@ -301,9 +293,6 @@ public class VPluginClassLoader extends URLClassLoader implements ConfiguredPlug
                     }
                 }
             }
-            if (c == null && checkGlobal && !NmsMode.attached() && name.equals(MARKERS.get(description.getName()))) {
-                c = marker(name);
-            }
             if (c == null) {
                 if (checkGlobal) {
                     missingServerClass(name);
@@ -315,27 +304,6 @@ public class VPluginClassLoader extends URLClassLoader implements ConfiguredPlug
             }
             return c;
         }
-    }
-
-    /**
-     * Plugins that probe for Minecraft's server class only to tell a server that runs plugins
-     * using Minecraft's internals from one that cannot (EssentialsX's "cleanroom" check): Hybrid
-     * can (NMS mode starts for such plugins), so without NMS mode the probing plugin, and only it,
-     * finds an empty class of that name. With NMS mode the real class comes first.
-     */
-    private static final java.util.Map<String, String> MARKERS =
-            java.util.Map.of("Essentials", "net.minecraft.server.MinecraftServer");
-
-    /** An empty public final class named {@code name}, defined in this loader. */
-    private Class<?> marker(String name) {
-        byte[] bytes = java.lang.classfile.ClassFile.of()
-                .build(
-                        java.lang.constant.ClassDesc.of(name),
-                        cls -> cls.withFlags(
-                                java.lang.reflect.AccessFlag.PUBLIC,
-                                java.lang.reflect.AccessFlag.FINAL,
-                                java.lang.reflect.AccessFlag.SUPER));
-        return defineClass(name, bytes, 0, bytes.length);
     }
 
     /** The names of the plugins this one depends on, directly or through others (hard and soft). */

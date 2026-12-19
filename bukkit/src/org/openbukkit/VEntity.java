@@ -237,6 +237,9 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     public boolean addPotionEffect(org.bukkit.potion.PotionEffect effect) {
+        if (this instanceof VPlayer p && (p.isSessionInactive() || (!p.isOnline() && p.everJoined))) {
+            return false;
+        }
         int key = Api.key(effect.getType().getKey().toString());
         if (key == 0) {
             return false;
@@ -280,6 +283,9 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     public void removePotionEffect(org.bukkit.potion.PotionEffectType type) {
+        if (this instanceof VPlayer p && (p.isSessionInactive() || (!p.isOnline() && p.everJoined))) {
+            return;
+        }
         int key = Api.key(type.getKey().toString());
         if (key == 0 || !ApiEvents.potionRemoved(this, getPotionEffect(type))) {
             return;
@@ -290,6 +296,9 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     public boolean clearActivePotionEffects() {
+        if (this instanceof VPlayer p && (p.isSessionInactive() || (!p.isOnline() && p.everJoined))) {
+            return false;
+        }
         if (Ctx.asyncTask()) return onOwner(this::clearActivePotionEffects);
         java.util.Collection<org.bukkit.potion.PotionEffect> active = getActivePotionEffects();
         if (active.isEmpty()) {
@@ -474,7 +483,15 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         if (attribute == null) {
             throw new IllegalArgumentException("attribute cannot be null");
         }
+        if (this instanceof VPlayer p && (p.isSessionInactive() || (!p.isOnline() && p.everJoined))) {
+            return VAttribute.create(this, attribute);
+        }
         if (Ctx.asyncTask()) {
+            if (this instanceof VPlayer p && attribute == org.bukkit.attribute.Attribute.MAX_HEALTH) {
+                if (p.readLiveSnapshot() != null) {
+                    return VAttribute.create(this, attribute);
+                }
+            }
             // asked from an async task (BetterHud's HUD updates): the entity's owner answers
             return onOwner(() -> attribute(attribute, touch));
         }
@@ -532,6 +549,20 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     /** The base and value of an attribute ({@link VAttribute}). */
     double[] attribute(org.bukkit.attribute.Attribute attribute) {
+        if (this instanceof VPlayer p) {
+            if (p.isSessionInactive() || (!p.isOnline() && p.everJoined)) {
+                double v = attribute == org.bukkit.attribute.Attribute.MAX_HEALTH
+                        ? p.quitProp(HybridEntities.prop.MAX_HEALTH)
+                        : 0.0;
+                return new double[] {v, v};
+            }
+            if (Ctx.asyncTask() && attribute == org.bukkit.attribute.Attribute.MAX_HEALTH) {
+                VPlayerProps.SnapshotCache snap = p.readLiveSnapshot();
+                if (snap != null) {
+                    return new double[] {snap.maxHealth(), snap.maxHealth()};
+                }
+            }
+        }
         if (Ctx.asyncTask()) {
             return onOwner(() -> attribute(attribute));
         }

@@ -80,6 +80,7 @@ public final class Taps {
             if (msg instanceof io.netty.channel.Channel child) {
                 child.pipeline().addLast(childHandler);
             }
+            ctx.fireChannelRead(msg);
         }
     }
 
@@ -323,6 +324,7 @@ public final class Taps {
         }
         c.loop.call(() -> {
             c.connection.setupOutboundProtocol(outbound);
+            c.ensureEncoderOrder();
             return null;
         });
         BY_CONNECTION.put(id, c);

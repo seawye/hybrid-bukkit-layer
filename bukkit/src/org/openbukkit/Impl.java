@@ -47,7 +47,22 @@ public final class Impl {
     /** Copies the {@link Mirrored} fields of {@code o} into the generated class's fields of the same name. */
     public static void mirror(Object o) {
         try {
+            boolean nms = NmsMode.attached();
             for (Class<?> c = o.getClass().getSuperclass(); c != null; c = c.getSuperclass()) {
+                if (facade(c) && !nms) {
+                    for (var f : mirroredFieldsFromClassFile(c)) {
+                        if (!org.openbukkit.boot.LayerLoader.mojangTypes(
+                                f.fieldTypeSymbol().descriptorString())) {
+                            java.lang.reflect.Field src =
+                                    c.getDeclaredField(f.fieldName().stringValue());
+                            src.setAccessible(true);
+                            java.lang.reflect.Field copy = o.getClass().getDeclaredField(src.getName());
+                            copy.setAccessible(true);
+                            copy.set(o, src.get(o));
+                        }
+                    }
+                    continue;
+                }
                 for (java.lang.reflect.Field f : c.getDeclaredFields()) {
                     if (f.isAnnotationPresent(Mirrored.class)) {
                         f.setAccessible(true);
@@ -357,11 +372,14 @@ public final class Impl {
             }
             for (Class<?> c = base; c != null; c = c.getSuperclass()) {
                 if (facade(c)) {
-                    // Paper's fields on CraftBukkit's classes (CraftMetaSkull.profile): Mojang's types, NMS mode only
-                    for (var f : NmsMode.attached()
-                            ? mirroredFieldsFromClassFile(c)
-                            : java.util.List.<java.lang.classfile.FieldModel>of()) {
-                        cb.withField(f.fieldName().stringValue(), f.fieldTypeSymbol(), ClassFile.ACC_PUBLIC);
+                    // Paper's fields on CraftBukkit's classes (CraftMetaSkull.profile): Mojang's types,
+                    // NMS mode only; non-Mojang fields (CraftServerBase.worlds) are always mirrored.
+                    boolean nms = NmsMode.attached();
+                    for (var f : mirroredFieldsFromClassFile(c)) {
+                        ClassDesc type = f.fieldTypeSymbol();
+                        if (nms || !org.openbukkit.boot.LayerLoader.mojangTypes(type.descriptorString())) {
+                            cb.withField(f.fieldName().stringValue(), type, ClassFile.ACC_PUBLIC);
+                        }
                     }
                     continue;
                 }

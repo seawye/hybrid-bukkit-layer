@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link HybridEvents} 1.34, reached through {@code HybridEvents}. */
+/** Part 1 of the constants and records of {@link HybridEvents} 1.35, reached through {@code HybridEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class HybridEventsPart1 extends HybridEventsPart2 {
     HybridEventsPart1() {}
@@ -267,6 +267,9 @@ public abstract class HybridEventsPart1 extends HybridEventsPart2 {
         public static final int PLUGIN_ENABLE = 2569;
         public static final int PLUGIN_DISABLE = 2570;
         public static final int RESOURCES_RELOADED = 2571;
+        public static final int PAPER_COMMAND_REGISTERED = 2572;
+        public static final int PAPER_ASYNC_PLAYER_SEND_SUGGESTIONS = 323;
+        public static final int PAPER_PLAYER_FLOWER_POT_MANIPULATE = 324;
         public static final int FIRST_CUSTOM = 65536;
     }
 
@@ -1365,35 +1368,6 @@ public abstract class HybridEventsPart1 extends HybridEventsPart2 {
             JAVA_INT.withName("food_level"),
             MemoryLayout.paddingLayout(4),
             JAVA_LONG.withName("item")).withName("FoodLevelEvent");
-    }
-
-    /** Record BucketEvent: layout, size and field offsets. */
-    public static final class BucketEvent {
-        private BucketEvent() {}
-        public static final long SIZE = 96;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long player = 24;
-        public static final long action = 40;
-        public static final long hand = 44;
-        public static final long pos = 48;
-        public static final long clicked = 60;
-        public static final long face = 72;
-        public static final long bucket = 80;
-        public static final long result = 88;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            HybridCore.EventHeader.LAYOUT.withName("header"),
-            HybridCore.WorldHandle.LAYOUT.withName("world"),
-            MemoryLayout.paddingLayout(4),
-            HybridCore.Uuid.LAYOUT.withName("player"),
-            JAVA_INT.withName("action"),
-            JAVA_INT.withName("hand"),
-            HybridCore.BlockPos.LAYOUT.withName("pos"),
-            HybridCore.BlockPos.LAYOUT.withName("clicked"),
-            JAVA_INT.withName("face"),
-            MemoryLayout.paddingLayout(4),
-            JAVA_LONG.withName("bucket"),
-            JAVA_LONG.withName("result")).withName("BucketEvent");
     }
 
 }

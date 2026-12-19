@@ -22,6 +22,9 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
     // ----- Messages
 
     private void send(String text, int format) {
+        if (isSessionInactive() || (!isOnline() && everJoined)) {
+            return;
+        }
         var s = Native.scratch();
         HybridPlayers.send_message(Native.plugin, s.uuid(uuid), s.text(text, format));
     }
@@ -65,6 +68,9 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
 
     @Override
     public void sendMessage(Component message, net.kyori.adventure.chat.ChatType.Bound boundChatType) {
+        if (isSessionInactive() || (!isOnline() && everJoined)) {
+            return;
+        }
         if (!CHAT_TYPES) {
             sendMessage(message);
             return;
@@ -101,6 +107,9 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
                 HybridCore.Text.SIZE);
         int status = HybridPlayers.send_chat(Native.plugin, s.uuid(uuid), spec);
         if (status == HybridCore.status.NOT_FOUND) {
+            if (isSessionInactive() || leaving || disconnected || !isOnline()) {
+                return;
+            }
             throw new IllegalArgumentException(
                     "Unknown chat type " + boundChatType.type().key());
         }
@@ -108,6 +117,9 @@ public abstract class VPlayerDisplay extends VPlayerMenus {
 
     @Override
     public void deleteMessage(net.kyori.adventure.chat.SignedMessage.Signature signature) {
+        if (isSessionInactive() || (!isOnline() && everJoined)) {
+            return;
+        }
         if (CHAT_TYPES) {
             var s = Native.scratch();
             HybridPlayers.delete_chat(Native.plugin, s.uuid(uuid), ClientApi.bytes(s, signature.bytes()));

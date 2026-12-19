@@ -65,16 +65,42 @@ public abstract class VPlayer extends VPlayerDisplay
     }
 
     private VWorld currentWorld() {
-        if (leaving && !isValid() && world != null) {
+        if (isSessionInactive() && world != null) {
             return world;
+        }
+        SnapshotCache snap = readLiveSnapshot();
+        if (snap != null) {
+            VWorld current = Layer.server.world(snap.worldIndex());
+            if (current != null) {
+                world = current;
+                return current;
+            }
         }
         int id = EntityApi.worldIndex(info(), HybridPlayers.PlayerInfo.world);
         VWorld current = Layer.server.world(id);
         if (current == null) {
+            if ((disconnected || leaving || everJoined) && world != null) {
+                return world;
+            }
             throw new IllegalStateException("Player has no loaded world");
         }
         world = current;
         return current;
+    }
+
+    /** Captures live world, location, props, address and inventory before marking disconnected. */
+    void captureLastState() {
+        snapshotForQuit();
+        if (address == null && Layer.server.players.get(uuid) == this) {
+            try {
+                getAddress();
+            } catch (RuntimeException ignored) {
+                // keep null if unavailable
+            }
+        }
+        if (getInventory() instanceof VPlayerInventory inv) {
+            inv.captureInventory();
+        }
     }
 
     @Override
@@ -187,6 +213,9 @@ public abstract class VPlayer extends VPlayerDisplay
 
     /** {@code players.set_display_name}: the name the player's chat messages show (null: the name), as Paper's chat type binding. */
     private void sendDisplayName() {
+        if (isSessionInactive() || (!isOnline() && everJoined)) {
+            return;
+        }
         var s = Native.scratch();
         try {
             HybridPlayers.set_display_name(
@@ -213,6 +242,9 @@ public abstract class VPlayer extends VPlayerDisplay
 
     /** {@code players.set_list_name}: everyone's player list shows it (null: the name). */
     private void sendListName(String json) {
+        if (isSessionInactive() || (!isOnline() && everJoined)) {
+            return;
+        }
         var s = Native.scratch();
         try {
             HybridPlayers.set_list_name(
@@ -252,6 +284,9 @@ public abstract class VPlayer extends VPlayerDisplay
             throw new IllegalArgumentException("order cannot be negative");
         }
         listOrder = order;
+        if (isSessionInactive() || (!isOnline() && everJoined)) {
+            return;
+        }
         try {
             HybridPlayers.set_list_order(Native.plugin, Native.scratch().uuid(uuid), order);
         } catch (UnsupportedOperationException e) {
@@ -278,17 +313,24 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public boolean isOnline() {
-        return Layer.server.players.get(uuid) == this;
+        if (disconnected) {
+            return false;
+        }
+        if (Layer.server.players.get(uuid) == this) {
+            everJoined = true;
+            return true;
+        }
+        return false;
     }
 
     @Override
     public boolean isConnected() {
-        return !leaving && isOnline();
+        return !disconnected && !leaving && isOnline();
     }
 
     @Override
     public boolean isValid() {
-        return (!leaving || Events.quitting(this)) && isOnline();
+        return !disconnected && (!leaving || Events.quitting(this)) && isOnline();
     }
 
     @Override
@@ -322,7 +364,10 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public long getLastSeen() {
-        return System.currentTimeMillis();
+        if (isOnline()) {
+            return System.currentTimeMillis();
+        }
+        return lastSeenTime != 0 ? lastSeenTime : Math.max(joined, getLastPlayed());
     }
 
     @Override
@@ -369,6 +414,9 @@ public abstract class VPlayer extends VPlayerDisplay
 
     /** Sends a custom payload (the client ignores channels it does not know). */
     void sendPayload(String channel, byte[] message) {
+        if (isSessionInactive() || (!isOnline() && everJoined)) {
+            return;
+        }
         var s = Native.scratch();
         MemorySegment data = s.alloc(Math.max(message.length, 1));
         MemorySegment.copy(message, 0, data, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, message.length);
@@ -395,6 +443,9 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void kickPlayer(String reason) {
+        if (disconnected) {
+            return;
+        }
         var s = Native.scratch();
         HybridPlayers.kick(
                 Native.plugin, s.uuid(uuid), EntityApi.json(s, Texts.legacyJson(reason == null ? "" : reason)));
@@ -402,6 +453,9 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void kick(Component reason) {
+        if (disconnected) {
+            return;
+        }
         var s = Native.scratch();
         HybridPlayers.kick(
                 Native.plugin,
@@ -417,6 +471,9 @@ public abstract class VPlayer extends VPlayerDisplay
     @Override
     public boolean performCommand(String command) {
         if (command == null) throw new IllegalArgumentException("command cannot be null");
+        if (isSessionInactive() || (!isOnline() && everJoined)) {
+            return false;
+        }
         return Layer.server.commandMap.dispatch(this, command) || VanillaDispatch.run(this, command, true);
     }
 
@@ -427,11 +484,16 @@ public abstract class VPlayer extends VPlayerDisplay
             performCommand(message.substring(1));
             return;
         }
+        if (isSessionInactive() || (!isOnline() && everJoined)) {
+            return;
+        }
         if (Ctx.asyncTask()) {
             // As Paper also from an async task (InteractiveChat says a player's line from one):
             // said on the player's world, the task waits for it.
             Layer.server.scheduler.onWorldAndWait(worldId(), () -> {
-                chat(message);
+                if (!isSessionInactive() && isOnline()) {
+                    chat(message);
+                }
                 return null;
             });
             return;
@@ -440,7 +502,11 @@ public abstract class VPlayer extends VPlayerDisplay
         // as Paper: a plugin's line is a system message, which no decoration event sees
         Events.Chat.API.set(Boolean.TRUE);
         try {
-            Ctx.check(HybridPlayers.chat(Ctx.current(), s.uuid(getUniqueId()), s.str(message)), "Player.chat");
+            int status = HybridPlayers.chat(Ctx.current(), s.uuid(getUniqueId()), s.str(message));
+            if (status == HybridCore.status.NOT_FOUND && (leaving || disconnected || everJoined)) {
+                return;
+            }
+            Ctx.check(status, "Player.chat");
         } finally {
             Events.Chat.API.remove();
         }
@@ -451,7 +517,7 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public InetSocketAddress getAddress() {
-        if (leaving || !isOnline()) {
+        if (disconnected || leaving || !isOnline()) {
             return address;
         }
         var s = Native.scratch();
@@ -459,8 +525,10 @@ public abstract class VPlayer extends VPlayerDisplay
         int status = Native.forEach(
                 sink -> HybridPlayers.client(Native.plugin, s.uuid(uuid), sink),
                 info -> text[0] = Native.string(info.asSlice(HybridPlayers.ClientInfo.address, HybridCore.Str.SIZE)));
+        if (status == HybridCore.status.NOT_FOUND && (leaving || disconnected || everJoined)) {
+            return address;
+        }
         Ctx.check(status, "Player.getAddress");
-        requireSession();
         address = text[0] == null || text[0].isEmpty() ? null : socketAddress(text[0]);
         return address;
     }
@@ -558,7 +626,7 @@ public abstract class VPlayer extends VPlayerDisplay
             return false;
         }
         var s = Native.scratch();
-        if (!isValid()) {
+        if (isSessionInactive() || !isValid()) {
             MemorySegment out = s.alloc(4);
             Ctx.check(
                     HybridServer.access_get(
@@ -566,16 +634,17 @@ public abstract class VPlayer extends VPlayerDisplay
                     "Player.isOp");
             return out.get(JAVA_INT, 0) != 0;
         }
+        SnapshotCache snap = readLiveSnapshot();
+        if (snap != null) {
+            return snap.opLevel() >= 1;
+        }
         return info().get(JAVA_INT, HybridPlayers.PlayerInfo.op_level) >= 1;
     }
 
     @Override
     public void setOp(boolean value) {
-        if (!isValid() && !leaving && Layer.server.joining(uuid) != this) {
-            throw new IllegalStateException("Player session is no longer active");
-        }
         if (value != isOp()) {
-            // at once and without the commands' broadcast, as Paper
+            // at once and without the commands' broadcast, as Paper (works for both online and disconnected players)
             VOfflinePlayer.setOnList(HybridServer.access_list.OPERATOR, uuid, name, value, "");
         }
     }
@@ -877,22 +946,28 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public GameMode getGameMode() {
-        // players.info answers on any thread (LuckPerms reads the game mode asynchronously).
-        if (leaving && !isValid()) {
+        // players.snapshot / players.info answer on any thread (LuckPerms reads the game mode asynchronously).
+        if (isSessionInactive()) {
             return lastGameMode;
         }
         if (!isOnline() && Layer.server.joining(uuid) == this) {
             // Before the player is in a world (pre-login, login): the mode a new player gets.
             return Bukkit.getDefaultGameMode();
         }
-        Native.scratch();
-        int mode = info().get(JAVA_INT, HybridPlayers.PlayerInfo.game_mode);
+        int mode;
+        SnapshotCache snap = readLiveSnapshot();
+        if (snap != null) {
+            mode = snap.gameMode();
+        } else {
+            Native.scratch();
+            mode = info().get(JAVA_INT, HybridPlayers.PlayerInfo.game_mode);
+        }
         GameMode gm = switch (mode) {
             case 1 -> GameMode.CREATIVE;
             case 2 -> GameMode.ADVENTURE;
             case 3 -> GameMode.SPECTATOR;
             case 0 -> GameMode.SURVIVAL;
-            default -> throw new IllegalStateException("Unknown player game mode " + mode);
+            default -> lastGameMode;
         };
         lastGameMode = gm;
         return gm;
@@ -900,18 +975,16 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setGameMode(GameMode mode) {
-        if (leaving && !isValid()) {
-            if (mode != null) {
-                lastGameMode = mode;
-            }
+        if (mode == null) {
+            throw new IllegalArgumentException("GameMode cannot be null");
+        }
+        if (isSessionInactive() || (!isOnline() && everJoined)) {
+            lastGameMode = mode;
             return;
         }
         if (Ctx.asyncTask()) {
             change(() -> setGameMode(mode));
             return;
-        }
-        if (mode == null) {
-            throw new IllegalArgumentException("GameMode cannot be null");
         }
         // Paper: the change event's cause is PLUGIN; a cancelled change leaves the mode, quietly.
         PlayerEvents.GAME_MODE_BY_PLUGIN.set(Boolean.TRUE);
@@ -966,6 +1039,10 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setHealth(double health) {
+        if (isSessionInactive() || (!isOnline() && everJoined)) {
+            quitProps.put(HybridEntities.prop.HEALTH, health);
+            return;
+        }
         if (Ctx.asyncTask()) {
             change(() -> setHealth(health));
             return;
@@ -1015,6 +1092,10 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setFlying(boolean value) {
+        if (isSessionInactive() || (!isOnline() && everJoined)) {
+            quitProps.put(HybridEntities.prop.PLAYER_FLYING, value ? 1.0 : 0.0);
+            return;
+        }
         if (Ctx.asyncTask()) {
             change(() -> setFlying(value));
             return;

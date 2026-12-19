@@ -127,7 +127,8 @@ final class Events {
             com.destroystokyo.paper.event.server.AsyncTabCompleteEvent.class,
             io.papermc.paper.threadedregions.RegionizedServerInitEvent.class,
             com.destroystokyo.paper.event.server.ServerTickStartEvent.class,
-            com.destroystokyo.paper.event.server.ServerTickEndEvent.class);
+            com.destroystokyo.paper.event.server.ServerTickEndEvent.class,
+            com.destroystokyo.paper.event.server.ServerExceptionEvent.class);
 
     /**
      * A plugin registered a listener: subscribes its native event when no plugin jar named it at
@@ -405,6 +406,14 @@ final class Events {
                 ChangedWorld.of(header.reinterpret(HybridEvents.PlayerWorldEvent.SIZE));
             case HybridEvents.event.PLAYER_PLUGIN_MESSAGE ->
                 PluginMessage.of(header.reinterpret(HybridEvents.PluginMessageEvent.SIZE));
+            case HybridEvents.event.PAPER_COMMAND_REGISTERED ->
+                PaperEvents.commandRegistered(header.reinterpret(HybridEvents.CommandRegisteredEvent.SIZE));
+            case HybridEvents.event.PAPER_ASYNC_PLAYER_SEND_SUGGESTIONS ->
+                PaperEvents.asyncPlayerSendSuggestions(
+                        header.reinterpret(HybridEvents.AsyncPlayerSendSuggestionsEvent.SIZE));
+            case HybridEvents.event.PAPER_PLAYER_FLOWER_POT_MANIPULATE ->
+                PaperEvents.flowerPotManipulate(
+                        header.reinterpret(HybridEvents.PlayerFlowerPotManipulateEvent.SIZE));
             default -> WorldEvents.create(kind, header);
         };
     }

@@ -28,6 +28,8 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
     private static final MemorySegment RUN = Native.upcall(VScheduler.class, "run", HybridScheduler.Fn.TaskFn);
     private static final AtomicInteger IDS = new AtomicInteger();
     static final Map<Integer, Task> TASKS = new ConcurrentHashMap<>();
+    private final java.util.Set<java.util.concurrent.CompletableFuture<?>> waiters = ConcurrentHashMap.newKeySet();
+    private volatile boolean shuttingDown;
     private final ExecutorService async = Executors.newCachedThreadPool(AsyncThread::new);
 
     /** A thread of the layer's async tasks: it may wait for a world's owner ({@link #onWorldAndWait}). */
@@ -43,31 +45,50 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
      * Paper allows from async tasks (an entity's persistent data). Only from an {@link AsyncThread}.
      */
     <T> T onWorldAndWait(int world, java.util.function.Supplier<T> body) {
-        java.util.concurrent.CompletableFuture<T> result = new java.util.concurrent.CompletableFuture<>();
-        var claimed = new java.util.concurrent.atomic.AtomicBoolean();
-        onWorld(world, () -> {
-            if (!claimed.compareAndSet(false, true)) return;
-            try {
-                result.complete(body.get());
-            } catch (RuntimeException | Error e) {
-                result.completeExceptionally(e);
-            }
-        });
-        try {
-            return result.get(10, java.util.concurrent.TimeUnit.SECONDS);
-        } catch (java.util.concurrent.TimeoutException | InterruptedException e) {
-            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
-            if (claimed.compareAndSet(false, true)) {
-                throw new IllegalStateException("World call cancelled before execution", e);
-            }
-            // Once the owner has started, only its actual result can settle a write.
-        } catch (java.util.concurrent.ExecutionException e) {
-            throw Native.rethrow(e.getCause());
+        if (shuttingDown) {
+            throw new IllegalStateException("World call cancelled during shutdown");
         }
+        java.util.concurrent.CompletableFuture<T> result = new java.util.concurrent.CompletableFuture<>();
+        waiters.add(result);
+        var claimed = new java.util.concurrent.atomic.AtomicBoolean();
         try {
-            return result.join();
-        } catch (java.util.concurrent.CompletionException e) {
-            throw Native.rethrow(e.getCause());
+            if (shuttingDown) {
+                throw new IllegalStateException("World call cancelled during shutdown");
+            }
+            Task scheduled = sync(
+                    null,
+                    () -> {
+                        if (!claimed.compareAndSet(false, true)) return;
+                        try {
+                            result.complete(body.get());
+                        } catch (RuntimeException | Error e) {
+                            result.completeExceptionally(e);
+                        }
+                    },
+                    0,
+                    0,
+                    world);
+            try {
+                return result.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (java.util.concurrent.TimeoutException
+                    | InterruptedException
+                    | java.util.concurrent.CancellationException e) {
+                if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+                if (claimed.compareAndSet(false, true)) {
+                    scheduled.cancel();
+                    throw new IllegalStateException("World call cancelled before execution", e);
+                }
+                // Once the owner has started, only its actual result can settle a write.
+            } catch (java.util.concurrent.ExecutionException e) {
+                throw Native.rethrow(e.getCause());
+            }
+            try {
+                return result.join();
+            } catch (java.util.concurrent.CompletionException e) {
+                throw Native.rethrow(e.getCause());
+            }
+        } finally {
+            waiters.remove(result);
         }
     }
 
@@ -99,6 +120,13 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                         HybridCore.log_level.WARN,
                         "Task #" + id + " of " + (plugin == null ? "the layer" : plugin.getName()) + " threw",
                         t);
+                if (plugin != null) {
+                    VPluginManager.reportException(new com.destroystokyo.paper.exception.ServerSchedulerException(
+                            "Task #" + id + " of " + plugin.getName() + " generated an exception", t, this));
+                } else {
+                    VPluginManager.reportException(new com.destroystokyo.paper.exception.ServerInternalException(
+                            "Task #" + id + " of the layer generated an exception", t));
+                }
             } finally {
                 running = false;
             }
@@ -232,10 +260,15 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
 
     /** Cancels every task and ends the async threads (the layer is unloaded). */
     void shutdown() {
+        shuttingDown = true;
         SlowTasks.report(true);
         for (Task t : TASKS.values()) {
             t.cancel();
         }
+        for (java.util.concurrent.CompletableFuture<?> waiter : waiters) {
+            waiter.cancel(true);
+        }
+        waiters.clear();
         async.shutdownNow();
     }
 

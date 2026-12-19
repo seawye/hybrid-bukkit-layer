@@ -3,6 +3,8 @@ package org.openbukkit;
 
 import static java.lang.foreign.ValueLayout.ADDRESS;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
+import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
+import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
@@ -226,6 +228,14 @@ final class NmsBridge implements NmsHost {
     }
 
     static void joined(UUID player) {
+        VPlayer p = Layer.server.players.get(player);
+        if (p != null && Ctx.mine()) {
+            try {
+                ENTITY_IDS.put(player, p.getEntityId());
+            } catch (RuntimeException ignored) {
+                // resolved lazily on owner thread if needed
+            }
+        }
         Nms.joined(player);
     }
 
@@ -236,6 +246,7 @@ final class NmsBridge implements NmsHost {
     static void quit(UUID player) {
         Nms.quit(player);
         RESENT.remove(player);
+        ENTITY_IDS.remove(player);
     }
 
     @Override
@@ -562,40 +573,139 @@ final class NmsBridge implements NmsHost {
         return out;
     }
 
+    /** Cached network entity ids by player UUID so off-thread mirror lookups never call {@code onWorldAndWait}. */
+    private static final java.util.Map<UUID, Integer> ENTITY_IDS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static int nonBlockingEntityId(UUID uuid, VPlayer p) {
+        Integer cached = ENTITY_IDS.get(uuid);
+        if (cached != null && cached > 0) {
+            return cached;
+        }
+        if (p.nmsHandle instanceof net.minecraft.world.entity.Entity mirror && mirror.getId() > 0) {
+            ENTITY_IDS.put(uuid, mirror.getId());
+            return mirror.getId();
+        }
+        if (Ctx.mine()) {
+            try {
+                int id = p.getEntityId();
+                ENTITY_IDS.put(uuid, id);
+                return id;
+            } catch (RuntimeException ignored) {
+                // fall back below
+            }
+        }
+        return uuid.hashCode();
+    }
+
     @Override
     public NmsHost.Player player(UUID uuid) {
         VPlayer p = Layer.server.players.get(uuid);
         if (p == null) {
             return null;
         }
-        Location at;
-        try {
-            at = p.getLocation();
-        } catch (RuntimeException e) {
-            at = new Location(p.getWorld(), 0, 0, 0);
+        var s = Native.scratch();
+        MemorySegment playerUuid = s.uuid(uuid);
+        int worldIndex = -1;
+        double x = 0;
+        double y = 0;
+        double z = 0;
+        float yaw = 0;
+        float pitch = 0;
+        int mode = 0;
+        int ping = 0;
+        int view = 0;
+        int entityId = 0;
+        boolean resolved = false;
+        if (HybridPlayers.hostMinor() >= 20) {
+            MemorySegment snap = s.alloc(HybridPlayers.PlayerSnapshot.SIZE);
+            snap.fill((byte) 0);
+            snap.set(JAVA_INT, HybridPlayers.PlayerSnapshot.size, (int) HybridPlayers.PlayerSnapshot.SIZE);
+            int status = HybridPlayers.snapshot(Native.plugin, playerUuid, snap);
+            if (status == HybridCore.status.NOT_FOUND) {
+                return null;
+            }
+            if (status == HybridCore.status.OK) {
+                worldIndex = snap.get(JAVA_INT, HybridPlayers.PlayerSnapshot.world + HybridCore.WorldHandle.index);
+                entityId = snap.get(JAVA_INT, HybridPlayers.PlayerSnapshot.entity_id);
+                mode = snap.get(JAVA_INT, HybridPlayers.PlayerSnapshot.game_mode);
+                ping = snap.get(JAVA_INT, HybridPlayers.PlayerSnapshot.ping);
+                view = snap.get(JAVA_INT, HybridPlayers.PlayerSnapshot.client_view_distance);
+                x = snap.get(JAVA_DOUBLE, HybridPlayers.PlayerSnapshot.pos + HybridCore.Vec3.x);
+                y = snap.get(JAVA_DOUBLE, HybridPlayers.PlayerSnapshot.pos + HybridCore.Vec3.y);
+                z = snap.get(JAVA_DOUBLE, HybridPlayers.PlayerSnapshot.pos + HybridCore.Vec3.z);
+                yaw = snap.get(JAVA_FLOAT, HybridPlayers.PlayerSnapshot.yaw);
+                pitch = snap.get(JAVA_FLOAT, HybridPlayers.PlayerSnapshot.pitch);
+                resolved = true;
+            }
         }
-        int mode;
-        int ping;
-        int view;
-        try {
-            mode = p.getGameMode().getValue();
-            ping = p.getPing();
-            view = p.getClientViewDistance();
-        } catch (RuntimeException e) {
-            mode = 0;
-            ping = 0;
-            view = 2;
+        if (!resolved) {
+            MemorySegment info = s.alloc(HybridPlayers.PlayerInfo.SIZE);
+            info.fill((byte) 0);
+            info.set(JAVA_INT, HybridPlayers.PlayerInfo.size, (int) HybridPlayers.PlayerInfo.SIZE);
+            int infoStatus = HybridPlayers.info(Native.plugin, playerUuid, info);
+            if (infoStatus == HybridCore.status.NOT_FOUND) {
+                return null;
+            }
+            if (infoStatus == HybridCore.status.OK) {
+                worldIndex = info.get(JAVA_INT, HybridPlayers.PlayerInfo.world + HybridCore.WorldHandle.index);
+                mode = info.get(JAVA_INT, HybridPlayers.PlayerInfo.game_mode);
+                ping = info.get(JAVA_INT, HybridPlayers.PlayerInfo.ping);
+            }
+            MemorySegment pos = s.alloc(HybridPlayers.PlayerPosition.SIZE);
+            pos.fill((byte) 0);
+            pos.set(JAVA_INT, HybridPlayers.PlayerPosition.size, (int) HybridPlayers.PlayerPosition.SIZE);
+            if (HybridPlayers.position(Native.plugin, playerUuid, pos) == HybridCore.status.OK) {
+                if (worldIndex < 0) {
+                    worldIndex = pos.get(JAVA_INT, HybridPlayers.PlayerPosition.world + HybridCore.WorldHandle.index);
+                }
+                x = pos.get(JAVA_DOUBLE, HybridPlayers.PlayerPosition.pos + HybridCore.Vec3.x);
+                y = pos.get(JAVA_DOUBLE, HybridPlayers.PlayerPosition.pos + HybridCore.Vec3.y);
+                z = pos.get(JAVA_DOUBLE, HybridPlayers.PlayerPosition.pos + HybridCore.Vec3.z);
+                yaw = pos.get(JAVA_FLOAT, HybridPlayers.PlayerPosition.yaw);
+                pitch = pos.get(JAVA_FLOAT, HybridPlayers.PlayerPosition.pitch);
+            } else if (p.lastWorld != null) {
+                x = p.lastX;
+                y = p.lastY;
+                z = p.lastZ;
+                yaw = p.lastYaw;
+                pitch = p.lastPitch;
+            }
         }
+        VWorld w = worldIndex >= 0 ? Layer.server.world(worldIndex) : null;
+        if (w == null) {
+            w = p.world;
+        }
+        if (w == null) {
+            w = Layer.server.world(0);
+        }
+        if (w == null) {
+            return null;
+        }
+        if (!Double.isFinite(x)) x = 0;
+        if (!Double.isFinite(y)) y = 0;
+        if (!Double.isFinite(z)) z = 0;
+        if (!Float.isFinite(yaw)) yaw = 0;
+        if (!Float.isFinite(pitch)) pitch = 0;
+        if (entityId > 0) {
+            ENTITY_IDS.put(uuid, entityId);
+        } else {
+            entityId = nonBlockingEntityId(uuid, p);
+        }
+        if (view <= 0) {
+            ClientEvents.Options opts = p.clientOptions;
+            view = opts != null ? opts.viewDistance() : 10;
+        }
+        String name = p.name != null ? p.name : p.getName();
         return new NmsHost.Player(
                 uuid,
-                p.getName(),
-                p.getEntityId(),
-                ((VWorld) at.getWorld()).dimensionKey(),
-                at.getX(),
-                at.getY(),
-                at.getZ(),
-                at.getYaw(),
-                at.getPitch(),
+                name,
+                entityId,
+                w.dimensionKey(),
+                x,
+                y,
+                z,
+                yaw,
+                pitch,
                 mode,
                 ping,
                 null,

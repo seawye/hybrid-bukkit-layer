@@ -90,6 +90,12 @@ public final class Ctx {
         return out;
     }
 
+    static final class WrongOwnerException extends IllegalStateException {
+        WrongOwnerException(String message) {
+            super(message);
+        }
+    }
+
     /** Throws for a failed owner-bound call. */
     public static void check(int status, String what) {
         if (status == HybridCore.status.OK) {
@@ -97,7 +103,7 @@ public final class Ctx {
         }
         throw switch (status) {
             case HybridCore.status.WRONG_OWNER ->
-                new IllegalStateException(
+                new WrongOwnerException(
                         what + ": not allowed from this thread or task (the world is owned by another task)");
             case HybridCore.status.NOT_FOUND -> new IllegalStateException(what + ": not loaded or not found");
             case HybridCore.status.UNSUPPORTED -> {

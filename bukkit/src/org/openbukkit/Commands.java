@@ -252,9 +252,16 @@ final class Commands {
         try {
             return Layer.server.commandMap.dispatch(who, line);
         } catch (org.bukkit.command.CommandException e) {
-            Native.log(
-                    HybridCore.log_level.ERROR,
-                    e.getMessage() + ": " + Native.trace(e.getCause() != null ? e.getCause() : e));
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            Native.log(HybridCore.log_level.ERROR, e.getMessage() + ": " + Native.trace(cause));
+            String trimmed = line == null ? "" : line.trim();
+            int space = trimmed.indexOf(' ');
+            String label = space < 0 ? trimmed : trimmed.substring(0, space);
+            String[] args = space < 0
+                    ? new String[0]
+                    : trimmed.substring(space + 1).trim().split("\\s+");
+            VPluginManager.reportException(new com.destroystokyo.paper.exception.ServerCommandException(
+                    cause, Layer.server.commandMap.getCommand(label), who, args));
             // Paper's answer to a command that threw (Brigadier's generic failure).
             who.sendMessage(net.kyori.adventure.text.Component.translatable(
                     "command.failed", net.kyori.adventure.text.format.NamedTextColor.RED));

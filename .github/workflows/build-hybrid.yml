@@ -1,12 +1,27 @@
-name: Build Hybrid Bukkit Layer
+name: Build Hybrid & Open Bukkit Layer
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      hybrid_ref:
+        description: Branch, tag, or SHA of seawye/hybrid to build
+        required: false
+        type: string
+        default: main
+      upload_public_artifact:
+        description: Also upload built Hybrid archives and JARs as workflow artifacts on public hybrid-bukkit-layer
+        required: false
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: build-hybrid-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -15,89 +30,381 @@ env:
   RUSTUP_MAX_RETRIES: "10"
 
 jobs:
-  sync-bindings:
-    name: Sync Cargo.lock and Java ABI bindings
+  meta:
+    name: Check configuration
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 5
+    outputs:
+      has_hybrid_token: ${{ steps.token.outputs.has_hybrid_token }}
     steps:
-      - uses: actions/checkout@v4
-      - run: rustup toolchain install --profile minimal
-      - name: Update Cargo.lock for vendored hybrid-abi
-        run: cargo update --workspace
-      - name: Regenerate Java ABI bindings
-        run: cargo run --release -p openbukkit-jvm --bin openbukkit-jvm-bindgen -- openbukkit-jvm/java/src
-      - name: Commit synced lockfile and bindings if changed
+      - id: token
+        env:
+          HYBRID_REPO_TOKEN: ${{ secrets.HYBRID_REPO_TOKEN }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add Cargo.lock openbukkit-jvm/java/src
-          if ! git diff --cached --quiet; then
-            git commit -m "chore: sync Cargo.lock and Java ABI bindings for hybrid-abi"
-            git push origin HEAD:main
+          if [[ -n "${HYBRID_REPO_TOKEN:-}" ]]; then
+            echo "has_hybrid_token=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_hybrid_token=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::HYBRID_REPO_TOKEN is not set; building openbukkit only and skipping private seawye/hybrid jobs."
           fi
 
-  library:
-    name: Native lib (${{ matrix.target }})
-    needs: [sync-bindings]
+  openbukkit-lib:
+    name: Open Bukkit native lib (${{ matrix.target }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { runner: ubuntu-22.04, target: x86_64-unknown-linux-gnu, library: libopenbukkit_jvm.so }
-          - { runner: windows-latest, target: x86_64-pc-windows-msvc, library: openbukkit_jvm.dll, rustflags: "-C target-feature=+crt-static" }
+          - { runner: ubuntu-22.04, target: x86_64-unknown-linux-gnu, library: libopenbukkit_jvm.so, bindgen_check: true }
+          - { runner: windows-latest, target: x86_64-pc-windows-msvc, library: openbukkit_jvm.dll, rustflags: "-C target-feature=+crt-static", bindgen_check: false }
+    defaults:
+      run:
+        shell: bash
     env:
       RUSTFLAGS: ${{ matrix.rustflags }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: main
       - run: rustup toolchain install --profile minimal
-      - run: cargo build --release --locked -p openbukkit-jvm --lib
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: openbukkit-${{ matrix.target }}
+      - name: Check ABI Java bindings
+        if: matrix.bindgen_check
+        run: cargo run --release --locked -p openbukkit-jvm --bin openbukkit-jvm-bindgen -- --check openbukkit-jvm/java/src
+      - name: Test openbukkit-jvm
+        run: cargo test --locked -p openbukkit-jvm
+      - name: Build openbukkit-jvm
+        run: cargo build --release --locked -p openbukkit-jvm --lib
+      - name: Verify host triple
+        run: |
+          test "$(rustc -vV | sed -n 's/^host: //p')" = "${{ matrix.target }}"
       - uses: actions/upload-artifact@v4
         with:
           name: library-${{ matrix.target }}
           path: target/release/${{ matrix.library }}
           if-no-files-found: error
+          retention-days: 1
 
-  package:
-    name: Package Hybrid Bukkit Layer (Linux & Windows)
-    needs: [library]
+  openbukkit-package:
+    name: Open Bukkit build, test & package
+    needs: [openbukkit-lib]
     runs-on: ubuntu-22.04
     timeout-minutes: 30
+    outputs:
+      version: ${{ steps.pkg.outputs.version }}
+      java: ${{ steps.pkg.outputs.java }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: main
-      - uses: actions/setup-java@v4
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "25"
       - run: rustup toolchain install --profile minimal
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: openbukkit-package
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/openbukkit
+          key: openbukkit-libs-${{ hashFiles('bukkit/resources/libraries.txt', 'compat/*/libraries.txt', 'nms/minecraft.txt') }}
+          restore-keys: openbukkit-libs-
       - uses: actions/download-artifact@v4
         with:
+          pattern: library-*
           path: native-libs
-      - name: Build Java jars and package archives
-        shell: bash
+      - name: Build Open Bukkit Layer
+        run: bash scripts/build.sh
+      - name: Run Open Bukkit Java self-tests
         run: |
-          bash scripts/build.sh
-          VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' package/plugin.toml)"
-          mkdir -p out
-          for pair in "x86_64-unknown-linux-gnu:libopenbukkit_jvm.so" "x86_64-pc-windows-msvc:openbukkit_jvm.dll"; do
-            target="${pair%%:*}"
-            lib="${pair##*:}"
-            stage="stage/$target/openbukkit"
-            rm -rf "$stage"
-            mkdir -p "$stage"
-            cp -r build/dist/plugins/openbukkit/. "$stage/"
-            rm -f "$stage"/libopenbukkit_jvm.* "$stage"/openbukkit_jvm.dll
-            cp "native-libs/library-$target/$lib" "$stage/"
-            tar -C "stage/$target" -czf "out/openbukkit-$VERSION-$target.tar.gz" openbukkit
+          source scripts/env.sh
+          fetch_libraries
+          fetch_minecraft
+          compile_java build/classes/test \
+            "build/classes/jvm:build/classes/bukkit:$CLASSPATH_LIBS:build/classes/nms:$CLASSPATH_MC" \
+            bukkit/test
+          "$JAVA" --enable-native-access=ALL-UNNAMED -Dopenbukkit.abi.checks=true \
+            -cp "build/classes/test:build/classes/jvm:build/classes/bukkit:$CLASSPATH_LIBS" \
+            org.openbukkit.SelfTest build/dist/plugins "$CLASSPATH_MC"
+      - name: Package Open Bukkit archives (Linux & Windows x86_64)
+        id: pkg
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' package/plugin.toml | head -n 1)"
+          java="$(sed -n 's/^java = \([0-9][0-9]*\)$/\1/p' package/plugin.toml | head -n 1)"
+          test -n "$version" && test -n "$java"
+          for dir in native-libs/library-*; do
+            target="${dir#native-libs/library-}"
+            lib="$(find "$dir" -maxdepth 1 -type f | head -n 1)"
+            test -n "$lib"
+            bash scripts/package.sh "$target" "$lib"
           done
+          mkdir -p out
+          cp build/release/openbukkit-"$version"-*.tar.gz out/
           (cd out && sha256sum openbukkit-*.tar.gz > SHA256SUMS)
           cat out/SHA256SUMS
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "java=$java" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         with:
           name: hybrid-bukkit-packages
           path: out/
+          if-no-files-found: error
+          retention-days: 1
+
+  vanilla-data:
+    name: Extract Hybrid vanilla-data
+    needs: [meta]
+    if: needs.meta.outputs.has_hybrid_token == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: seawye/hybrid
+          ref: ${{ inputs.hybrid_ref || 'main' }}
+          token: ${{ secrets.HYBRID_REPO_TOKEN }}
+          persist-credentials: false
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - run: rustup toolchain install --profile minimal
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/hybrid/vanilla-data
+          key: vanilla-data-v2-${{ hashFiles('data/**/version.toml', 'tools/extractor/src/**/*.java', '!tools/extractor/src/**/golden/**', 'crates/hybrid-datagen/src/cache.rs', 'crates/hybrid-datagen/src/vanilla.rs', 'crates/hybrid-datagen/src/normalize.rs', 'crates/hybrid-datagen/src/keep.rs') }}
+          restore-keys: vanilla-data-v2-
+      - name: Export vanilla-data
+        run: cargo xtask vanilla export "$RUNNER_TEMP/vanilla-data"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vanilla-data
+          path: ${{ runner.temp }}/vanilla-data
+          if-no-files-found: error
+          retention-days: 1
+
+  hybrid-build:
+    name: Build Hybrid (${{ matrix.os }}-${{ matrix.arch }} ${{ matrix.file }})
+    needs: [meta, openbukkit-package, vanilla-data]
+    if: needs.meta.outputs.has_hybrid_token == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: linux, arch: x86_64, file: hybrid, runner: ubuntu-latest, target: x86_64-unknown-linux-musl, zig: true, smoke: true, test: true, licences: "x86_64-unknown-linux-musl x86_64-unknown-linux-gnu" }
+          - { os: linux, arch: x86_64, file: hybrid-x86-64-v3, runner: ubuntu-latest, target: x86_64-unknown-linux-musl, zig: true, rustflags: "-C target-cpu=x86-64-v3", licences: "x86_64-unknown-linux-musl x86_64-unknown-linux-gnu" }
+          - { os: linux, arch: x86_64, file: hybrid-gnu, runner: ubuntu-latest, target: x86_64-unknown-linux-gnu, glibc: ".2.28", features: release-allocator, zig: true, smoke: true, licences: "x86_64-unknown-linux-musl x86_64-unknown-linux-gnu" }
+          - { os: windows, arch: x86_64, file: hybrid.exe, runner: windows-latest, target: x86_64-pc-windows-msvc, smoke: true, licences: "x86_64-pc-windows-msvc" }
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
+      CFLAGS_x86_64_unknown_linux_musl: -mevex512
+      CFLAGS_x86_64_unknown_linux_gnu: -mevex512
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          repository: seawye/hybrid
+          ref: ${{ inputs.hybrid_ref || 'main' }}
+          token: ${{ secrets.HYBRID_REPO_TOKEN }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: vanilla-data
+          path: ${{ runner.temp }}/vanilla-data
+      - uses: actions/download-artifact@v4
+        with:
+          name: hybrid-bukkit-packages
+          path: ${{ runner.temp }}/openbukkit-packages
+      - name: Pin Open Bukkit Layer in crates/hybrid-plugin-bridge/openbukkit.txt
+        env:
+          OB_VERSION: ${{ needs.openbukkit-package.outputs.version }}
+          OB_JAVA: ${{ needs.openbukkit-package.outputs.java }}
+        run: |
+          (cd "$RUNNER_TEMP/openbukkit-packages" && sha256sum -c SHA256SUMS)
+          pin="crates/hybrid-plugin-bridge/openbukkit.txt"
+          sums="$(grep -E "^[0-9a-f]{64}  openbukkit-${OB_VERSION//./\\.}-[A-Za-z0-9_-]+\.tar\.gz$" "$RUNNER_TEMP/openbukkit-packages/SHA256SUMS")"
+          test -n "$sums"
+          {
+            sed -n '/^#/p;/^[^#]/q' "$pin"
+            echo "version $OB_VERSION"
+            echo "java $OB_JAVA"
+            echo "$sums"
+          } > "$pin.tmp"
+          mv "$pin.tmp" "$pin"
+          cat "$pin"
+      - run: rustup toolchain install --profile minimal && rustup target add ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: hybrid-dist-${{ matrix.target }}-${{ matrix.file }}
+      - uses: mlugg/setup-zig@v2
+        if: matrix.zig
+        with:
+          version: 0.14.1
+      - uses: taiki-e/install-action@v2
+        if: matrix.zig
+        with:
+          tool: cargo-zigbuild
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-about
+      - name: Run Hybrid core unit tests
+        if: matrix.test
+        env:
+          HYBRID_DATA_DIR: ${{ runner.temp }}/vanilla-data
+        run: |
+          cargo test --locked -p hybrid-abi -p hybrid-plugin-host -p hybrid-server -p hybrid-storage -p hybrid-protocol -p hybrid-config -p hybrid-command-exec -p hybrid-plugin-bridge -p hybrid-game
+      - name: Generate third-party licences
+        run: |
+          file="$PWD/target/THIRD-PARTY-LICENSES"
+          python=python3
+          if [[ "${{ runner.os }}" == Windows ]]; then file="$(cygpath -m "$file")" python=python; fi
+          targets=()
+          for target in ${{ matrix.licences }}; do targets+=(--target "$target"); done
+          "$python" scripts/release/third-party-licenses.py --crate hybrid "${targets[@]}" --output "$file"
+          echo "HYBRID_THIRD_PARTY_LICENSES=$file" >> "$GITHUB_ENV"
+      - name: Build Hybrid binary
+        env:
+          HYBRID_DATA_DIR: ${{ runner.temp }}/vanilla-data
+          EXTRA_RUSTFLAGS: ${{ matrix.rustflags }}
+        run: |
+          build=build
+          [[ "${{ matrix.zig }}" == true ]] && build=zigbuild
+          features=()
+          [[ -n "${{ matrix.features }}" ]] && features=(--features "${{ matrix.features }}")
+          [[ -n "$EXTRA_RUSTFLAGS" ]] && export RUSTFLAGS="$EXTRA_RUSTFLAGS"
+          cargo "$build" --release --locked -p hybrid ${features[@]+"${features[@]}"} \
+            --target "${{ matrix.target }}${{ matrix.glibc }}"
+          exe=hybrid
+          [[ "${{ matrix.os }}" == windows ]] && exe=hybrid.exe
+          mkdir -p bin
+          cp "target/${{ matrix.target }}/release/$exe" "bin/${{ matrix.file }}"
+          cp "$HYBRID_THIRD_PARTY_LICENSES" bin/THIRD-PARTY-LICENSES
+      - name: Smoke test binary
+        if: matrix.smoke
+        run: bin/${{ matrix.file }} --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bin-${{ matrix.os }}-${{ matrix.arch }}-${{ matrix.file }}
+          path: bin/*
+          if-no-files-found: error
+          retention-days: 1
+
+  package-jar:
+    name: Package universal server JAR & upload
+    needs: [meta, openbukkit-package, hybrid-build]
+    if: needs.meta.outputs.has_hybrid_token == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: seawye/hybrid
+          ref: ${{ inputs.hybrid_ref || 'main' }}
+          token: ${{ secrets.HYBRID_REPO_TOKEN }}
+          persist-credentials: false
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Install packaging tools
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends p7zip-full xz-utils
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bin-*
+          path: bins
+      - uses: actions/download-artifact@v4
+        with:
+          name: hybrid-bukkit-packages
+          path: bukkit-layer
+      - name: Verify Open Bukkit packages & update openbukkit.txt pin
+        env:
+          OB_VERSION: ${{ needs.openbukkit-package.outputs.version }}
+          OB_JAVA: ${{ needs.openbukkit-package.outputs.java }}
+        run: |
+          (cd bukkit-layer && sha256sum -c SHA256SUMS)
+          pin="crates/hybrid-plugin-bridge/openbukkit.txt"
+          sums="$(grep -E "^[0-9a-f]{64}  openbukkit-${OB_VERSION//./\\.}-[A-Za-z0-9_-]+\.tar\.gz$" bukkit-layer/SHA256SUMS)"
+          test -n "$sums"
+          {
+            sed -n '/^#/p;/^[^#]/q' "$pin"
+            echo "version $OB_VERSION"
+            echo "java $OB_JAVA"
+            echo "$sums"
+          } > "$pin.tmp"
+          mv "$pin.tmp" "$pin"
+      - name: Pack Linux x86_64 and Windows x86_64 archives
+        env:
+          OB_VERSION: ${{ needs.openbukkit-package.outputs.version }}
+        run: |
+          mkdir -p dist
+          HYBRID_THIRD_PARTY_LICENSES=bins/bin-linux-x86_64-hybrid/THIRD-PARTY-LICENSES \
+            scripts/release/package.sh \
+              bins/bin-linux-x86_64-hybrid/hybrid linux x86_64 dist \
+              bins/bin-linux-x86_64-hybrid-x86-64-v3/hybrid-x86-64-v3 \
+              bins/bin-linux-x86_64-hybrid-gnu/hybrid-gnu \
+              "bukkit-layer/openbukkit-${OB_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          HYBRID_THIRD_PARTY_LICENSES=bins/bin-windows-x86_64-hybrid.exe/THIRD-PARTY-LICENSES \
+            scripts/release/package.sh \
+              bins/bin-windows-x86_64-hybrid.exe/hybrid.exe windows x86_64 dist \
+              "bukkit-layer/openbukkit-${OB_VERSION}-x86_64-pc-windows-msvc.tar.gz"
+      - name: Build self-contained server JARs (universal, linux-x86_64, windows-x86_64)
+        run: |
+          scripts/release/server-jar.sh --platforms "linux-x86_64 windows-x86_64" dist
+          (cd dist && sha256sum *.jar *.tar.xz *.zip > SHA256SUMS)
+          ls -lh dist
+      - name: Smoke test universal server JAR
+        run: |
+          eval "$(scripts/release/meta.sh)"
+          jar_path="$PWD/dist/${name}.jar"
+          test -f "$jar_path"
+          smoke_dir="$(mktemp -d)"
+          trap 'rm -rf "$smoke_dir"' EXIT
+          said="$(cd "$smoke_dir" && java -jar "$jar_path" version nogui)"
+          echo "Universal JAR smoke test ($name.jar): $said"
+          grep -q "^Hybrid $version " <<<"$said"
+      - name: Upload draft prerelease to private seawye/hybrid
+        env:
+          GH_TOKEN: ${{ secrets.HYBRID_REPO_TOKEN }}
+          UPLOAD_PUBLIC: ${{ inputs.upload_public_artifact == true }}
+        run: |
+          eval "$(scripts/release/meta.sh)"
+          hybrid_sha="$(git rev-parse --short=7 HEAD)"
+          release_tag="ci-build-${GITHUB_RUN_ID}"
+          notes="Automated CI build from seawye/hybrid@${hybrid_sha} and ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
+          if gh release create "$release_tag" \
+              --repo seawye/hybrid \
+              --target "$(git rev-parse HEAD)" \
+              --draft \
+              --prerelease \
+              --title "CI Build ${name} (${hybrid_sha})" \
+              --notes "$notes" \
+              dist/*.jar dist/*.tar.xz dist/*.zip dist/SHA256SUMS; then
+            echo "::notice::Uploaded draft prerelease $release_tag to private seawye/hybrid."
+          else
+            if [[ "$UPLOAD_PUBLIC" == "true" ]]; then
+              echo "::warning::Failed to upload draft release to seawye/hybrid (check HYBRID_REPO_TOKEN has Contents: Read and write); continuing because upload_public_artifact=true."
+            else
+              echo "::error::Failed to upload draft release to seawye/hybrid. Ensure HYBRID_REPO_TOKEN has 'Contents: Read and write' on seawye/hybrid, or re-run manually with upload_public_artifact=true."
+              exit 1
+            fi
+          fi
+      - name: Upload public workflow artifact (only when explicitly requested)
+        if: ${{ inputs.upload_public_artifact == true }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: hybrid-dist
+          path: |
+            dist/*.jar
+            dist/*.tar.xz
+            dist/*.zip
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7

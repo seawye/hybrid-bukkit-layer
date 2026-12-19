@@ -36,7 +36,15 @@ final class ShadowChunkCache extends ServerChunkCache {
     /** Only loaded chunks: Hybrid loads and generates its chunks itself. */
     @Override
     public ChunkAccess getChunk(int x, int z, ChunkStatus status, boolean load) {
-        return getChunkNow(x, z);
+        if (ShadowLevel.networkThread()) {
+            return null;
+        }
+        LevelChunk chunk = ShadowChunk.withBlocks(shadow(), x, z);
+        if (chunk == null && load && Nms.host().bukkitWorld(shadow().dimensionName()) instanceof org.bukkit.World world) {
+            world.getChunkAt(x, z);
+            chunk = ShadowChunk.withBlocks(shadow(), x, z);
+        }
+        return chunk;
     }
 
     @Override

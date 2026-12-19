@@ -333,7 +333,7 @@ SCENARIOS = [
         "probe trusted blocks world 23 199 3 23 199 3", "a /claimslist", "chat trusted",
     ]},
     {"name": "DecentHolograms", "plugins": ["DecentHolograms"],
-     # 2.10.2 has NMS modules up to 26.3 only; the layer tells it 26.3 (PretendVersions).
+     # 2.10.2 has NMS modules up to 26.3 only.
      "reference_gap": "DecentHolograms 2.10.2 has no support for Minecraft 26.4 and disables itself on Paper",
      "steps": [
         "a /dh create scenholo &aHello World", "wait 1", "a /dh line add scenholo 1 Second line", "wait 1",
@@ -640,7 +640,7 @@ SCENARIOS = [
     # eco, libreforge and EcoItems: EcoItems loads libreforge from its own jar while it loads
     # (PluginManager.loadPlugin) and gives an item eco builds through Minecraft's internals (NMS
     # mode). eco 2026.50 picks its internals by version and has none for 26.4: Paper leaves it
-    # disabled, the layer tells it 26.3 (PretendVersions).
+    # disabled.
     {"name": "EcoItems", "plugins": ["eco", "EcoItems"],
      "reference_gap": "eco 2026.50 has no internals adapter for Minecraft 26.4 (Paper leaves it disabled)",
      "steps": [
@@ -844,8 +844,8 @@ SCENARIOS = [
         "a /npc list", "wait 1", "chat list",
         "a /npc remove", "wait 2", "probe removed entities world 4.5 200 2.5 4", "chat remove",
     ]},
-    # Multiverse before 5.8: its spawn category lookup returns the category itself, not an Option
-    # (the adapter has both). With animal spawning off in the world, it cancels the
+    # Multiverse before 5.8: its spawn category lookup uses CraftSpawnCategory.toBukkit in NMS mode.
+    # With animal spawning off in the world, it cancels the
     # PreCreatureSpawnEvent of a pig spawner (pigs spawn on grass): no pig comes.
     {"name": "Multiverse-Core 5.7", "plugins": ["Multiverse-Core 5.7"], "steps": [
         "con mv entity-spawn-config modify world animal set spawn false", "wait 1",
@@ -948,14 +948,13 @@ SCENARIOS = [
          "why": "Paper 26.4 has no ArgumentTypeInfos, so cloud's entity selector (shaded in GrimAC) fails there with"
                 " an internal error; the layer's stand-in parses it with Paper's selector",
          "expect": [r"Profile for pt#", r"Client Brand: vanilla"]}}},
-    # InteractiveChat shows the item in hand for [item] through its internals of 26.3 (it is
-    # told 26.3, see PretendVersions) and ProtocolLib.
+    # InteractiveChat shows the item in hand for [item] through its internals and ProtocolLib.
     {"name": "InteractiveChat", "plugins": ["InteractiveChat", "ProtocolLib"], "steps": [
         "con give pt00001 diamond_sword", "wait 2", "b look at my [item]", "wait 3", "chat item",
     ],
+     "reference_gap": "InteractiveChat 2026.1.3 has no internals for Paper 26.4 and leaves its [item] marker in the line",
      "deviations": {"chat:item": {
-         "why": "InteractiveChat 2026.1.3 has no internals for Paper 26.4 and leaves its [item] marker in the line"
-                " there; told 26.3 by the layer, it shows the item",
+         "why": "InteractiveChat 2026.1.3 has no internals for Paper 26.4 and leaves its [item] marker in the line",
          "expect": [r"look at my \[item\.minecraft\.diamond_sword\]"]}}},
 ]
 

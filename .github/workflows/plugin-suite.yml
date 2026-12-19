@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: seawye/hybrid
-          ref: dev
+          ref: main
           path: hybrid
       # The JDK pinned by version and SHA-256 (Eclipse Temurin), as in release.yml. PlotSquared's
       # build from source uses the runner's JDK 21 (JAVA_HOME_21_X64) as its toolchain.

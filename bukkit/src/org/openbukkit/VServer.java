@@ -172,6 +172,7 @@ public abstract class VServer extends VServerWorlds {
         } else if (world != null) {
             p.world = world;
         }
+        p.markConnected();
         // Finish tapped configuration validation (PlayerConnectionValidateLoginEvent) BEFORE
         // adding the player to onlinePlayers, so single-session plugins like AuthMe 6 do not
         // see the joining player as already online.
@@ -208,6 +209,7 @@ public abstract class VServer extends VServerWorlds {
     }
 
     void left(VPlayer player) {
+        player.captureLastState();
         players.remove(player.getUniqueId(), player);
         joinOrder.remove(player);
         connectOrder.remove(player);
@@ -216,6 +218,7 @@ public abstract class VServer extends VServerWorlds {
         ServerPackets.forget(player.getUniqueId());
         player.leaveScoreboard();
         NmsMode.quit(player.getUniqueId());
+        player.markDisconnected();
         if (players.isEmpty()) {
             IdleGc.schedule(this);
         }
@@ -254,28 +257,22 @@ public abstract class VServer extends VServerWorlds {
     /** The Minecraft version the server implements. */
     static final String MINECRAFT = ServerGame.get().minecraft();
 
-    // The versions: a plugin that refuses newer ones may be told an older one (PretendVersions).
-
     @Override
     public String getVersion() {
-        String pretend = PretendVersions.forCaller();
-        String release = pretend == null ? MINECRAFT : PretendVersions.release(pretend);
-        return release + "-"
-                + ServerGame.get().brand().toLowerCase(java.util.Locale.ROOT).replace(' ', '-') + " (MC: " + release
+        return MINECRAFT + "-"
+                + ServerGame.get().brand().toLowerCase(java.util.Locale.ROOT).replace(' ', '-') + " (MC: " + MINECRAFT
                 + ")";
     }
 
     @Override
     public String getBukkitVersion() {
-        String pretend = PretendVersions.forCaller();
-        return (pretend == null ? MINECRAFT : PretendVersions.release(pretend)) + "-R0.1-SNAPSHOT";
+        return MINECRAFT + "-R0.1-SNAPSHOT";
     }
 
     @Override
     @Impl.Mirrored
     public String getMinecraftVersion() {
-        String pretend = PretendVersions.forCaller();
-        return pretend == null ? MINECRAFT : pretend;
+        return MINECRAFT;
     }
 
     @Override
@@ -1016,7 +1013,19 @@ public abstract class VServer extends VServerWorlds {
     @Override
     public boolean dispatchCommand(CommandSender sender, String line) {
         if (sender == null || line == null) throw new IllegalArgumentException("Sender and command are required");
-        return commandMap.dispatch(sender, line) || VanillaDispatch.run(sender, line, false);
+        try {
+            return commandMap.dispatch(sender, line) || VanillaDispatch.run(sender, line, false);
+        } catch (Throwable t) {
+            String trimmed = line.trim();
+            int space = trimmed.indexOf(' ');
+            String label = space < 0 ? trimmed : trimmed.substring(0, space);
+            String[] args = space < 0
+                    ? new String[0]
+                    : trimmed.substring(space + 1).trim().split("\\s+");
+            VPluginManager.reportException(new com.destroystokyo.paper.exception.ServerCommandException(
+                    t, commandMap.getCommand(label), sender, args));
+            throw Native.rethrow(t);
+        }
     }
 
     /**

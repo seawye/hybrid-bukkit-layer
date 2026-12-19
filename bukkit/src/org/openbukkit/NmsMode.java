@@ -170,9 +170,8 @@ public final class NmsMode {
             boolean ownNetty = file.getEntry(NETTY + "Channel.class") != null
                     || file.getEntry(NETTY_CONCURRENT + "DefaultThreadFactory.class") != null;
             for (JarEntry e : java.util.Collections.list(file.entries())) {
-                if (e.getName().startsWith(OWN_ADAPTERS) || replaced.stream().anyMatch(e.getName()::startsWith)) {
-                    // WorldEdit's and FAWE's adapters per Minecraft version and the classes a
-                    // plugin's adapter replaces: the layer brings its own
+                if (replaced.stream().anyMatch(e.getName()::startsWith)) {
+                    // The classes a plugin's adapter replaces: the layer brings its own.
                     continue;
                 }
                 if (e.getName().endsWith(CLOUD_ARGUMENT_TYPES)
@@ -240,10 +239,11 @@ public final class NmsMode {
                             .orElseThrow()
                             .substring(PACKAGE.length());
         }
-        List<String> classes =
-                reflected.stream().filter(n -> n.startsWith("net/minecraft/")).toList();
+        List<String> classes = reflected.stream()
+                .filter(n -> n.startsWith("net/minecraft/") || n.startsWith("org/bukkit/craftbukkit/"))
+                .toList();
         if (classes.size() >= MINECRAFT_CLASSES) {
-            return classes.size() + " Minecraft classes named for reflection, e.g. " + classes.getFirst();
+            return classes.size() + " Minecraft/CraftBukkit classes named for reflection, e.g. " + classes.getFirst();
         }
         long names = reflected.size() - packages;
         return names >= REFLECTED
@@ -326,9 +326,6 @@ public final class NmsMode {
             }
         }
     }
-
-    /** Where WorldEdit and FastAsyncWorldEdit keep their adapters per Minecraft version. */
-    private static final String OWN_ADAPTERS = "com/sk89q/worldedit/bukkit/adapter/";
 
     /**
      * The server's Netty channels: plugins that hook into the network (ViaVersion, PacketEvents)

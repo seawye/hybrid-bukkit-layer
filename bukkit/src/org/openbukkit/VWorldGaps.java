@@ -559,7 +559,7 @@ interface VWorldGaps extends World {
         List<Player> seeing = new ArrayList<>();
         int world = getViewDistance();
         for (VPlayer p : Layer.server.connectOrder) {
-            if (p.worldId() != ((VWorld) this).id) {
+            if (p.disconnected || p.leaving || !p.isOnline() || p.worldId() != ((VWorld) this).id) {
                 continue;
             }
             Location l = p.getLocation();

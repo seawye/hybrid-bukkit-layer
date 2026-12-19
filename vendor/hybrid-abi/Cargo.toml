@@ -1,10 +1,13 @@
 [package]
 name = "hybrid-abi"
-description = "The stable C ABI for Hybrid plugins and providers."
-version = "0.1.0-beta.34"
-edition = "2024"
-rust-version = "1.88"
-license = "Apache-2.0"
-authors = ["Hybrid Contributors"]
-repository = "https://github.com/seawye/hybrid"
-homepage = "https://github.com/seawye/hybrid"
+description = "The stable C ABI for plugins and providers: `repr(C)` tables generated from one declarative API definition."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lints]
+workspace = true

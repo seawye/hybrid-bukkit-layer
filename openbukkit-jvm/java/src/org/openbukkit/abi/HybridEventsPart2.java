@@ -5,10 +5,39 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 2 of the constants and records of {@link HybridEvents} 1.34, reached through {@code HybridEvents}. */
+/** Part 2 of the constants and records of {@link HybridEvents} 1.35, reached through {@code HybridEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class HybridEventsPart2 extends HybridEventsPart3 {
     HybridEventsPart2() {}
+
+    /** Record BucketEvent: layout, size and field offsets. */
+    public static final class BucketEvent {
+        private BucketEvent() {}
+        public static final long SIZE = 96;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long player = 24;
+        public static final long action = 40;
+        public static final long hand = 44;
+        public static final long pos = 48;
+        public static final long clicked = 60;
+        public static final long face = 72;
+        public static final long bucket = 80;
+        public static final long result = 88;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            HybridCore.EventHeader.LAYOUT.withName("header"),
+            HybridCore.WorldHandle.LAYOUT.withName("world"),
+            MemoryLayout.paddingLayout(4),
+            HybridCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("action"),
+            JAVA_INT.withName("hand"),
+            HybridCore.BlockPos.LAYOUT.withName("pos"),
+            HybridCore.BlockPos.LAYOUT.withName("clicked"),
+            JAVA_INT.withName("face"),
+            MemoryLayout.paddingLayout(4),
+            JAVA_LONG.withName("bucket"),
+            JAVA_LONG.withName("result")).withName("BucketEvent");
+    }
 
     /** Record LocaleChangeEvent: layout, size and field offsets. */
     public static final class LocaleChangeEvent {
@@ -248,6 +277,59 @@ public abstract class HybridEventsPart2 extends HybridEventsPart3 {
             JAVA_INT.withName("target_slot"),
             JAVA_INT.withName("source_slot"),
             MemoryLayout.paddingLayout(4)).withName("PickItemEvent");
+    }
+
+    /** Record SuggestionEntry: layout, size and field offsets. */
+    public static final class SuggestionEntry {
+        private SuggestionEntry() {}
+        public static final long SIZE = 40;
+        public static final long text = 0;
+        public static final long tooltip = 16;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            HybridCore.Str.LAYOUT.withName("text"),
+            HybridCore.Text.LAYOUT.withName("tooltip")).withName("SuggestionEntry");
+    }
+
+    /** Record AsyncPlayerSendSuggestionsEvent: layout, size and field offsets. */
+    public static final class AsyncPlayerSendSuggestionsEvent {
+        private AsyncPlayerSendSuggestionsEvent() {}
+        public static final long SIZE = 80;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long buffer = 32;
+        public static final long start = 48;
+        public static final long length = 52;
+        public static final long entries = 56;
+        public static final long suggestions_out = 72;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            HybridCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            HybridCore.Uuid.LAYOUT.withName("player"),
+            HybridCore.Str.LAYOUT.withName("buffer"),
+            JAVA_INT.withName("start"),
+            JAVA_INT.withName("length"),
+            HybridCore.Items.LAYOUT.withName("entries"),
+            ADDRESS.withName("suggestions_out")).withName("AsyncPlayerSendSuggestionsEvent");
+    }
+
+    /** Record PlayerFlowerPotManipulateEvent: layout, size and field offsets. */
+    public static final class PlayerFlowerPotManipulateEvent {
+        private PlayerFlowerPotManipulateEvent() {}
+        public static final long SIZE = 72;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long pos = 20;
+        public static final long player = 32;
+        public static final long item_snbt = 48;
+        public static final long placing = 64;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            HybridCore.EventHeader.LAYOUT.withName("header"),
+            HybridCore.WorldHandle.LAYOUT.withName("world"),
+            HybridCore.BlockPos.LAYOUT.withName("pos"),
+            HybridCore.Uuid.LAYOUT.withName("player"),
+            HybridCore.Str.LAYOUT.withName("item_snbt"),
+            JAVA_INT.withName("placing"),
+            MemoryLayout.paddingLayout(4)).withName("PlayerFlowerPotManipulateEvent");
     }
 
     /** Record EntityDamageEvent: layout, size and field offsets. */
@@ -1309,84 +1391,6 @@ public abstract class HybridEventsPart2 extends HybridEventsPart3 {
             JAVA_INT.withName("state"),
             HybridCore.BlockPos.LAYOUT.withName("source"),
             JAVA_INT.withName("source_state")).withName("PhysicsEvent");
-    }
-
-    /** Record PhysicsBatchEvent: layout, size and field offsets. */
-    public static final class PhysicsBatchEvent {
-        private PhysicsBatchEvent() {}
-        public static final long SIZE = 40;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long source_state = 20;
-        public static final long entries = 24;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            HybridCore.EventHeader.LAYOUT.withName("header"),
-            HybridCore.WorldHandle.LAYOUT.withName("world"),
-            JAVA_INT.withName("source_state"),
-            HybridCore.Items.LAYOUT.withName("entries")).withName("PhysicsBatchEvent");
-    }
-
-    /** Record PhysicsEntry: layout, size and field offsets. */
-    public static final class PhysicsEntry {
-        private PhysicsEntry() {}
-        public static final long SIZE = 32;
-        public static final long pos = 0;
-        public static final long state = 12;
-        public static final long source = 16;
-        public static final long cancelled = 28;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            HybridCore.BlockPos.LAYOUT.withName("pos"),
-            JAVA_INT.withName("state"),
-            HybridCore.BlockPos.LAYOUT.withName("source"),
-            JAVA_INT.withName("cancelled")).withName("PhysicsEntry");
-    }
-
-    /** Record BlockDamageEvent: layout, size and field offsets. */
-    public static final class BlockDamageEvent {
-        private BlockDamageEvent() {}
-        public static final long SIZE = 80;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long player = 24;
-        public static final long pos = 40;
-        public static final long state = 52;
-        public static final long face = 56;
-        public static final long item = 64;
-        public static final long insta_break = 72;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            HybridCore.EventHeader.LAYOUT.withName("header"),
-            HybridCore.WorldHandle.LAYOUT.withName("world"),
-            MemoryLayout.paddingLayout(4),
-            HybridCore.Uuid.LAYOUT.withName("player"),
-            HybridCore.BlockPos.LAYOUT.withName("pos"),
-            JAVA_INT.withName("state"),
-            JAVA_INT.withName("face"),
-            MemoryLayout.paddingLayout(4),
-            JAVA_LONG.withName("item"),
-            JAVA_INT.withName("insta_break"),
-            MemoryLayout.paddingLayout(4)).withName("BlockDamageEvent");
-    }
-
-    /** Record CanBuildEvent: layout, size and field offsets. */
-    public static final class CanBuildEvent {
-        private CanBuildEvent() {}
-        public static final long SIZE = 64;
-        public static final long header = 0;
-        public static final long world = 12;
-        public static final long player = 24;
-        public static final long pos = 40;
-        public static final long state = 52;
-        public static final long hand = 56;
-        public static final long buildable = 60;
-        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
-            HybridCore.EventHeader.LAYOUT.withName("header"),
-            HybridCore.WorldHandle.LAYOUT.withName("world"),
-            MemoryLayout.paddingLayout(4),
-            HybridCore.Uuid.LAYOUT.withName("player"),
-            HybridCore.BlockPos.LAYOUT.withName("pos"),
-            JAVA_INT.withName("state"),
-            JAVA_INT.withName("hand"),
-            JAVA_INT.withName("buildable")).withName("CanBuildEvent");
     }
 
 }

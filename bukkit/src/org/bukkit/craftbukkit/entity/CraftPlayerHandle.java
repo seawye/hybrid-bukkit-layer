@@ -15,11 +15,20 @@ public abstract class CraftPlayerHandle extends CraftHumanEntity {
         super(world, uuid);
     }
 
+    private volatile Object handle;
+
     /** The player's {@code ServerPlayer} mirror, whose {@code connection.send(packet)} sends through Mojang's encoder. */
     @Override
     public net.minecraft.server.level.ServerPlayer getHandle() {
+        Object cached = this.handle;
+        if (cached != null) {
+            return (net.minecraft.server.level.ServerPlayer) cached;
+        }
         NmsMode.require("CraftPlayer.getHandle");
-        return (net.minecraft.server.level.ServerPlayer) NmsMode.handle(this);
+        net.minecraft.server.level.ServerPlayer resolved =
+                (net.minecraft.server.level.ServerPlayer) NmsMode.handle(this);
+        this.handle = resolved;
+        return resolved;
     }
 
     /**

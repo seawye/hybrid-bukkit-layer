@@ -206,7 +206,6 @@ public final class Layer implements JvmPlugin {
         for (Candidate c : found.values()) {
             scanned.put(c.file, replacedInternals(c.description.getName()));
         }
-        PretendVersions.configure(setting("bukkit.pretend-versions"));
         NmsMode.load(scanned, setting("bukkit.nms"), settingInt("bukkit.data-fixer-keep", 60));
         // Without NMS mode the server class names no Mojang type: plugins that look up its
         // methods by reflection (Multiverse-Core) would otherwise fail to link them.
@@ -854,9 +853,7 @@ public final class Layer implements JvmPlugin {
             return;
         }
         loader.addCompat(jar.toUri().toURL());
-        if (plugin.equals("WorldEdit")) {
-            System.setProperty("worldedit.bukkit.adapter", "org.openbukkit.compat.worldedit.OpenBukkitAdapter");
-        } else if (plugin.equals("FastAsyncWorldEdit")) {
+        if (plugin.equals("FastAsyncWorldEdit")) {
             System.setProperty("worldedit.bukkit.adapter", "org.openbukkit.compat.fawe.OpenBukkitFaweAdapter");
         }
         // Citizens' skins use Mojang's account types, which Paper has from Minecraft: without NMS

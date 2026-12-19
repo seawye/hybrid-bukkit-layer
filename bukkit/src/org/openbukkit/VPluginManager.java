@@ -163,9 +163,12 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         } catch (java.lang.reflect.InvocationTargetException e) {
             Native.log(
                     HybridCore.log_level.ERROR, "Error enabling " + plugin.getName() + ": " + Native.trace(e.getCause()));
+            reportException(
+                    new com.destroystokyo.paper.exception.ServerPluginEnableDisableException(e.getCause(), plugin));
             failedEnable(plugin);
         } catch (Throwable t) {
             Native.log(HybridCore.log_level.ERROR, "Error enabling " + plugin.getName() + ": " + Native.trace(t));
+            reportException(new com.destroystokyo.paper.exception.ServerPluginEnableDisableException(t, plugin));
             failedEnable(plugin);
         }
         reportHosted();
@@ -201,8 +204,11 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             SET_ENABLED.invoke(java, false);
         } catch (java.lang.reflect.InvocationTargetException e) {
             disableFailed(plugin, e.getCause());
+            reportException(
+                    new com.destroystokyo.paper.exception.ServerPluginEnableDisableException(e.getCause(), plugin));
         } catch (Throwable t) {
             disableFailed(plugin, t);
+            reportException(new com.destroystokyo.paper.exception.ServerPluginEnableDisableException(t, plugin));
         }
         try {
             callEvent(new org.bukkit.event.server.PluginDisableEvent(plugin));
@@ -425,6 +431,32 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         }
     }
 
+    private static final ThreadLocal<Integer> EXCEPTION_DEPTH = ThreadLocal.withInitial(() -> 0);
+
+    /** Dispatches Paper's {@code ServerExceptionEvent} with a recursion guard so failing exception listeners never loop. */
+    static void reportException(com.destroystokyo.paper.exception.ServerException exception) {
+        if (exception == null
+                || !Events.listens(com.destroystokyo.paper.event.server.ServerExceptionEvent.class)) {
+            return;
+        }
+        int depth = EXCEPTION_DEPTH.get();
+        if (depth > 0) {
+            return;
+        }
+        EXCEPTION_DEPTH.set(depth + 1);
+        try {
+            Layer.server.pluginManager.callEvent(
+                    new com.destroystokyo.paper.event.server.ServerExceptionEvent(exception));
+        } catch (Throwable t) {
+            RepeatedErrors.log(
+                    HybridCore.log_level.ERROR,
+                    "Could not pass ServerExceptionEvent for " + exception.getClass().getSimpleName(),
+                    t);
+        } finally {
+            EXCEPTION_DEPTH.set(depth);
+        }
+    }
+
     /** Calls one listener of an event when its plugin is enabled; what it throws is logged. */
     static void callListener(Event event, RegisteredListener listener) {
         if (!listener.getPlugin().isEnabled()) {
@@ -438,6 +470,10 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
                     "Could not pass event " + event.getEventName() + " to "
                             + listener.getPlugin().getPluginMeta().getDisplayName(),
                     t);
+            if (!(event instanceof com.destroystokyo.paper.event.server.ServerExceptionEvent)) {
+                reportException(new com.destroystokyo.paper.exception.ServerEventException(
+                        t, listener.getPlugin(), listener.getListener(), event));
+            }
         }
     }
 

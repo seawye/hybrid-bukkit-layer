@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface hybrid.players 1.19: its constants, records and functions. */
+/** Interface hybrid.players 1.20: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class HybridPlayers {
     private HybridPlayers() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 19;
+    public static final int VERSION_MINOR = 20;
 
     /** Constants sound_source. */
     public static final class sound_source {
@@ -89,6 +89,22 @@ public final class HybridPlayers {
         private position_flag() {}
         public static final int ALIVE = 1;
         public static final int SPECTATOR = 2;
+    }
+
+    /** Constants snapshot_flag. */
+    public static final class snapshot_flag {
+        private snapshot_flag() {}
+        public static final int ONLINE = 1;
+        public static final int VALID = 2;
+        public static final int ALIVE = 4;
+        public static final int SPECTATOR = 8;
+        public static final int SNEAKING = 16;
+        public static final int SPRINTING = 32;
+        public static final int GLIDING = 64;
+        public static final int SWIMMING = 128;
+        public static final int FLYING = 256;
+        public static final int MAY_FLY = 512;
+        public static final int ON_GROUND = 1024;
     }
 
     /** Constants sign_flag. */
@@ -391,10 +407,68 @@ public final class HybridPlayers {
             HybridCore.Str.LAYOUT.withName("name")).withName("KnownPlayer");
     }
 
+    /** Record PlayerSnapshot: layout, size and field offsets. */
+    public static final class PlayerSnapshot {
+        private PlayerSnapshot() {}
+        public static final long SIZE = 160;
+        public static final long size = 0;
+        public static final long flags = 4;
+        public static final long player = 8;
+        public static final long world = 24;
+        public static final long entity_id = 32;
+        public static final long game_mode = 36;
+        public static final long op_level = 40;
+        public static final long ping = 44;
+        public static final long client_view_distance = 48;
+        public static final long pos = 56;
+        public static final long eye = 80;
+        public static final long yaw = 104;
+        public static final long pitch = 108;
+        public static final long health = 112;
+        public static final long max_health = 116;
+        public static final long absorption = 120;
+        public static final long food = 124;
+        public static final long saturation = 128;
+        public static final long exhaustion = 132;
+        public static final long xp_level = 136;
+        public static final long xp_progress = 140;
+        public static final long xp_total = 144;
+        public static final long walk_speed = 148;
+        public static final long fly_speed = 152;
+        public static final long held_slot = 156;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("flags"),
+            HybridCore.Uuid.LAYOUT.withName("player"),
+            HybridCore.WorldHandle.LAYOUT.withName("world"),
+            JAVA_INT.withName("entity_id"),
+            JAVA_INT.withName("game_mode"),
+            JAVA_INT.withName("op_level"),
+            JAVA_INT.withName("ping"),
+            JAVA_INT.withName("client_view_distance"),
+            MemoryLayout.paddingLayout(4),
+            HybridCore.Vec3.LAYOUT.withName("pos"),
+            HybridCore.Vec3.LAYOUT.withName("eye"),
+            JAVA_FLOAT.withName("yaw"),
+            JAVA_FLOAT.withName("pitch"),
+            JAVA_FLOAT.withName("health"),
+            JAVA_FLOAT.withName("max_health"),
+            JAVA_FLOAT.withName("absorption"),
+            JAVA_INT.withName("food"),
+            JAVA_FLOAT.withName("saturation"),
+            JAVA_FLOAT.withName("exhaustion"),
+            JAVA_INT.withName("xp_level"),
+            JAVA_FLOAT.withName("xp_progress"),
+            JAVA_INT.withName("xp_total"),
+            JAVA_FLOAT.withName("walk_speed"),
+            JAVA_FLOAT.withName("fly_speed"),
+            JAVA_INT.withName("held_slot")).withName("PlayerSnapshot");
+    }
+
     /** The interface's name, major and minor version. */
     public static final String NAME = "hybrid.players";
     public static final int MAJOR = 1;
-    public static final int MINOR = 19;
+    public static final int MINOR = 20;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1256,6 +1330,36 @@ public final class HybridPlayers {
         Native.bump();
         try {
             return (int) H_hidden_by_default.H.invokeExact(plugin, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_snapshot {
+        static final MethodHandle H = Native.link(T.TABLE, "players.snapshot", 456, FunctionDescriptor.of(JAVA_INT, JAVA_INT, HybridCore.Uuid.LAYOUT, ADDRESS), false);
+    }
+    /** players.snapshot [global] -> PlayerSnapshot (normal). */
+    public static int snapshot(int plugin, MemorySegment player, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_snapshot.H.invokeExact(plugin, player, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_snapshots {
+        static final MethodHandle H = Native.link(T.TABLE, "players.snapshots", 464, FunctionDescriptor.of(JAVA_INT, JAVA_INT, ADDRESS), false);
+    }
+    /** players.snapshots [global] -> Each<PlayerSnapshot> (normal). */
+    public static int snapshots(int plugin, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_snapshots.H.invokeExact(plugin, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

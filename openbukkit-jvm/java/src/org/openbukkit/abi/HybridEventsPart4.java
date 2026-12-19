@@ -5,10 +5,86 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 4 of the constants and records of {@link HybridEvents} 1.34, reached through {@code HybridEvents}. */
+/** Part 4 of the constants and records of {@link HybridEvents} 1.35, reached through {@code HybridEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class HybridEventsPart4 {
     HybridEventsPart4() {}
+
+    /** Record RaidEvent: layout, size and field offsets. */
+    public static final class RaidEvent {
+        private RaidEvent() {}
+        public static final long SIZE = 96;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long raid = 20;
+        public static final long center = 24;
+        public static final long player = 40;
+        public static final long leader = 56;
+        public static final long entities = 72;
+        public static final long reason = 88;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            HybridCore.EventHeader.LAYOUT.withName("header"),
+            HybridCore.WorldHandle.LAYOUT.withName("world"),
+            JAVA_INT.withName("raid"),
+            HybridCore.BlockPos.LAYOUT.withName("center"),
+            MemoryLayout.paddingLayout(4),
+            HybridCore.Uuid.LAYOUT.withName("player"),
+            HybridCore.Uuid.LAYOUT.withName("leader"),
+            HybridCore.Items.LAYOUT.withName("entities"),
+            JAVA_INT.withName("reason"),
+            MemoryLayout.paddingLayout(4)).withName("RaidEvent");
+    }
+
+    /** Record FormResponseEvent: layout, size and field offsets. */
+    public static final class FormResponseEvent {
+        private FormResponseEvent() {}
+        public static final long SIZE = 56;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long form = 32;
+        public static final long closed = 36;
+        public static final long data = 40;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            HybridCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            HybridCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("form"),
+            JAVA_INT.withName("closed"),
+            HybridCore.Str.LAYOUT.withName("data")).withName("FormResponseEvent");
+    }
+
+    /** Record ChunkEntitiesEvent: layout, size and field offsets. */
+    public static final class ChunkEntitiesEvent {
+        private ChunkEntitiesEvent() {}
+        public static final long SIZE = 48;
+        public static final long header = 0;
+        public static final long world = 12;
+        public static final long x = 20;
+        public static final long z = 24;
+        public static final long entities = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            HybridCore.EventHeader.LAYOUT.withName("header"),
+            HybridCore.WorldHandle.LAYOUT.withName("world"),
+            JAVA_INT.withName("x"),
+            JAVA_INT.withName("z"),
+            MemoryLayout.paddingLayout(4),
+            HybridCore.Items.LAYOUT.withName("entities")).withName("ChunkEntitiesEvent");
+    }
+
+    /** Record VoiceEvent: layout, size and field offsets. */
+    public static final class VoiceEvent {
+        private VoiceEvent() {}
+        public static final long SIZE = 40;
+        public static final long header = 0;
+        public static final long player = 16;
+        public static final long whispering = 32;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            HybridCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            HybridCore.Uuid.LAYOUT.withName("player"),
+            JAVA_INT.withName("whispering"),
+            MemoryLayout.paddingLayout(4)).withName("VoiceEvent");
+    }
 
     /** Record ClientOptionsEvent: layout, size and field offsets. */
     public static final class ClientOptionsEvent {
@@ -340,6 +416,31 @@ public abstract class HybridEventsPart4 {
         public static final StructLayout LAYOUT = MemoryLayout.structLayout(
             HybridCore.EventHeader.LAYOUT.withName("header"),
             JAVA_INT.withName("cause")).withName("ReloadEvent");
+    }
+
+    /** Record CommandRegisteredEvent: layout, size and field offsets. */
+    public static final class CommandRegisteredEvent {
+        private CommandRegisteredEvent() {}
+        public static final long SIZE = 112;
+        public static final long header = 0;
+        public static final long command = 16;
+        public static final long label = 32;
+        public static final long aliases = 48;
+        public static final long literal = 64;
+        public static final long literal_out = 80;
+        public static final long brigadier_json = 88;
+        public static final long raw_args = 104;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            HybridCore.EventHeader.LAYOUT.withName("header"),
+            MemoryLayout.paddingLayout(4),
+            HybridCore.Str.LAYOUT.withName("command"),
+            HybridCore.Str.LAYOUT.withName("label"),
+            HybridCore.Items.LAYOUT.withName("aliases"),
+            HybridCore.Str.LAYOUT.withName("literal"),
+            ADDRESS.withName("literal_out"),
+            HybridCore.Str.LAYOUT.withName("brigadier_json"),
+            JAVA_INT.withName("raw_args"),
+            MemoryLayout.paddingLayout(4)).withName("CommandRegisteredEvent");
     }
 
     /** Descriptors of the callback types (for upcall stubs). */

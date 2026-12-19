@@ -27,23 +27,50 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         var s = Native.scratchKept();
         MemorySegment info = s.alloc(HybridPlayers.PlayerInfo.SIZE);
         info.set(JAVA_INT, HybridPlayers.PlayerInfo.size, (int) HybridPlayers.PlayerInfo.SIZE);
-        Ctx.check(HybridPlayers.info(Native.plugin, s.uuid(uuid), info), "Player info");
-        requireSession();
+        int status = HybridPlayers.info(Native.plugin, s.uuid(uuid), info);
+        if (status == HybridCore.status.NOT_FOUND && (disconnected || leaving || everJoined)) {
+            info.fill((byte) 0);
+            info.set(JAVA_INT, HybridPlayers.PlayerInfo.size, (int) HybridPlayers.PlayerInfo.SIZE);
+            return info;
+        }
+        Ctx.check(status, "Player info");
         return info;
     }
 
+    boolean isSessionInactive() {
+        return disconnected || (leaving && !isValid());
+    }
+
+    void markConnected() {
+        disconnected = false;
+        leaving = false;
+        everJoined = true;
+    }
+
+    void markDisconnected() {
+        leaving = true;
+        disconnected = true;
+    }
+
     void requireSession() {
-        if (!isValid()) {
-            throw new IllegalStateException("Player session is no longer active");
+        if (disconnected || leaving || everJoined || isValid() || Layer.server.joining(uuid) == this) {
+            return;
         }
+        throw new IllegalStateException("Player is not online");
     }
 
     /** Keep a read-modify-write operation together on the owner, including the session check. */
     <T> T live(java.util.function.Supplier<T> action) {
+        if (isSessionInactive()) {
+            return action.get();
+        }
         requireSession();
         if (Ctx.asyncTask()) {
             int id = worldId();
             return Layer.server.scheduler.onWorldAndWait(id, () -> {
+                if (isSessionInactive()) {
+                    return action.get();
+                }
                 if (worldId() != id) {
                     throw new IllegalStateException("Player changed worlds");
                 }
@@ -55,14 +82,14 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     }
 
     void change(Runnable action) {
-        if (leaving && !isValid()) {
+        if (isSessionInactive() || (!isOnline() && everJoined)) {
             return;
         }
         if (Ctx.asyncTask()) {
             requireSession();
             int id = worldId();
             Layer.server.scheduler.onWorldAndWait(id, () -> {
-                if (leaving && !isValid()) {
+                if (isSessionInactive() || (!isOnline() && everJoined)) {
                     return null;
                 }
                 if (worldId() != id) {
@@ -80,18 +107,26 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
 
     /** A client request may run later, but only for its original session and world. */
     void request(java.util.function.IntSupplier call, String what) {
+        if (isSessionInactive() || (!isOnline() && everJoined)) {
+            return;
+        }
         requireSession();
         if (Ctx.mine()) {
             int status = call.getAsInt();
             if (status != HybridCore.status.WRONG_OWNER) {
-                Ctx.check(status, what);
+                if (status != HybridCore.status.NOT_FOUND || !everJoined) {
+                    Ctx.check(status, what);
+                }
                 return;
             }
         }
         int id = worldId();
         Layer.server.scheduler.onWorld(id, () -> {
-            if (!leaving && isOnline() && worldId() == id) {
-                Ctx.check(call.getAsInt(), what);
+            if (!disconnected && !leaving && isOnline() && worldId() == id) {
+                int status = call.getAsInt();
+                if (status != HybridCore.status.NOT_FOUND) {
+                    Ctx.check(status, what);
+                }
             }
         });
     }
@@ -178,6 +213,129 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
 
     /** The connection has ended, but the world keeps the player until the quit handlers return. */
     volatile boolean leaving;
+    /** Whether this player has ever entered an online session. */
+    volatile boolean everJoined;
+    /** Whether this player has finished disconnecting and is now in {@code [DISCONNECTED]} state. */
+    volatile boolean disconnected;
+    /** Last known ping and timestamp captured while online. */
+    volatile int lastPing;
+    volatile long lastSeenTime;
+    /** Last non-blocking global snapshot from {@link HybridPlayers#snapshot}. */
+    volatile SnapshotCache lastSnapshot;
+
+    record SnapshotCache(
+            int flags,
+            int worldIndex,
+            int entityId,
+            int gameMode,
+            int opLevel,
+            int ping,
+            int clientViewDistance,
+            double x,
+            double y,
+            double z,
+            float yaw,
+            float pitch,
+            float health,
+            float maxHealth,
+            float absorption,
+            int food,
+            float saturation,
+            float exhaustion,
+            int xpLevel,
+            float xpProgress,
+            int xpTotal,
+            float walkSpeed,
+            float flySpeed,
+            int heldSlot) {
+        Double propValue(int prop) {
+            if (prop == HybridEntities.prop.HEALTH) return (double) health;
+            if (prop == HybridEntities.prop.MAX_HEALTH) return (double) maxHealth;
+            if (prop == HybridEntities.prop.ABSORPTION) return (double) absorption;
+            if (prop == HybridEntities.prop.PLAYER_FOOD) return (double) food;
+            if (prop == HybridEntities.prop.PLAYER_SATURATION) return (double) saturation;
+            if (prop == HybridEntities.prop.PLAYER_EXHAUSTION) return (double) exhaustion;
+            if (prop == HybridEntities.prop.PLAYER_XP_LEVEL) return (double) xpLevel;
+            if (prop == HybridEntities.prop.PLAYER_XP_PROGRESS) return (double) xpProgress;
+            if (prop == HybridEntities.prop.PLAYER_XP_TOTAL) return (double) xpTotal;
+            if (prop == HybridEntities.prop.PLAYER_WALK_SPEED) return (double) walkSpeed;
+            if (prop == HybridEntities.prop.PLAYER_FLY_SPEED) return (double) flySpeed;
+            if (prop == HybridEntities.prop.PLAYER_SELECTED_SLOT) return (double) heldSlot;
+            if (prop == HybridEntities.prop.PLAYER_GAME_MODE) return (double) gameMode;
+            if (prop == HybridEntities.prop.SNEAKING) {
+                return (flags & HybridPlayers.snapshot_flag.SNEAKING) != 0 ? 1.0 : 0.0;
+            }
+            if (prop == HybridEntities.prop.SPRINTING) {
+                return (flags & HybridPlayers.snapshot_flag.SPRINTING) != 0 ? 1.0 : 0.0;
+            }
+            if (prop == HybridEntities.prop.GLIDING) {
+                return (flags & HybridPlayers.snapshot_flag.GLIDING) != 0 ? 1.0 : 0.0;
+            }
+            if (prop == HybridEntities.prop.SWIMMING) {
+                return (flags & HybridPlayers.snapshot_flag.SWIMMING) != 0 ? 1.0 : 0.0;
+            }
+            if (prop == HybridEntities.prop.PLAYER_FLYING) {
+                return (flags & HybridPlayers.snapshot_flag.FLYING) != 0 ? 1.0 : 0.0;
+            }
+            if (prop == HybridEntities.prop.PLAYER_MAY_FLY) {
+                return (flags & HybridPlayers.snapshot_flag.MAY_FLY) != 0 ? 1.0 : 0.0;
+            }
+            if (prop == HybridEntities.prop.ON_GROUND) {
+                return (flags & HybridPlayers.snapshot_flag.ON_GROUND) != 0 ? 1.0 : 0.0;
+            }
+            if (prop == HybridEntities.prop.NETWORK_ID) return (double) entityId;
+            return null;
+        }
+    }
+
+    /** Reads the global player snapshot without blocking or acquiring world ownership. */
+    SnapshotCache readLiveSnapshot() {
+        if (isSessionInactive()) {
+            return lastSnapshot;
+        }
+        if (Native.host.byteSize() != 0 && HybridPlayers.hostMinor() >= 20) {
+            var s = Native.scratch();
+            MemorySegment out = s.alloc(HybridPlayers.PlayerSnapshot.SIZE);
+            out.set(JAVA_INT, HybridPlayers.PlayerSnapshot.size, (int) HybridPlayers.PlayerSnapshot.SIZE);
+            if (HybridPlayers.snapshot(Native.plugin, s.uuid(uuid), out) == HybridCore.status.OK) {
+                SnapshotCache snap = new SnapshotCache(
+                        out.get(JAVA_INT, HybridPlayers.PlayerSnapshot.flags),
+                        EntityApi.worldIndex(out, HybridPlayers.PlayerSnapshot.world),
+                        out.get(JAVA_INT, HybridPlayers.PlayerSnapshot.entity_id),
+                        out.get(JAVA_INT, HybridPlayers.PlayerSnapshot.game_mode),
+                        out.get(JAVA_INT, HybridPlayers.PlayerSnapshot.op_level),
+                        out.get(JAVA_INT, HybridPlayers.PlayerSnapshot.ping),
+                        out.get(JAVA_INT, HybridPlayers.PlayerSnapshot.client_view_distance),
+                        out.get(
+                                java.lang.foreign.ValueLayout.JAVA_DOUBLE,
+                                HybridPlayers.PlayerSnapshot.pos + HybridCore.Vec3.x),
+                        out.get(
+                                java.lang.foreign.ValueLayout.JAVA_DOUBLE,
+                                HybridPlayers.PlayerSnapshot.pos + HybridCore.Vec3.y),
+                        out.get(
+                                java.lang.foreign.ValueLayout.JAVA_DOUBLE,
+                                HybridPlayers.PlayerSnapshot.pos + HybridCore.Vec3.z),
+                        out.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, HybridPlayers.PlayerSnapshot.yaw),
+                        out.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, HybridPlayers.PlayerSnapshot.pitch),
+                        out.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, HybridPlayers.PlayerSnapshot.health),
+                        out.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, HybridPlayers.PlayerSnapshot.max_health),
+                        out.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, HybridPlayers.PlayerSnapshot.absorption),
+                        out.get(JAVA_INT, HybridPlayers.PlayerSnapshot.food),
+                        out.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, HybridPlayers.PlayerSnapshot.saturation),
+                        out.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, HybridPlayers.PlayerSnapshot.exhaustion),
+                        out.get(JAVA_INT, HybridPlayers.PlayerSnapshot.xp_level),
+                        out.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, HybridPlayers.PlayerSnapshot.xp_progress),
+                        out.get(JAVA_INT, HybridPlayers.PlayerSnapshot.xp_total),
+                        out.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, HybridPlayers.PlayerSnapshot.walk_speed),
+                        out.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, HybridPlayers.PlayerSnapshot.fly_speed),
+                        out.get(JAVA_INT, HybridPlayers.PlayerSnapshot.held_slot));
+                lastSnapshot = snap;
+                lastPing = snap.ping();
+                return snap;
+            }
+        }
+        return lastSnapshot;
+    }
 
     /** Last known game mode, kept after disconnect for quit/async listeners (LuckPerms, etc.). */
     volatile org.bukkit.GameMode lastGameMode = org.bukkit.GameMode.SURVIVAL;
@@ -217,33 +375,85 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         return quitProps.getOrDefault(prop, defaultQuitProp(prop));
     }
 
-    /** Captures the player's last live state right before {@link #leaving} is set on disconnect. */
+    /** Captures the player's last live state right before {@link #leaving} / {@link #disconnected} is set. */
     void snapshotForQuit() {
+        everJoined = true;
+        lastSeenTime = System.currentTimeMillis();
+        SnapshotCache snap = readLiveSnapshot();
+        if (snap != null) {
+            quitProps.put(HybridEntities.prop.HEALTH, (double) snap.health());
+            quitProps.put(HybridEntities.prop.MAX_HEALTH, (double) snap.maxHealth());
+            quitProps.put(HybridEntities.prop.ABSORPTION, (double) snap.absorption());
+            quitProps.put(HybridEntities.prop.PLAYER_FOOD, (double) snap.food());
+            quitProps.put(HybridEntities.prop.PLAYER_SATURATION, (double) snap.saturation());
+            quitProps.put(HybridEntities.prop.PLAYER_EXHAUSTION, (double) snap.exhaustion());
+            quitProps.put(HybridEntities.prop.PLAYER_XP_LEVEL, (double) snap.xpLevel());
+            quitProps.put(HybridEntities.prop.PLAYER_XP_PROGRESS, (double) snap.xpProgress());
+            quitProps.put(HybridEntities.prop.PLAYER_XP_TOTAL, (double) snap.xpTotal());
+            quitProps.put(HybridEntities.prop.PLAYER_WALK_SPEED, (double) snap.walkSpeed());
+            quitProps.put(HybridEntities.prop.PLAYER_FLY_SPEED, (double) snap.flySpeed());
+            quitProps.put(HybridEntities.prop.PLAYER_SELECTED_SLOT, (double) snap.heldSlot());
+            quitProps.put(HybridEntities.prop.PLAYER_GAME_MODE, (double) snap.gameMode());
+            quitProps.put(
+                    HybridEntities.prop.PLAYER_MAY_FLY,
+                    (snap.flags() & HybridPlayers.snapshot_flag.MAY_FLY) != 0 ? 1.0 : 0.0);
+            quitProps.put(
+                    HybridEntities.prop.PLAYER_FLYING,
+                    (snap.flags() & HybridPlayers.snapshot_flag.FLYING) != 0 ? 1.0 : 0.0);
+            quitProps.put(
+                    HybridEntities.prop.GLIDING,
+                    (snap.flags() & HybridPlayers.snapshot_flag.GLIDING) != 0 ? 1.0 : 0.0);
+            quitProps.put(
+                    HybridEntities.prop.SWIMMING,
+                    (snap.flags() & HybridPlayers.snapshot_flag.SWIMMING) != 0 ? 1.0 : 0.0);
+            quitProps.put(
+                    HybridEntities.prop.SNEAKING,
+                    (snap.flags() & HybridPlayers.snapshot_flag.SNEAKING) != 0 ? 1.0 : 0.0);
+            quitProps.put(
+                    HybridEntities.prop.SPRINTING,
+                    (snap.flags() & HybridPlayers.snapshot_flag.SPRINTING) != 0 ? 1.0 : 0.0);
+        }
         try {
             getWorld();
         } catch (RuntimeException ignored) {
-            // keep last known world
+            if (snap != null) {
+                VWorld w = Layer.server.world(snap.worldIndex());
+                if (w != null) {
+                    world = w;
+                }
+            }
         }
         try {
             getLocation();
         } catch (RuntimeException ignored) {
-            // keep last known location
+            if (snap != null) {
+                VWorld w = Layer.server.world(snap.worldIndex());
+                remember(
+                        w != null ? w : world,
+                        snap.x(),
+                        snap.y(),
+                        snap.z(),
+                        snap.yaw(),
+                        snap.pitch());
+            }
         }
         try {
             lastGameMode = getGameMode();
         } catch (RuntimeException ignored) {
             // keep last known game mode
         }
-        int[] status = new int[1];
-        for (int prop : QUIT_SNAPSHOT_PROPS) {
-            try {
-                Native.scratch();
-                double value = Api.prop(uuid, prop, status);
-                if (status[0] == HybridCore.status.OK) {
-                    quitProps.put(prop, value);
+        if (Ctx.mine()) {
+            int[] status = new int[1];
+            for (int prop : QUIT_SNAPSHOT_PROPS) {
+                try {
+                    Native.scratch();
+                    double value = Api.prop(uuid, prop, status);
+                    if (status[0] == HybridCore.status.OK) {
+                        quitProps.put(prop, value);
+                    }
+                } catch (RuntimeException ignored) {
+                    // skip unreadable property
                 }
-            } catch (RuntimeException ignored) {
-                // skip unreadable property
             }
         }
     }
@@ -252,7 +462,8 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
         Native.scratch();
         int[] status = new int[1];
         double value = Api.prop(uuid, prop, status);
-        if (status[0] != HybridCore.status.OK && leaving) {
+        if (status[0] != HybridCore.status.OK
+                && (leaving || disconnected || (everJoined && status[0] == HybridCore.status.NOT_FOUND))) {
             return quitProp(prop);
         }
         Ctx.check(status[0], "Player property " + prop);
@@ -262,27 +473,34 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     private void writeProp(int prop, double value, boolean refusable) {
         Native.scratch();
         int status = Api.setProp(uuid, prop, value);
-        if (status != HybridCore.status.OK && leaving) {
+        if (status != HybridCore.status.OK && (leaving || disconnected)) {
             quitProps.put(prop, value);
             return;
         }
         if (!refusable || status != HybridCore.status.ERROR) {
             Ctx.check(status, "Player property " + prop);
         }
-        if (leaving) {
+        if (leaving || disconnected) {
             quitProps.put(prop, value);
         }
     }
 
     double get(int prop) {
-        if (leaving && !isValid()) {
+        if (isSessionInactive()) {
             return quitProp(prop);
         }
         if (Ctx.asyncTask()) {
+            SnapshotCache snap = readLiveSnapshot();
+            if (snap != null) {
+                Double value = snap.propValue(prop);
+                if (value != null) {
+                    return value;
+                }
+            }
             requireSession();
             int id = worldId();
             return Layer.server.scheduler.onWorldAndWait(id, () -> {
-                if (leaving && !isValid()) {
+                if (isSessionInactive()) {
                     return quitProp(prop);
                 }
                 if (worldId() != id) {
@@ -301,7 +519,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     }
 
     void set(int prop, double value, boolean refusable) {
-        if (leaving && !isValid()) {
+        if (isSessionInactive() || (!isOnline() && everJoined)) {
             quitProps.put(prop, value);
             return;
         }
@@ -309,7 +527,7 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
             requireSession();
             int id = worldId();
             Layer.server.scheduler.onWorldAndWait(id, () -> {
-                if (leaving && !isValid()) {
+                if (isSessionInactive() || (!isOnline() && everJoined)) {
                     quitProps.put(prop, value);
                     return null;
                 }
@@ -328,11 +546,20 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
 
     /** The base entity of a lent player can lack its survival data, including the mandatory XP level. */
     java.util.Map<String, Object> savedPlayer() {
+        if (isSessionInactive()) {
+            return java.util.Map.of();
+        }
         return live(() -> {
+            if (isSessionInactive()) {
+                return java.util.Map.of();
+            }
             String snbt = NativeAccess.entityData(this);
             if (snbt == null
                     || !(Snbt.parse(snbt) instanceof java.util.Map<?, ?> data)
                     || !data.containsKey("XpLevel")) {
+                if (disconnected || leaving) {
+                    return java.util.Map.of();
+                }
                 throw new IllegalStateException("Player data is unavailable");
             }
             @SuppressWarnings("unchecked")
@@ -344,12 +571,20 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     // ----- Statistics
 
     private int statistic(String criteria) {
+        if (isSessionInactive()) {
+            return 0;
+        }
         return live(() -> {
+            if (isSessionInactive()) {
+                return 0;
+            }
             var s = Native.scratch();
             MemorySegment out = s.alloc(4);
-            Ctx.check(
-                    HybridPlayers.statistic(Ctx.current(), s.uuid(uuid), s.str(criteria), out),
-                    "Player statistic " + criteria);
+            int status = HybridPlayers.statistic(Ctx.current(), s.uuid(uuid), s.str(criteria), out);
+            if (status == HybridCore.status.NOT_FOUND && (disconnected || leaving || everJoined)) {
+                return 0;
+            }
+            Ctx.check(status, "Player statistic " + criteria);
             return out.get(JAVA_INT, 0);
         });
     }
@@ -602,8 +837,17 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
 
     @Override
     public int getPing() {
+        if (isSessionInactive()) {
+            return lastPing;
+        }
+        SnapshotCache snap = readLiveSnapshot();
+        if (snap != null) {
+            lastPing = snap.ping();
+            return lastPing;
+        }
         Native.scratch();
-        return info().get(JAVA_INT, HybridPlayers.PlayerInfo.ping);
+        lastPing = info().get(JAVA_INT, HybridPlayers.PlayerInfo.ping);
+        return lastPing;
     }
 
     @Override

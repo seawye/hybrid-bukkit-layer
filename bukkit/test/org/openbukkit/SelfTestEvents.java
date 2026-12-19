@@ -4,7 +4,6 @@ package org.openbukkit;
 import java.io.InputStream;
 import java.util.UUID;
 import org.bukkit.entity.Player;
-import org.bukkit.plugin.PluginDescriptionFile;
 import org.openbukkit.jvm.Native;
 
 /** Self test parts: event kinds, dialogs, item metas and components, and the calls that reach the server. */
@@ -307,17 +306,15 @@ final class SelfTestEvents {
             provided = !NmsMode.running();
         }
         check(provided, "FeatureDependant.requiredFeatures through the provider");
-        // EssentialsX 2.22 says "unsupported server version" for anything newer than 26.1.2.
-        PluginDescriptionFile essentials = new PluginDescriptionFile("Essentials", "2.22.0-dev+1", "x.Main");
+        // Truthful 26.4 version and brand identity without version spoofing.
+        var buildInfo = new VBuildInfo();
         check(
-                "26.1.2".equals(PretendVersions.of(essentials, java.util.logging.Logger.getAnonymousLogger())),
-                "EssentialsX 2.22 is told Minecraft 26.1.2");
-        // Only a server newer than the told version tells it: a host of 1.21.11 tells the truth.
-        check(
-                PretendVersions.compare("1.21.11", "26.1.2") < 0
-                        && PretendVersions.compare("26.4", "26.1.2") > 0
-                        && PretendVersions.compare("26.1", "26.1.0") == 0,
-                "release versions compare part by part");
+                "26.4".equals(VBuildInfo.minecraft())
+                        && "26.4".equals(buildInfo.minecraftVersionId())
+                        && "26.4".equals(buildInfo.minecraftVersionName())
+                        && buildInfo.isBrandCompatible(io.papermc.paper.ServerBuildInfo.BRAND_PAPER_ID)
+                        && buildInfo.isBrandCompatible(net.kyori.adventure.key.Key.key("hybrid", "hybrid")),
+                "VBuildInfo reports 26.4 faithfully and supports paper and hybrid brands");
     }
 
     /**
@@ -1149,5 +1146,100 @@ final class SelfTestEvents {
                 VParticles.effectData(org.bukkit.Effect.SMOKE, org.bukkit.block.BlockFace.WEST) == 4
                         && VParticles.effectData(org.bukkit.Effect.BONE_MEAL_USE, 15) == 15,
                 "level event data");
+    }
+
+    /** Regression checks for Paper events, truthful 26.4 versions and disconnected player lifecycle safety. */
+    static void hybridRedesignChecks(VWorld world) throws ReflectiveOperationException {
+        check(
+                Integer.valueOf(org.openbukkit.abi.HybridEvents.event.PAPER_COMMAND_REGISTERED)
+                                .equals(Events.KINDS.get(
+                                        "com/destroystokyo/paper/event/brigadier/CommandRegisteredEvent"))
+                        && Integer.valueOf(org.openbukkit.abi.HybridEvents.event.PAPER_ASYNC_PLAYER_SEND_SUGGESTIONS)
+                                .equals(Events.KINDS.get(
+                                        "com/destroystokyo/paper/event/brigadier/AsyncPlayerSendSuggestionsEvent"))
+                        && Integer.valueOf(org.openbukkit.abi.HybridEvents.event.PAPER_PLAYER_FLOWER_POT_MANIPULATE)
+                                .equals(Events.KINDS.get(
+                                        "io/papermc/paper/event/player/PlayerFlowerPotManipulateEvent")),
+                "PaperEvents event classes map to their native events");
+        for (String method : new String[] {"commandRegistered", "asyncPlayerSendSuggestions", "flowerPotManipulate"}) {
+            check(
+                    PaperEvents.class.getDeclaredMethod(method, java.lang.foreign.MemorySegment.class) != null,
+                    "PaperEvents." + method + " is declared");
+        }
+        var layerFiredField = Events.class.getDeclaredField("LAYER_FIRED");
+        layerFiredField.setAccessible(true);
+        check(
+                ((java.util.Set<?>) layerFiredField.get(null))
+                        .contains(com.destroystokyo.paper.event.server.ServerExceptionEvent.class),
+                "Events.LAYER_FIRED includes ServerExceptionEvent");
+        Events.reportUndelivered();
+        var undeliveredField = Events.class.getDeclaredField("undelivered");
+        undeliveredField.setAccessible(true);
+        var plugin = (org.bukkit.plugin.Plugin) java.lang.reflect.Proxy.newProxyInstance(
+                SelfTestEvents.class.getClassLoader(),
+                new Class<?>[] {org.bukkit.plugin.Plugin.class},
+                (proxy, m, a) -> switch (m.getName()) {
+                    case "getName" -> "TestEvents";
+                    case "isEnabled" -> true;
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == a[0];
+                    default -> null;
+                });
+        var listener = new org.bukkit.event.Listener() {};
+        java.util.concurrent.atomic.AtomicReference<com.destroystokyo.paper.event.server.ServerExceptionEvent> seenEx =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        Layer.server.pluginManager.registerEvent(
+                com.destroystokyo.paper.event.server.ServerExceptionEvent.class,
+                listener,
+                org.bukkit.event.EventPriority.NORMAL,
+                (l, ev) -> seenEx.set((com.destroystokyo.paper.event.server.ServerExceptionEvent) ev),
+                plugin);
+        try {
+            check(
+                    undeliveredField.getInt(null) == 0,
+                    "ServerExceptionEvent does not increment undelivered event count");
+            Events.reportUndelivered();
+            var boom = new com.destroystokyo.paper.exception.ServerInternalException(
+                    "test", new RuntimeException("boom"));
+            VPluginManager.reportException(boom);
+            check(
+                    seenEx.get() != null && seenEx.get().getException() == boom,
+                    "ServerExceptionEvent is dispatched by VPluginManager.reportException");
+        } finally {
+            org.bukkit.event.HandlerList.unregisterAll(listener);
+        }
+
+        check(
+                "26.4".equals(Layer.server.getMinecraftVersion())
+                        && "26.4-R0.1-SNAPSHOT".equals(Layer.server.getBukkitVersion())
+                        && Layer.server.getVersion().startsWith("26.4-")
+                        && Layer.server.getVersion().contains("(MC: 26.4)"),
+                "VServer reports 26.4 truthfully");
+
+        VPlayer disconnected = VPlayer.create(world, UUID.randomUUID(), "Left");
+        disconnected.markConnected();
+        disconnected.captureLastState();
+        disconnected.markDisconnected();
+        check(
+                !disconnected.isOnline()
+                        && !disconnected.isValid()
+                        && disconnected.getGameMode() == org.bukkit.GameMode.SURVIVAL
+                        && disconnected.getLocation().getWorld() == world
+                        && disconnected.getHealth() == 20.0
+                        && disconnected.getInventory().getHeldItemSlot() == 0,
+                "disconnected VPlayer preserves readable state without throwing");
+        disconnected.getInventory().setHeldItemSlot(3);
+        check(
+                disconnected.getInventory().getHeldItemSlot() == 3,
+                "disconnected VPlayer setHeldItemSlot updates safely without throwing");
+        try {
+            disconnected.sendMessage("after quit");
+        } catch (UnsupportedOperationException e) {
+            check(
+                    Native.host.byteSize() == 0
+                            && e.getMessage() != null
+                            && e.getMessage().contains("does not support"),
+                    "sendMessage without host only hits missing native table: " + e.getMessage());
+        }
     }
 }
