@@ -808,6 +808,18 @@ public final class NmsMode {
         return NmsRegistries.registries();
     }
 
+    /** The Bukkit entity type of a network entity type id; null outside NMS mode or when unknown. */
+    static org.bukkit.entity.EntityType entityType(int id) {
+        if (!running) {
+            return null;
+        }
+        try {
+            return NmsBridge.entityType(id);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     /** The class of Mojang's entities of a Bukkit entity interface (their mirrors); null when unknown. */
     static Class<?> entityClass(Class<?> bukkit) {
         return NmsRegistries.entityClass(bukkit);

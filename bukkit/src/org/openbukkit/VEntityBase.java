@@ -193,6 +193,30 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         lastPitch = at.getPitch();
     }
 
+    /** Set for an entity built from a spawn packet: reads answer from the packet, never the server. */
+    private volatile boolean pinnedLocation;
+
+    /**
+     * Remembers the position and network id a spawn packet carried. Told apart from
+     * {@link #cacheLocation}: this wrapper is not the world's entity, so every thread,
+     * including the network thread that fires its events, reads the packet's position.
+     */
+    void pinLocation(int id, Location at) {
+        if (at == null || at.getWorld() == null) {
+            return;
+        }
+        if (id != 0) {
+            networkId = id;
+        }
+        lastWorld = at.getWorld();
+        lastX = at.getX();
+        lastY = at.getY();
+        lastZ = at.getZ();
+        lastYaw = at.getYaw();
+        lastPitch = at.getPitch();
+        pinnedLocation = true;
+    }
+
     private static final java.util.Map<Integer, EntityType> BY_KIND = new java.util.concurrent.ConcurrentHashMap<>();
 
     /** The API type of an entity type's key id ({@code EntityInfo.kind}). */
@@ -349,10 +373,11 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             }
         }
         boolean mine = Ctx.mine();
-        if (lastWorld != null
-                && (mine && (lastEpoch == Native.epoch || awaitsSpawn())
-                        || VWorldGaps.Unspawned.isUnspawned(this)
-                        || this instanceof VEntity v && v.removedData != null)) {
+        if (pinnedLocation
+                || lastWorld != null
+                        && (mine && (lastEpoch == Native.epoch || awaitsSpawn())
+                                || VWorldGaps.Unspawned.isUnspawned(this)
+                                || this instanceof VEntity v && v.removedData != null)) {
             // Nothing could have moved it since the last read (same read epoch).
             into.setWorld(lastWorld);
             into.set(lastX, lastY, lastZ);
@@ -384,6 +409,21 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
                 return Layer.server.scheduler.onWorldAndWait(worldId(), () -> getLocation(into));
             }
             return onOwner(() -> getLocation(into));
+        }
+        if (!mine && this instanceof VPlayer p) {
+            // The server's own threads (the network thread firing packet events) cannot wait
+            // for the world's owner; the player's global snapshot answers without a native call.
+            VPlayerProps.SnapshotCache snap = p.readLiveSnapshot();
+            if (snap != null) {
+                VWorld w = Layer.server.world(snap.worldIndex());
+                if (w != null) {
+                    into.setWorld(w);
+                    into.set(snap.x(), snap.y(), snap.z());
+                    into.setYaw(snap.yaw());
+                    into.setPitch(snap.pitch());
+                    return into;
+                }
+            }
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(HybridCore.Location.SIZE);
@@ -509,6 +549,9 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
                 || VWorldGaps.Unspawned.isUnspawned(this)
                 || this instanceof VEntity v && v.removedData != null) {
             return false;
+        }
+        if (pinnedLocation) {
+            return true;
         }
         if (Ctx.asyncTask()) {
             return onOwner(this::isValid);

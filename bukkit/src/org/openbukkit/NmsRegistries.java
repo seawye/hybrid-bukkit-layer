@@ -31,6 +31,17 @@ final class NmsRegistries {
         return id == null ? null : new org.bukkit.NamespacedKey(id.getNamespace(), id.getPath());
     }
 
+    /** The key of a value of one of Mojang's registries by its network id; null when unknown. */
+    static org.bukkit.NamespacedKey registryKeyById(String registry, int id) {
+        var r = registry(registry);
+        Object value = r.byId(id);
+        if (value == null) {
+            return null;
+        }
+        net.minecraft.resources.Identifier key = r.getKey(value);
+        return key == null ? null : new org.bukkit.NamespacedKey(key.getNamespace(), key.getPath());
+    }
+
     static Object registries() {
         return Nms.registries();
     }

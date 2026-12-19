@@ -102,6 +102,12 @@ final class NmsBridge implements NmsHost {
         return Nms.server();
     }
 
+    /** The Bukkit entity type of a network entity type id; null when unknown. */
+    static org.bukkit.entity.EntityType entityType(int id) {
+        org.bukkit.NamespacedKey key = NmsRegistries.registryKeyById("entity_type", id);
+        return key == null ? null : org.bukkit.Registry.ENTITY_TYPE.get(key);
+    }
+
     static NmsMode.WirePacket wire(Object packet) {
         if (!(packet instanceof net.minecraft.network.protocol.Packet<?> p)) {
             return null;

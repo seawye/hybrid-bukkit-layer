@@ -28,6 +28,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerCommandSendEvent;
 import org.bukkit.util.CachedServerIcon;
@@ -272,34 +273,145 @@ final class ServerPackets {
 
     // ----- PlayerTrackEntityEvent
 
+    /** The fields of a {@code minecraft:add_entity} body the track events need. */
+    record Spawn(int networkId, UUID id, int typeId, double x, double y, double z, float yaw, float pitch) {}
+
+    /**
+     * Parses a {@code minecraft:add_entity} body; null when it is empty, too short or cannot be
+     * read (a plugin may have replaced or dropped the packet). Never throws on malformed input.
+     * Layout: packet id, entity id, UUID, entity type, x, y, z, movement ({@code LpVec3}),
+     * pitch, yaw, head yaw, data.
+     */
+    static Spawn parseSpawn(byte[] body) {
+        if (body == null || body.length < 48) {
+            return null;
+        }
+        try {
+            Reader r = new Reader(body);
+            r.varInt(); // packet id
+            int networkId = r.varInt();
+            UUID id = new UUID(r.u64(), r.u64());
+            int typeId = r.varInt();
+            if (networkId < 0 || typeId < 0) {
+                return null;
+            }
+            double x = r.f64();
+            double y = r.f64();
+            double z = r.f64();
+            // Movement: LpVec3, a zero byte or six bytes (plus a VarInt length when the flag is set).
+            int flags = r.u8();
+            if (flags != 0) {
+                r.u8();
+                r.u32();
+                if ((flags & 4) != 0) {
+                    r.varInt();
+                }
+            }
+            float pitch = r.i8() * 360.0f / 256.0f;
+            float yaw = r.i8() * 360.0f / 256.0f;
+            return new Spawn(networkId, id, typeId, x, y, z, yaw, pitch);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
+     * The entity of a spawn packet for the track events, built from the packet itself: the
+     * listeners run on the network thread, where asking the server for an entity's location is
+     * not allowed. A player is the online player; any other entity gets its type, network id
+     * and position from the packet, so the listeners' reads need no server call.
+     */
+    static org.bukkit.entity.Entity entityFor(
+            VPlayer viewer,
+            UUID id,
+            int networkId,
+            int typeId,
+            VWorld world,
+            double x,
+            double y,
+            double z,
+            float yaw,
+            float pitch) {
+        VPlayer online = Layer.server.players.get(id);
+        if (online != null && !online.leaving && !online.disconnected) {
+            return online;
+        }
+        if (world == null) {
+            try {
+                world = (VWorld) viewer.getWorld();
+            } catch (RuntimeException e) {
+                return null;
+            }
+        }
+        if (world == null) {
+            return null;
+        }
+        org.bukkit.entity.EntityType type = NmsMode.entityType(typeId);
+        org.bukkit.entity.Entity entity = type == null || type == org.bukkit.entity.EntityType.UNKNOWN
+                ? VEntity.create(world, id)
+                : VEntity.create(world, id, type);
+        if (entity instanceof VEntityBase base) {
+            base.knownType = type == null ? org.bukkit.entity.EntityType.UNKNOWN : type;
+            base.pinLocation(networkId, new Location(world, x, y, z, yaw, pitch));
+        }
+        return entity;
+    }
+
     /**
      * Paper's {@code PlayerTrackEntityEvent} from the entity spawn a player is sent: the player
      * starts to see the entity. Cancelled, the player is not sent the spawn.
      */
-    private static byte[] track(long connection, UUID uuid, String address, byte[] body) {
-        Player player = Bukkit.getPlayer(uuid);
+    static byte[] track(long connection, UUID uuid, String address, byte[] body) {
+        VPlayer player = Layer.server.players.get(uuid);
         if (player == null) {
             return null;
         }
-        Reader r = new Reader(body);
-        r.varInt();
-        int networkId = r.varInt();
-        UUID id = new UUID(r.u64(), r.u64());
-        org.bukkit.entity.Entity entity = Layer.server.getEntity(id);
-        if (entity == null) {
+        Spawn spawn = parseSpawn(body);
+        if (spawn == null) {
             return null;
         }
-        if (Events.listens(io.papermc.paper.event.player.PlayerTrackEntityEvent.class)
-                && !new io.papermc.paper.event.player.PlayerTrackEntityEvent(player, entity).callEvent()) {
-            return CANCEL;
+        VWorld world = null;
+        try {
+            world = (VWorld) player.getWorld();
+        } catch (RuntimeException ignored) {
+            // not in a loaded world: the event only needs the entity
+        }
+        if (Events.listens(io.papermc.paper.event.player.PlayerTrackEntityEvent.class)) {
+            org.bukkit.entity.Entity entity = entityFor(
+                    player,
+                    spawn.id(),
+                    spawn.networkId(),
+                    spawn.typeId(),
+                    world,
+                    spawn.x(),
+                    spawn.y(),
+                    spawn.z(),
+                    spawn.yaw(),
+                    spawn.pitch());
+            if (entity == null) {
+                return null;
+            }
+            if (!new io.papermc.paper.event.player.PlayerTrackEntityEvent(player, entity).callEvent()) {
+                return CANCEL;
+            }
         }
         if (recordTracked) {
-            Map<Integer, UUID> seen = TRACKED.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>());
+            Map<Integer, Tracked> seen = TRACKED.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>());
             if (seen.size() >= MAX_TRACKED) {
                 // Entities the client forgot without a removal (respawn, world change).
                 seen.clear();
             }
-            seen.put(networkId, id);
+            seen.put(
+                    spawn.networkId(),
+                    new Tracked(
+                            spawn.id(),
+                            spawn.typeId(),
+                            world,
+                            spawn.x(),
+                            spawn.y(),
+                            spawn.z(),
+                            spawn.yaw(),
+                            spawn.pitch()));
         }
         return null;
     }
@@ -308,27 +420,53 @@ final class ServerPackets {
 
     /** Whether a plugin refers to {@code PlayerUntrackEntityEvent}: the spawns sent are remembered. */
     private static volatile boolean recordTracked;
-    /** Per player: the network ids of the entities it was sent → their UUIDs. */
-    private static final Map<UUID, Map<Integer, UUID>> TRACKED = new ConcurrentHashMap<>();
+
+    /** An entity spawn remembered for {@code PlayerUntrackEntityEvent}. */
+    private record Tracked(
+            UUID id, int typeId, VWorld world, double x, double y, double z, float yaw, float pitch) {}
+
+    /** Per player: the network ids of the entities it was sent → their spawn fields. */
+    private static final Map<UUID, Map<Integer, Tracked>> TRACKED = new ConcurrentHashMap<>();
 
     private static final int MAX_TRACKED = 1 << 16;
 
     /** Paper's {@code PlayerUntrackEntityEvent} from the entity removals a player is sent. */
     private static byte[] untrack(long connection, UUID uuid, String address, byte[] body) {
-        Player player = Bukkit.getPlayer(uuid);
-        Map<Integer, UUID> seen = TRACKED.get(uuid);
-        if (player == null || seen == null) {
+        VPlayer player = Layer.server.players.get(uuid);
+        Map<Integer, Tracked> seen = TRACKED.get(uuid);
+        if (player == null || seen == null || body == null || body.length < 2) {
             return null;
         }
-        Reader r = new Reader(body);
-        r.varInt();
-        int count = r.varInt();
-        for (int i = 0; i < count; i++) {
-            UUID id = seen.remove(r.varInt());
-            org.bukkit.entity.Entity entity = id == null ? null : Layer.server.getEntity(id);
-            if (entity != null) {
-                new io.papermc.paper.event.player.PlayerUntrackEntityEvent(player, entity).callEvent();
+        try {
+            Reader r = new Reader(body);
+            r.varInt(); // packet id
+            int count = r.varInt();
+            if (count < 0 || count > 1 << 20) {
+                return null;
             }
+            for (int i = 0; i < count; i++) {
+                int networkId = r.varInt();
+                Tracked tracked = seen.remove(networkId);
+                if (tracked == null) {
+                    continue;
+                }
+                org.bukkit.entity.Entity entity = entityFor(
+                        player,
+                        tracked.id(),
+                        networkId,
+                        tracked.typeId(),
+                        tracked.world(),
+                        tracked.x(),
+                        tracked.y(),
+                        tracked.z(),
+                        tracked.yaw(),
+                        tracked.pitch());
+                if (entity != null) {
+                    new io.papermc.paper.event.player.PlayerUntrackEntityEvent(player, entity).callEvent();
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // short or malformed remove_entities body: drop the unreadable remainder
         }
         return null;
     }
@@ -721,6 +859,22 @@ final class ServerPackets {
                 value = (value << 8) | u8();
             }
             return value;
+        }
+
+        long u32() {
+            long value = 0;
+            for (int i = 0; i < 4; i++) {
+                value = (value << 8) | u8();
+            }
+            return value;
+        }
+
+        double f64() {
+            return Double.longBitsToDouble(u64());
+        }
+
+        int i8() {
+            return (byte) u8();
         }
 
         int varInt() {
