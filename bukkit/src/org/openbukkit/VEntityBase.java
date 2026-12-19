@@ -29,12 +29,14 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     protected VWorld world;
     protected final UUID uuid;
     // The position of the last successful getLocation (one call into the layer at a time).
-    World lastWorld;
-    double lastX;
-    double lastY;
-    double lastZ;
-    float lastYaw;
-    float lastPitch;
+    // Protected: subclasses in org.openbukkit reach them through a CraftBukkit superclass
+    // in another package, so package-private members are not inherited.
+    protected World lastWorld;
+    protected double lastX;
+    protected double lastY;
+    protected double lastZ;
+    protected float lastYaw;
+    protected float lastPitch;
     private long lastEpoch = -1;
     /** The passengers a plugin gave this entity after it removed it, as Paper's removed vehicle takes them. */
     volatile List<Entity> removedRiders;
@@ -408,7 +410,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
      * change a world, or the end of the callback). Only the thread of the layer's callback calls
      * this: threads outside its lock must not write the cache it relies on.
      */
-    final void remember(World w, double x, double y, double z, float yaw, float pitch) {
+    protected final void remember(World w, double x, double y, double z, float yaw, float pitch) {
         if (w instanceof VWorld current) world = current;
         lastWorld = w;
         lastX = x;

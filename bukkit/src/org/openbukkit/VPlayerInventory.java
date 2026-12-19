@@ -51,7 +51,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
             return null;
         }
         VItemStack stack = cachedSlots[slotIndex];
-        return stack == null ? null : (VItemStack) stack.clone();
+        return stack == null ? null : stack.clone();
     }
 
     /** Captures live slots and held slot before the player disconnects. */
@@ -74,7 +74,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
             int status = EntityApi.slot(player.getUniqueId(), SLOTS[i], snbt);
             if (status == HybridCore.status.OK) {
                 VItemStack v = VItemStack.fromSnbt(snbt[0]);
-                cachedSlots[i] = v.isEmpty() ? null : (VItemStack) v.clone();
+                cachedSlots[i] = v.isEmpty() ? null : v.clone();
             }
         }
     }
@@ -124,7 +124,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
         MenuStates.checkInventory(status, "PlayerInventory.getItem");
         VItemStack v = VItemStack.fromSnbt(snbt[0]);
         if (cacheIndex >= 0 && cacheIndex < cachedSlots.length) {
-            cachedSlots[cacheIndex] = v.isEmpty() ? null : (VItemStack) v.clone();
+            cachedSlots[cacheIndex] = v.isEmpty() ? null : v.clone();
         }
         return v.isEmpty() ? null : v.mirror(this, index);
     }
@@ -151,7 +151,7 @@ public abstract class VPlayerInventory extends VHumanInventory {
         }
         int cacheIndex = index == MAIN_HAND ? cachedHeldSlot : index;
         if (cacheIndex >= 0 && cacheIndex < cachedSlots.length) {
-            cachedSlots[cacheIndex] = stack == null || stack.isEmpty() ? null : (VItemStack) stack.clone();
+            cachedSlots[cacheIndex] = stack == null || stack.isEmpty() ? null : stack.clone();
         }
         if (player.isSessionInactive() || (!player.isOnline() && player.everJoined)) {
             return;
