@@ -10,11 +10,6 @@ on:
         required: false
         type: string
         default: main
-      upload_public_artifact:
-        description: Also upload built Hybrid archives and JARs as workflow artifacts on public hybrid-bukkit-layer
-        required: false
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -30,24 +25,6 @@ env:
   RUSTUP_MAX_RETRIES: "10"
 
 jobs:
-  meta:
-    name: Check configuration
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      has_hybrid_token: ${{ steps.token.outputs.has_hybrid_token }}
-    steps:
-      - id: token
-        env:
-          HYBRID_REPO_TOKEN: ${{ secrets.HYBRID_REPO_TOKEN }}
-        run: |
-          if [[ -n "${HYBRID_REPO_TOKEN:-}" ]]; then
-            echo "has_hybrid_token=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "has_hybrid_token=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::HYBRID_REPO_TOKEN is not set; building openbukkit only and skipping private seawye/hybrid jobs."
-          fi
-
   openbukkit-lib:
     name: Open Bukkit native lib (${{ matrix.target }})
     runs-on: ${{ matrix.runner }}
@@ -154,8 +131,6 @@ jobs:
 
   vanilla-data:
     name: Extract Hybrid vanilla-data
-    needs: [meta]
-    if: needs.meta.outputs.has_hybrid_token == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -163,7 +138,6 @@ jobs:
         with:
           repository: seawye/hybrid
           ref: ${{ inputs.hybrid_ref || 'main' }}
-          token: ${{ secrets.HYBRID_REPO_TOKEN }}
           persist-credentials: false
       - name: Set up JDK 25
         uses: actions/setup-java@v4
@@ -187,8 +161,7 @@ jobs:
 
   hybrid-build:
     name: Build Hybrid (${{ matrix.os }}-${{ matrix.arch }} ${{ matrix.file }})
-    needs: [meta, openbukkit-package, vanilla-data]
-    if: needs.meta.outputs.has_hybrid_token == 'true'
+    needs: [openbukkit-package, vanilla-data]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -212,7 +185,6 @@ jobs:
         with:
           repository: seawye/hybrid
           ref: ${{ inputs.hybrid_ref || 'main' }}
-          token: ${{ secrets.HYBRID_REPO_TOKEN }}
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
@@ -298,16 +270,16 @@ jobs:
 
   package-jar:
     name: Package universal server JAR & upload
-    needs: [meta, openbukkit-package, hybrid-build]
-    if: needs.meta.outputs.has_hybrid_token == 'true'
+    needs: [openbukkit-package, hybrid-build]
     runs-on: ubuntu-22.04
     timeout-minutes: 20
+    env:
+      HAS_HYBRID_TOKEN: ${{ secrets.HYBRID_REPO_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
           repository: seawye/hybrid
           ref: ${{ inputs.hybrid_ref || 'main' }}
-          token: ${{ secrets.HYBRID_REPO_TOKEN }}
           persist-credentials: false
       - name: Set up JDK 25
         uses: actions/setup-java@v4
@@ -370,34 +342,25 @@ jobs:
           said="$(cd "$smoke_dir" && java -jar "$jar_path" version nogui)"
           echo "Universal JAR smoke test ($name.jar): $said"
           grep -q "^Hybrid $version " <<<"$said"
-      - name: Upload draft prerelease to private seawye/hybrid
+      - name: Upload draft prerelease to seawye/hybrid
+        if: env.HAS_HYBRID_TOKEN == 'true'
         env:
           GH_TOKEN: ${{ secrets.HYBRID_REPO_TOKEN }}
-          UPLOAD_PUBLIC: ${{ inputs.upload_public_artifact == true }}
         run: |
           eval "$(scripts/release/meta.sh)"
           hybrid_sha="$(git rev-parse --short=7 HEAD)"
           release_tag="ci-build-${GITHUB_RUN_ID}"
           notes="Automated CI build from seawye/hybrid@${hybrid_sha} and ${GITHUB_REPOSITORY}@${GITHUB_SHA::7}."
-          if gh release create "$release_tag" \
+          gh release create "$release_tag" \
               --repo seawye/hybrid \
               --target "$(git rev-parse HEAD)" \
               --draft \
               --prerelease \
               --title "CI Build ${name} (${hybrid_sha})" \
               --notes "$notes" \
-              dist/*.jar dist/*.tar.xz dist/*.zip dist/SHA256SUMS; then
-            echo "::notice::Uploaded draft prerelease $release_tag to private seawye/hybrid."
-          else
-            if [[ "$UPLOAD_PUBLIC" == "true" ]]; then
-              echo "::warning::Failed to upload draft release to seawye/hybrid (check HYBRID_REPO_TOKEN has Contents: Read and write); continuing because upload_public_artifact=true."
-            else
-              echo "::error::Failed to upload draft release to seawye/hybrid. Ensure HYBRID_REPO_TOKEN has 'Contents: Read and write' on seawye/hybrid, or re-run manually with upload_public_artifact=true."
-              exit 1
-            fi
-          fi
-      - name: Upload public workflow artifact (only when explicitly requested)
-        if: ${{ inputs.upload_public_artifact == true }}
+              dist/*.jar dist/*.tar.xz dist/*.zip dist/SHA256SUMS
+          echo "::notice::Uploaded draft prerelease $release_tag to seawye/hybrid."
+      - name: Upload public workflow artifact
         uses: actions/upload-artifact@v4
         with:
           name: hybrid-dist
