@@ -161,7 +161,7 @@ final class Events {
                     protection ? HybridCore.log_level.WARN : HybridCore.log_level.DEBUG,
                     "Event " + type.getName() + " is not delivered by the server yet"
                             + (protection ? ": what a plugin protects with it stays open" : ""));
-            undelivered++;
+            undeliveredNames.add(type.getName());
         }
     }
 
@@ -180,17 +180,18 @@ final class Events {
             "org.bukkit.event.entity.LingeringPotionSplashEvent",
             "io.papermc.paper.event.player.PlayerOpenSignEvent");
 
-    /** How many event classes plugins listen to that the layer does not deliver (names at debug level). */
-    private static int undelivered;
+    /** Event classes plugins listen to that the layer does not deliver. */
+    private static final java.util.List<String> undeliveredNames = new java.util.ArrayList<>();
 
     /** Once the plugins are enabled: one line for the events they listen to that never come. */
     static void reportUndelivered() {
-        if (undelivered > 0) {
+        if (!undeliveredNames.isEmpty()) {
+            String names = String.join(", ", undeliveredNames);
             Native.log(
                     HybridCore.log_level.INFO,
-                    undelivered + " event type(s) the plugins listen to are not delivered by "
-                            + "the server yet (names at debug level)");
-            undelivered = 0;
+                    undeliveredNames.size() + " event type(s) the plugins listen to are not delivered by "
+                            + "the server yet: " + names);
+            undeliveredNames.clear();
         }
     }
 

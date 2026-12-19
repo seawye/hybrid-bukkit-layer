@@ -471,16 +471,23 @@ final class NmsBridge implements NmsHost {
             if (ev.get(JAVA_INT, HybridNetwork.PacketEvent.size) < HybridNetwork.PacketEvent.SIZE) {
                 return HybridCore.status.OK;
             }
+            long connId = ev.get(JAVA_LONG, HybridNetwork.PacketEvent.connection);
             long len = ev.get(JAVA_LONG, HybridNetwork.PacketEvent.body + HybridCore.Bytes.len);
             byte[] body = ev.get(ADDRESS, HybridNetwork.PacketEvent.body + HybridCore.Bytes.ptr)
                     .reinterpret(len)
                     .toArray(JAVA_BYTE);
-            UUID player = Native.uuid(ev.asSlice(HybridNetwork.PacketEvent.player, HybridCore.Uuid.SIZE));
-            if (player.getMostSignificantBits() == 0 && player.getLeastSignificantBits() == 0) {
-                player = null;
+            UUID player = null;
+            if (!org.openbukkit.nms.Taps.hasPlayer(connId)) {
+                UUID u = Native.uuid(ev.asSlice(HybridNetwork.PacketEvent.player, HybridCore.Uuid.SIZE));
+                if (u.getMostSignificantBits() != 0 || u.getLeastSignificantBits() != 0) {
+                    player = u;
+                }
             }
             int direction = ev.get(JAVA_INT, HybridNetwork.PacketEvent.direction);
             int state = ev.get(JAVA_INT, HybridNetwork.PacketEvent.state);
+            String address = org.openbukkit.nms.Taps.hasConnection(connId)
+                    ? null
+                    : Native.string(ev.asSlice(HybridNetwork.PacketEvent.address, HybridCore.Str.SIZE));
             org.openbukkit.nms.Taps.Around around =
                     direction == HybridNetwork.packet_direction.CLIENTBOUND && state == HybridNetwork.packet_state.PLAY
                             ? (after, b) -> ServerPackets.insert(ev, after, b)
@@ -488,14 +495,15 @@ final class NmsBridge implements NmsHost {
             byte[] out = org.openbukkit.nms.Taps.packet(
                     direction,
                     state,
-                    ev.get(JAVA_LONG, HybridNetwork.PacketEvent.connection),
+                    connId,
                     player,
-                    Native.string(ev.asSlice(HybridNetwork.PacketEvent.address, HybridCore.Str.SIZE)),
+                    address,
                     body,
                     around);
             if (out == org.openbukkit.nms.Taps.CANCEL) {
                 ev.set(JAVA_INT, HybridNetwork.PacketEvent.cancelled, 1);
-            } else if (out != null) {
+            } else if (out != null && out != body) {
+                // TapChannel returns null when unchanged; skip replace for defensive same-reference cases.
                 ServerPackets.replace(ev, out);
             }
         } catch (Throwable t) {

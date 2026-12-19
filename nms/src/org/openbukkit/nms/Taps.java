@@ -113,6 +113,9 @@ public final class Taps {
      */
     static void afterJoin(UUID player) {
         TapChannel c = BY_PLAYER.get(player);
+        if (c != null) {
+            c.invalidatePipelineCache();
+        }
         net.minecraft.server.level.ServerPlayer p = Mirrors.player(player);
         if (c != null
                 && c.isActive()
@@ -177,6 +180,17 @@ public final class Taps {
         } catch (Throwable t) {
             Nms.host().log(NmsHost.ERROR, "Network tap check failed: " + t);
         }
+    }
+
+    /** Fast O(1) check whether a connection already has an active {@link TapChannel}. */
+    public static boolean hasConnection(long connection) {
+        return BY_CONNECTION.containsKey(connection);
+    }
+
+    /** Fast O(1) check whether a connection already has its player UUID bound. */
+    public static boolean hasPlayer(long connection) {
+        TapChannel c = BY_CONNECTION.get(connection);
+        return c != null && c.player != null;
     }
 
     /**

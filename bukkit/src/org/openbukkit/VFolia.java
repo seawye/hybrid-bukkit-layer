@@ -180,11 +180,20 @@ public final class VFolia {
     }
 
     /**
-     * World- and entity-bound callbacks execute on their owning world thread; cross-world calls
-     * are deferred to {@link VScheduler#GLOBAL} only if {@code WRONG_OWNER} occurs.
+     * World- and entity-bound callbacks execute on their owning world thread.
+     * Global callbacks also prefer a single world owner when possible to avoid stopping every
+     * world for ordinary plugin tasks (metrics/read-only checks). Multi-world fallback stays
+     * exclusive for safety.
      */
     static int callbackOwner(int world, boolean sharedMenus) {
-        return world;
+        if (world != VScheduler.GLOBAL) {
+            return world;
+        }
+        java.util.List<org.bukkit.World> worlds = Layer.server == null ? null : Layer.server.getWorlds();
+        if (worlds != null && worlds.size() == 1 && worlds.get(0) instanceof VWorld w) {
+            return w.id();
+        }
+        return VScheduler.GLOBAL;
     }
 
     /** A task on the owner of a world ({@link VScheduler#GLOBAL}: the main thread). */
@@ -208,7 +217,12 @@ public final class VFolia {
 
     /** As on Paper, a cancelled task stays listed until its tick: {@code unlist} runs then, on {@code world}'s owner. */
     private static void untilDeadline(int world, long deadline, Runnable unlist) {
-        Layer.server.scheduler.sync(null, unlist, Math.max(deadline - tick, 0), 0, world);
+        Layer.server.scheduler.sync(
+                null,
+                unlist,
+                Math.max(deadline - tick, 0),
+                0,
+                callbackOwner(world, org.openbukkit.abi.HybridMenuTargets.available()));
     }
 
     /** Whether {@code task} runs again after this execution (repeating and not cancelled). */

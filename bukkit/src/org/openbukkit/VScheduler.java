@@ -283,7 +283,30 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
     }
 
     private Task sync(Plugin plugin, Runnable body, long delay, long period) {
-        return sync(plugin, body, delay, period, GLOBAL);
+        int world = defaultSyncWorld(plugin);
+        return sync(plugin, body, delay, period, world);
+    }
+
+    /**
+     * Default owner for legacy Bukkit sync tasks. Using the exclusive/global owner stops every
+     * world, which makes common bStats/metrics/read-only tasks stall the whole server. Prefer a
+     * single world owner when one is available; keep exclusive for internal/layer tasks, when no
+     * world exists, or on multi-world servers where cross-world safety is unknown.
+     */
+    private int defaultSyncWorld(Plugin plugin) {
+        if (plugin == null) {
+            return GLOBAL;
+        }
+        java.util.List<org.bukkit.World> worlds = Layer.server == null ? null : Layer.server.getWorlds();
+        if (worlds == null || worlds.isEmpty()) {
+            return GLOBAL;
+        }
+        if (worlds.size() == 1 && worlds.get(0) instanceof VWorld w) {
+            return w.id();
+        }
+        // Multi-world servers still need cross-world safety for unknown legacy tasks.
+        // Plugins that know their target world should use region/entity/Folia schedulers.
+        return GLOBAL;
     }
 
     Task sync(Plugin plugin, Runnable body, long delay, long period, int world) {

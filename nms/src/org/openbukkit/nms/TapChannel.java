@@ -89,6 +89,8 @@ final class TapChannel extends AbstractChannel {
     private static final Set<String> MOJANG_OUTBOUND = Set.of("unbundler", "hackfix", ENCODING, DEFERRED);
     /** Only the warning is per packet id. A later body may be readable. */
     private static final Set<String> WARNED = ConcurrentHashMap.newKeySet();
+    /** Sentinel stored in {@link #captured} when the pipeline left {@link #fedBody} unchanged. */
+    private static final byte[] UNCHANGED = new byte[0];
 
     final long id;
     final InlineLoop loop = new InlineLoop();
@@ -132,6 +134,7 @@ final class TapChannel extends AbstractChannel {
 
     private volatile boolean open = true;
     private Object fed;
+    private byte[] fedBody;
     private boolean fedServerbound;
     /** The fed serverbound body goes up to {@code packet_handler} as a packet object. */
     private boolean objects;
@@ -158,6 +161,11 @@ final class TapChannel extends AbstractChannel {
         this.remote = address(address);
         this.local = parent.localAddress0();
         this.connection = new TapConnection(this);
+    }
+
+    /** Forces the next packet to re-scan the Netty pipeline (e.g. after join or state change). */
+    void invalidatePipelineCache() {
+        cachedPipelineAt = 0;
     }
 
     /**
@@ -192,6 +200,7 @@ final class TapChannel extends AbstractChannel {
         ProtocolInfo<?> info = protocol(true);
         if (info != null && pipeline().get(DECODER) instanceof Inbound) {
             pipeline().replace(DECODER, DECODER, new Inbound(info));
+            invalidatePipelineCache();
         }
     }
 
@@ -285,6 +294,7 @@ final class TapChannel extends AbstractChannel {
         if (bundler != null) {
             p.addAfter(p.get(ENCODING) != null ? ENCODING : "encoder", "unbundler", new PacketBundleUnpacker(bundler));
         }
+        invalidatePipelineCache();
     }
 
     /** Ensures {@code unbundler} sits after {@link #ENCODING} (closer to tail) as in Paper's pipeline. */
@@ -305,6 +315,7 @@ final class TapChannel extends AbstractChannel {
             // PacketBundleUnpacker is not @Sharable, so Netty forbids re-adding the removed instance.
             p.addAfter(ENCODING, "unbundler", new PacketBundleUnpacker(bundler));
         }
+        invalidatePipelineCache();
     }
 
     /** The pipeline as Mojang's server builds it, with the collectors in place of the decoding. */
@@ -323,6 +334,7 @@ final class TapChannel extends AbstractChannel {
         pipeline.addFirst(SENDER, new Sender());
         // As Paper's channel initializer ends: ViaVersion adds its handlers here.
         ChannelInitializeListenerHolder.callListeners(this);
+        invalidatePipelineCache();
     }
 
     /**
@@ -353,8 +365,7 @@ final class TapChannel extends AbstractChannel {
             if (serverbound) {
                 queued = false;
             }
-            ByteBuf buf = Unpooled.buffer(body.length).writeBytes(body);
-            fed = buf;
+            fedBody = body;
             fedServerbound = serverbound;
             objects = serverbound && packets;
             fedPacket = packet;
@@ -364,9 +375,10 @@ final class TapChannel extends AbstractChannel {
             this.around = around;
             try {
                 if (serverbound) {
+                    ByteBuf buf = Unpooled.buffer(body.length).writeBytes(body);
+                    fed = buf;
                     start.fireChannelRead(buf);
                 } else if (packet != null) {
-                    buf.release();
                     fed = packet;
                     // From the tail, as Connection.send writes on Paper: through the channel the
                     // connection holds, which a plugin may have wrapped (ProtocolLib's proxy calls
@@ -381,25 +393,31 @@ final class TapChannel extends AbstractChannel {
                         encoder();
                     }
                 } else {
+                    ByteBuf buf = Unpooled.buffer(body.length).writeBytes(body);
+                    fed = buf;
                     start.write(buf, newPromise());
                 }
                 byte[] out = captured;
                 // A handler that drops a packet may also pass it on emptied (PacketEvents does
                 // for serverbound ones); Mojang's decoder skips empty frames, so it is dropped.
-                if (out == null || out.length == 0) {
+                if (out == null || (out != UNCHANGED && out.length == 0)) {
                     return serverbound && loginGiven(body) ? null : Taps.CANCEL;
                 }
                 if (!serverbound) {
                     gate = false;
                 }
-                if ((extraBefore || behind) && Nms.host().receiveConnection(id, out)) {
+                if ((extraBefore || behind) && Nms.host().receiveConnection(id, out == UNCHANGED ? body : out)) {
                     // Behind the packets that came before it (ViaBackwards ends the client's
                     // previous tick before a movement, or from its tick task).
                     return Taps.CANCEL;
                 }
+                if (out == UNCHANGED) {
+                    return null;
+                }
                 return Arrays.equals(out, body) ? null : out;
             } finally {
                 fed = null;
+                fedBody = null;
                 objects = false;
                 fedPacket = null;
                 encoding = false;
@@ -407,6 +425,62 @@ final class TapChannel extends AbstractChannel {
                 this.around = null;
             }
         });
+    }
+
+    /**
+     * Zero-allocation cached pipeline inspection during PLAY: Netty's {@code pipeline().iterator()}
+     * allocates a fresh {@code LinkedHashMap} on every call. In pre-PLAY states (few packets) we
+     * always re-scan so plugin injectors are detected immediately; in PLAY we cache for 250 ms
+     * and invalidate explicitly on pipeline/state changes.
+     */
+    private static final long PIPELINE_CACHE_NANOS = 250_000_000L;
+    private volatile long cachedPipelineAt;
+    private int cachedPipelineState = Integer.MIN_VALUE;
+    private boolean cachedServerboundObjectHandlers;
+    private boolean cachedClientboundObjectHandlers;
+    private boolean cachedHasPrepender;
+
+    private void refreshPipelineCache() {
+        int st = state;
+        long now = lastPacket;
+        if (st != Taps.PLAY
+                || st != cachedPipelineState
+                || cachedPipelineAt == 0
+                || now - cachedPipelineAt >= PIPELINE_CACHE_NANOS) {
+            boolean sb = false;
+            boolean cb = false;
+            boolean prep = false;
+            boolean afterDecoder = false;
+            boolean afterEncoder = false;
+            boolean beforePacketHandler = true;
+            for (Map.Entry<String, ChannelHandler> e : pipeline()) {
+                String name = e.getKey();
+                ChannelHandler handler = e.getValue();
+                if (name.equals("prepender")) {
+                    prep = true;
+                }
+                if (name.equals(PACKET_HANDLER)) {
+                    beforePacketHandler = false;
+                }
+                if (name.equals(DECODER)) {
+                    afterDecoder = true;
+                } else if (afterDecoder && beforePacketHandler && handler instanceof ChannelInboundHandler) {
+                    sb = true;
+                }
+                if (name.equals("encoder")) {
+                    afterEncoder = true;
+                } else if (afterEncoder
+                        && handler instanceof ChannelOutboundHandler
+                        && !MOJANG_OUTBOUND.contains(name)) {
+                    cb = true;
+                }
+            }
+            cachedServerboundObjectHandlers = sb;
+            cachedClientboundObjectHandlers = (st == Taps.CONFIGURATION || st == Taps.PLAY) && cb;
+            cachedHasPrepender = prep;
+            cachedPipelineState = st;
+            cachedPipelineAt = now == 0 ? 1L : now;
+        }
     }
 
     /**
@@ -419,22 +493,8 @@ final class TapChannel extends AbstractChannel {
             // The encoder only writes configuration and play packets.
             return false;
         }
-        boolean between = false;
-        for (Map.Entry<String, ChannelHandler> e : pipeline()) {
-            String name = e.getKey();
-            if (serverbound && name.equals(PACKET_HANDLER)) {
-                return false;
-            }
-            if (name.equals(serverbound ? DECODER : "encoder")) {
-                between = true;
-            } else if (between
-                    && (serverbound
-                            ? e.getValue() instanceof ChannelInboundHandler
-                            : e.getValue() instanceof ChannelOutboundHandler && !MOJANG_OUTBOUND.contains(name))) {
-                return true;
-            }
-        }
-        return false;
+        refreshPipelineCache();
+        return serverbound ? cachedServerboundObjectHandlers : cachedClientboundObjectHandlers;
     }
 
     /** Mojang's codec of the connection's state in one direction; null where the tap has none. */
@@ -653,9 +713,7 @@ final class TapChannel extends AbstractChannel {
             return false;
         }
         if (serverbound) {
-            byte[] out = new byte[buf.readableBytes()];
-            buf.getBytes(buf.readerIndex(), out);
-            captured = out;
+            captured = captureSlice(buf, buf.readerIndex(), buf.readableBytes());
         } else {
             captured = captureOutboundBytes(buf);
         }
@@ -663,8 +721,22 @@ final class TapChannel extends AbstractChannel {
         return true;
     }
 
+    private byte[] captureSlice(ByteBuf frame, int index, int length) {
+        byte[] orig = fedBody;
+        if (orig != null && length == orig.length && frame.hasArray()) {
+            int off = frame.arrayOffset() + index;
+            if (Arrays.equals(frame.array(), off, off + length, orig, 0, length)) {
+                return UNCHANGED;
+            }
+        }
+        byte[] out = new byte[length];
+        frame.getBytes(index, out);
+        return out;
+    }
+
     private byte[] captureOutboundBytes(ByteBuf frame) {
-        if (pipeline().get("prepender") != null) {
+        refreshPipelineCache();
+        if (cachedHasPrepender) {
             int idx = frame.readerIndex();
             int end = frame.writerIndex();
             int length = 0;
@@ -674,18 +746,14 @@ final class TapChannel extends AbstractChannel {
                 length |= (b & 0x7F) << shift;
                 if ((b & 0x80) == 0) {
                     if (length >= 0 && idx + length == end) {
-                        byte[] out = new byte[length];
-                        frame.getBytes(idx, out);
-                        return out;
+                        return captureSlice(frame, idx, length);
                     }
                     break;
                 }
                 shift += 7;
             }
         }
-        byte[] out = new byte[frame.readableBytes()];
-        frame.getBytes(frame.readerIndex(), out);
-        return out;
+        return captureSlice(frame, frame.readerIndex(), frame.readableBytes());
     }
 
     /**
@@ -754,7 +822,8 @@ final class TapChannel extends AbstractChannel {
         @Override
         public void channelRead(ChannelHandlerContext ctx, Object msg) {
             if (capture(msg, true)) {
-                Packet<?> packet = objects ? TapChannel.this.decode(true, captured) : null;
+                byte[] bytes = captured == UNCHANGED ? fedBody : captured;
+                Packet<?> packet = objects ? TapChannel.this.decode(true, bytes) : null;
                 if (packet != null) {
                     // The handlers above work on packet objects: what reaches packet_handler counts.
                     captured = null;
