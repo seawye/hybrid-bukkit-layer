@@ -128,7 +128,8 @@ final class Events {
             io.papermc.paper.threadedregions.RegionizedServerInitEvent.class,
             com.destroystokyo.paper.event.server.ServerTickStartEvent.class,
             com.destroystokyo.paper.event.server.ServerTickEndEvent.class,
-            com.destroystokyo.paper.event.server.ServerExceptionEvent.class);
+            com.destroystokyo.paper.event.server.ServerExceptionEvent.class,
+            com.destroystokyo.paper.event.player.PlayerSetSpawnEvent.class);
 
     /**
      * A plugin registered a listener: subscribes its native event when no plugin jar named it at
