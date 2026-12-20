@@ -202,7 +202,7 @@ final class Events {
     /** Once the plugins are enabled: one line for the events they listen to that never come. */
     static void reportUndelivered() {
         if (undelivered > 0) {
-            List<String> names = new ArrayList<>(undeliveredNames);
+            java.util.List<String> names = new java.util.ArrayList<>(undeliveredNames);
             java.util.Collections.sort(names);
             Native.log(
                     SoulCore.log_level.INFO,
