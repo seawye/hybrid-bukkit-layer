@@ -5,7 +5,7 @@ import java.util.Objects;
 import java.util.UUID;
 import net.kyori.adventure.dialog.DialogLike;
 import org.bukkit.entity.Player;
-import org.openbukkit.abi.HybridPlayers;
+import org.openbukkit.abi.SoulPlayers;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -18,7 +18,7 @@ public interface VPlayerDialogs extends Player {
         String spec = VDialogs.spec(Objects.requireNonNull(dialog, "dialog"));
         onOwner("Player.showDialog", player -> {
             var s = Native.scratch();
-            return HybridPlayers.show_dialog(Ctx.current(), s.uuid(player), s.str(spec));
+            return SoulPlayers.show_dialog(Ctx.current(), s.uuid(player), s.str(spec));
         });
     }
 
@@ -27,7 +27,7 @@ public interface VPlayerDialogs extends Player {
         onOwner(
                 "Player.closeDialog",
                 player ->
-                        HybridPlayers.clear_dialog(Ctx.current(), Native.scratch().uuid(player)));
+                        SoulPlayers.clear_dialog(Ctx.current(), Native.scratch().uuid(player)));
     }
 
     private void onOwner(String what, java.util.function.ToIntFunction<UUID> call) {

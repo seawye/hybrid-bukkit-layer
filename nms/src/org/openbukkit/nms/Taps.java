@@ -8,8 +8,6 @@ import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.papermc.paper.network.ChannelInitializeListenerHolder;
-import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -62,6 +60,9 @@ public final class Taps {
      */
     private static volatile java.util.Set<UUID> late = java.util.Set.of();
 
+    /** How long a connection's handshake waits at most for the shadow server's start. */
+    private static final long START_WAIT_MILLIS = 60_000;
+
     private static boolean lateLogged;
     private static final Map<Long, TapChannel> BY_CONNECTION = new ConcurrentHashMap<>();
     private static final Map<UUID, TapChannel> BY_PLAYER = new ConcurrentHashMap<>();
@@ -80,7 +81,6 @@ public final class Taps {
             if (msg instanceof io.netty.channel.Channel child) {
                 child.pipeline().addLast(childHandler);
             }
-            ctx.fireChannelRead(msg);
         }
     }
 
@@ -113,9 +113,6 @@ public final class Taps {
      */
     static void afterJoin(UUID player) {
         TapChannel c = BY_PLAYER.get(player);
-        if (c != null) {
-            c.invalidatePipelineCache();
-        }
         net.minecraft.server.level.ServerPlayer p = Mirrors.refreshNow(player);
         if (c != null
                 && c.isActive()
@@ -182,17 +179,6 @@ public final class Taps {
         }
     }
 
-    /** Fast O(1) check whether a connection already has an active {@link TapChannel}. */
-    public static boolean hasConnection(long connection) {
-        return BY_CONNECTION.containsKey(connection);
-    }
-
-    /** Fast O(1) check whether a connection already has its player UUID bound. */
-    public static boolean hasPlayer(long connection) {
-        TapChannel c = BY_CONNECTION.get(connection);
-        return c != null && c.player != null;
-    }
-
     /**
      * One of Hybrid's packets through its connection's pipeline (on the network thread that
      * writes or reads it).
@@ -211,7 +197,13 @@ public final class Taps {
         if (c == null) {
             if (state == PLAY && player != null && late.contains(player)) {
                 c = late(connection, address, player);
-            } else if (state == HANDSHAKE && direction == SERVERBOUND) {
+            } else if (state == HANDSHAKE
+                    && direction == SERVERBOUND
+                    && Nms.awaitClientbound(START_WAIT_MILLIS) != null) {
+                // A client that connects while the plugins load (a plugin tapped the listening
+                // channel, the shadow server has no registries yet) waits for them: on Paper the
+                // server listens only once they are loaded, and the plugins see every connection.
+                // Without a shadow server it stays untapped.
                 c = open(connection, address);
             }
             // Other connections that started before the tap stay untapped.
@@ -332,13 +324,8 @@ public final class Taps {
             return null;
         }
         // Clientbound packets of plugins are encoded for play (the only state they send in).
-        var outbound = Nms.clientbound();
-        if (outbound == null) {
-            return null;
-        }
         c.loop.call(() -> {
-            c.connection.setupOutboundProtocol(outbound);
-            c.ensureEncoderOrder(outbound);
+            c.connection.setupOutboundProtocol(Nms.clientbound());
             return null;
         });
         BY_CONNECTION.put(id, c);
@@ -373,13 +360,8 @@ public final class Taps {
             return null;
         }
         // After the registration's channelActive (which gives the connection its channel)
-        var outbound = Nms.clientbound();
-        if (outbound == null) {
-            return null;
-        }
         c.loop.call(() -> {
-            channel.connection.setupOutboundProtocol(outbound);
-            channel.ensureEncoderOrder(outbound);
+            channel.connection.setupOutboundProtocol(Nms.clientbound());
             return null;
         });
         synchronized (c.stateLock) {
@@ -421,40 +403,6 @@ public final class Taps {
     /** The tapped channel of an online player, null when the player's connection is not tapped. */
     static TapChannel channel(UUID player) {
         return BY_PLAYER.get(player);
-    }
-
-    /**
-     * The client's real socket address (including its ephemeral port) from an open tapped channel
-     * during login, so {@code PlayerLoginConnection.getAddress()} matches the later
-     * {@code PlayerConfigurationConnection.getAddress()} (AuthMe 6's PendingConnectionRegistry
-     * keys claims by {@code String.valueOf(connection.getAddress())}).
-     */
-    static InetSocketAddress loginAddress(UUID player, InetAddress ip) {
-        TapChannel byPlayer = player == null ? null : BY_PLAYER.get(player);
-        if (byPlayer != null
-                && byPlayer.isActive()
-                && byPlayer.remoteAddress() instanceof InetSocketAddress isa) {
-            return isa;
-        }
-        TapChannel match = null;
-        for (TapChannel c : BY_CONNECTION.values()) {
-            if (!c.isActive() || c.state > CONFIGURATION) {
-                continue;
-            }
-            if (player != null
-                    && c.profile != null
-                    && player.equals(c.profile.id())
-                    && c.remoteAddress() instanceof InetSocketAddress isa) {
-                return isa;
-            }
-            if (ip != null
-                    && c.remoteAddress() instanceof InetSocketAddress isa
-                    && ip.equals(isa.getAddress())
-                    && (match == null || c.lastPacket > match.lastPacket)) {
-                match = c;
-            }
-        }
-        return match != null && match.remoteAddress() instanceof InetSocketAddress isa ? isa : null;
     }
 
     /**

@@ -33,7 +33,7 @@ public final class NativeAccess {
     }
 
     private static boolean notLoaded(int status) {
-        return status == HybridCore.status.NOT_LOADED || status == HybridCore.status.NOT_FOUND;
+        return status == SoulCore.status.NOT_LOADED || status == SoulCore.status.NOT_FOUND;
     }
 
     /** Writes of events fired while a world ticks, per world, in the order they were made. */
@@ -45,7 +45,7 @@ public final class NativeAccess {
      * the world's next tick. All writes queued in one tick run there in one task, in order.
      */
     private static boolean deferred(World world, int status, Runnable write) {
-        if (status != HybridCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
+        if (status != SoulCore.status.WRONG_OWNER || Ctx.current().address() == 0) {
             return false;
         }
         int id = ((VWorld) world).id;
@@ -58,7 +58,7 @@ public final class NativeAccess {
                     try {
                         r.run();
                     } catch (RuntimeException e) {
-                        Native.log(HybridCore.log_level.WARN, "Deferred world write failed: " + Native.trace(e));
+                        Native.log(SoulCore.log_level.WARN, "Deferred world write failed: " + Native.trace(e));
                     }
                 }
             });
@@ -118,7 +118,7 @@ public final class NativeAccess {
             return false;
         }
         var s = Native.scratchKept();
-        return HybridChunks.load(Ctx.current(), s.world(Api.handle(world)), x, z) == HybridCore.status.OK;
+        return SoulChunks.load(Ctx.current(), s.world(Api.handle(world)), x, z) == SoulCore.status.OK;
     }
 
     static void requireChunk(World world, int x, int z) {
@@ -128,18 +128,26 @@ public final class NativeAccess {
     }
 
     /** Physics listeners can inspect the six neighbours of each updated neighbour. The
-     * read-only callback cannot load chunks, so do it on the writer at chunk edges. */
-    static boolean preparePhysics(VWorld world, int x, int z) {
+     * read-only callback cannot load chunks, so do it on the writer at chunk edges. A neighbour
+     * chunk that cannot load (outside the world) does not stop the change: Paper sets the block
+     * and updates its neighbours there too. Answers the {@code set_mode} bits of the change:
+     * a server with blocks 1.13 loads them within the set call. */
+    static int preparePhysics(VWorld world, int x, int z) {
         int dx = edge(x);
         int dz = edge(z);
         if ((dx == 0 && dz == 0) || !Events.listens(org.bukkit.event.block.BlockPhysicsEvent.class)) {
-            return true;
+            return 0;
+        }
+        // A chunk in its load event counts as loaded here (VChunk.state), not on the server.
+        if (SoulBlocks.hostMinor() >= 13 && world.loadEventChunk == VWorld.NO_CHUNK) {
+            return SoulBlocks.set_mode.LOAD_EDGE_CHUNKS;
         }
         int cx = x >> 4;
         int cz = z >> 4;
-        return (dx == 0 || ready(world, cx + dx, cz))
-                && (dz == 0 || ready(world, cx, cz + dz))
-                && (!corner(x) || !corner(z) || ready(world, cx + dx, cz + dz));
+        if (dx != 0) ready(world, cx + dx, cz);
+        if (dz != 0) ready(world, cx, cz + dz);
+        if (dx != 0 && dz != 0 && corner(x) && corner(z)) ready(world, cx + dx, cz + dz);
+        return 0;
     }
 
     private static int edge(int coordinate) {
@@ -151,13 +159,18 @@ public final class NativeAccess {
         return (coordinate & 15) == 0 || (coordinate & 15) == 15;
     }
 
-    private static boolean ready(VWorld world, int x, int z) {
-        return world.isChunkLoaded(x, z)
-                || HybridChunks.load(Ctx.current(), world.nativeWorld(), x, z) == HybridCore.status.OK;
+    private static void ready(VWorld world, int x, int z) {
+        if (!world.isChunkLoaded(x, z)) {
+            SoulChunks.load(Ctx.current(), world.nativeWorld(), x, z);
+        }
     }
 
     /** The block state id, or -1 outside the world. */
     public static int state(World world, int x, int y, int z) {
+        int again = BlockCache.again((VWorld) world, x, y, z);
+        if (again >= 0) {
+            return again;
+        }
         if (x < -30000000 || x >= 30000000 || z < -30000000 || z >= 30000000) return -1;
         int cached = BlockCache.state((VWorld) world, x, y, z);
         if (cached >= 0) {
@@ -169,9 +182,9 @@ public final class NativeAccess {
         if (y < world.getMinHeight() || y >= world.getMaxHeight()) return -1;
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        int status = HybridBlocks.get(Ctx.current(), world(s, world), s.pos(x, y, z), out);
+        int status = SoulBlocks.get(Ctx.current(), world(s, world), s.pos(x, y, z), out);
         if (notLoaded(status) && loadChunk(((VWorld) world).id, x >> 4, z >> 4)) {
-            status = HybridBlocks.get(Ctx.current(), world(s, world), s.pos(x, y, z), out);
+            status = SoulBlocks.get(Ctx.current(), world(s, world), s.pos(x, y, z), out);
         }
         if (notLoaded(status)) {
             throw new IllegalStateException("Chunk unavailable for block read at " + x + ", " + y + ", " + z);
@@ -194,30 +207,31 @@ public final class NativeAccess {
     }
 
     private static boolean setState(World world, int x, int y, int z, int state, boolean physics, int bits) {
-        if (physics && !preparePhysics((VWorld) world, x, z)) return false;
+        int load = physics ? preparePhysics((VWorld) world, x, z) : 0;
         var s = Native.scratch();
         MemorySegment changed = s.alloc(4);
-        int status = HybridBlocks.set(
+        int status = SoulBlocks.set(
                 Ctx.current(),
                 world(s, world),
                 s.pos(x, y, z),
                 state,
-                (physics ? HybridBlocks.set_mode.UPDATE : HybridBlocks.set_mode.NO_PHYSICS) | bits,
+                (physics ? SoulBlocks.set_mode.UPDATE : SoulBlocks.set_mode.NO_PHYSICS) | bits | load,
                 changed);
-        if (notLoaded(status) || status == HybridCore.status.WRONG_OWNER) return false;
+        if (notLoaded(status) || status == SoulCore.status.WRONG_OWNER) return false;
         Ctx.check(status, "block write");
         return changed.get(JAVA_INT, 0) != 0 || state(world, x, y, z) == state;
     }
 
     /** Replaces a block now without dropping container contents. Only an actual change succeeds. */
     public static boolean replaceState(World world, int x, int y, int z, int state, boolean physics) {
-        if (physics && !preparePhysics((VWorld) world, x, z)) return false;
+        int load = physics ? preparePhysics((VWorld) world, x, z) : 0;
         var s = Native.scratch();
         MemorySegment changed = s.alloc(4);
-        int mode = (physics ? HybridBlocks.set_mode.UPDATE : HybridBlocks.set_mode.NO_PHYSICS)
-                | NativeProps.skipBlockEntityDrops();
-        int status = HybridBlocks.set(Ctx.current(), world(s, world), s.pos(x, y, z), state, mode, changed);
-        if (notLoaded(status) || status == HybridCore.status.WRONG_OWNER) {
+        int mode = (physics ? SoulBlocks.set_mode.UPDATE : SoulBlocks.set_mode.NO_PHYSICS)
+                | NativeProps.skipBlockEntityDrops()
+                | load;
+        int status = SoulBlocks.set(Ctx.current(), world(s, world), s.pos(x, y, z), state, mode, changed);
+        if (notLoaded(status) || status == SoulCore.status.WRONG_OWNER) {
             return false;
         }
         Ctx.check(status, "block replacement");
@@ -238,7 +252,7 @@ public final class NativeAccess {
             return null;
         }
         Native.scratch();
-        String name = Native.readString(buf -> HybridBlocks.state_text(Native.plugin, state, buf));
+        String name = Native.readString(buf -> SoulBlocks.state_text(Native.plugin, state, buf));
         if (name == null) {
             return null;
         }
@@ -253,7 +267,7 @@ public final class NativeAccess {
     public static int stateId(String name) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        if (HybridBlocks.parse_state(Native.plugin, s.str(name), out) != HybridCore.status.OK) {
+        if (SoulBlocks.parse_state(Native.plugin, s.str(name), out) != SoulCore.status.OK) {
             return -1;
         }
         return out.get(JAVA_INT, 0);
@@ -261,20 +275,20 @@ public final class NativeAccess {
 
     /**
      * A block type's states: {@code {default state, first state, state count, flags}} (flags from
-     * {@code HybridData.block_type_flag}); null for an unknown block. A type's states have consecutive ids.
+     * {@code SoulData.block_type_flag}); null for an unknown block. A type's states have consecutive ids.
      */
     public static int[] blockType(String key) {
         MemorySegment info = blockTypeInfo(key);
         if (info == null) {
             return null;
         }
-        int def = info.get(JAVA_INT, HybridData.BlockTypeInfo.default_state);
-        int count = info.get(JAVA_INT, HybridData.BlockTypeInfo.state_count);
-        int flags = info.get(JAVA_INT, HybridData.BlockTypeInfo.flags);
-        if (Integer.toUnsignedLong(info.get(JAVA_INT, HybridData.BlockTypeInfo.size))
-                >= HybridData.BlockTypeInfo.first_state + 4) {
+        int def = info.get(JAVA_INT, SoulData.BlockTypeInfo.default_state);
+        int count = info.get(JAVA_INT, SoulData.BlockTypeInfo.state_count);
+        int flags = info.get(JAVA_INT, SoulData.BlockTypeInfo.flags);
+        if (Integer.toUnsignedLong(info.get(JAVA_INT, SoulData.BlockTypeInfo.size))
+                >= SoulData.BlockTypeInfo.first_state + 4) {
             // data 1.8: the server says where the states start.
-            return new int[] {def, info.get(JAVA_INT, HybridData.BlockTypeInfo.first_state), count, flags};
+            return new int[] {def, info.get(JAVA_INT, SoulData.BlockTypeInfo.first_state), count, flags};
         }
         int first = def;
         String prefix = key + "[";
@@ -316,20 +330,20 @@ public final class NativeAccess {
             return null;
         }
         var s = Native.scratch();
-        MemorySegment info = s.alloc(HybridData.EntityTypeInfo.SIZE);
-        info.set(JAVA_INT, HybridData.EntityTypeInfo.size, (int) HybridData.EntityTypeInfo.SIZE);
-        if (HybridData.entity_type(Native.plugin, key, info) != HybridCore.status.OK) {
+        MemorySegment info = s.alloc(SoulData.EntityTypeInfo.SIZE);
+        info.set(JAVA_INT, SoulData.EntityTypeInfo.size, (int) SoulData.EntityTypeInfo.SIZE);
+        if (SoulData.entity_type(Native.plugin, key, info) != SoulCore.status.OK) {
             return null;
         }
-        return switch (info.get(JAVA_INT, HybridData.EntityTypeInfo.category)) {
-            case HybridData.mob_category.MONSTER -> org.bukkit.entity.SpawnCategory.MONSTER;
-            case HybridData.mob_category.CREATURE -> org.bukkit.entity.SpawnCategory.ANIMAL;
-            case HybridData.mob_category.AMBIENT -> org.bukkit.entity.SpawnCategory.AMBIENT;
-            case HybridData.mob_category.AXOLOTLS -> org.bukkit.entity.SpawnCategory.AXOLOTL;
-            case HybridData.mob_category.UNDERGROUND_WATER_CREATURE ->
+        return switch (info.get(JAVA_INT, SoulData.EntityTypeInfo.category)) {
+            case SoulData.mob_category.MONSTER -> org.bukkit.entity.SpawnCategory.MONSTER;
+            case SoulData.mob_category.CREATURE -> org.bukkit.entity.SpawnCategory.ANIMAL;
+            case SoulData.mob_category.AMBIENT -> org.bukkit.entity.SpawnCategory.AMBIENT;
+            case SoulData.mob_category.AXOLOTLS -> org.bukkit.entity.SpawnCategory.AXOLOTL;
+            case SoulData.mob_category.UNDERGROUND_WATER_CREATURE ->
                 org.bukkit.entity.SpawnCategory.WATER_UNDERGROUND_CREATURE;
-            case HybridData.mob_category.WATER_CREATURE -> org.bukkit.entity.SpawnCategory.WATER_ANIMAL;
-            case HybridData.mob_category.WATER_AMBIENT -> org.bukkit.entity.SpawnCategory.WATER_AMBIENT;
+            case SoulData.mob_category.WATER_CREATURE -> org.bukkit.entity.SpawnCategory.WATER_ANIMAL;
+            case SoulData.mob_category.WATER_AMBIENT -> org.bukkit.entity.SpawnCategory.WATER_AMBIENT;
             default -> org.bukkit.entity.SpawnCategory.MISC;
         };
     }
@@ -341,9 +355,9 @@ public final class NativeAccess {
             return null;
         }
         var s = Native.scratch();
-        MemorySegment info = s.alloc(HybridData.BlockTypeInfo.SIZE);
-        info.set(JAVA_INT, HybridData.BlockTypeInfo.size, (int) HybridData.BlockTypeInfo.SIZE);
-        return HybridData.block_type(Native.plugin, block, info) == HybridCore.status.OK ? info : null;
+        MemorySegment info = s.alloc(SoulData.BlockTypeInfo.SIZE);
+        info.set(JAVA_INT, SoulData.BlockTypeInfo.size, (int) SoulData.BlockTypeInfo.SIZE);
+        return SoulData.block_type(Native.plugin, block, info) == SoulCore.status.OK ? info : null;
     }
 
     /** A block type's numbers: {@code {hardness, blast resistance, friction}}; null for an unknown block. */
@@ -353,9 +367,9 @@ public final class NativeAccess {
             return null;
         }
         return new float[] {
-            info.get(JAVA_FLOAT, HybridData.BlockTypeInfo.hardness),
-            info.get(JAVA_FLOAT, HybridData.BlockTypeInfo.blast_resistance),
-            info.get(JAVA_FLOAT, HybridData.BlockTypeInfo.friction)
+            info.get(JAVA_FLOAT, SoulData.BlockTypeInfo.hardness),
+            info.get(JAVA_FLOAT, SoulData.BlockTypeInfo.blast_resistance),
+            info.get(JAVA_FLOAT, SoulData.BlockTypeInfo.friction)
         };
     }
 
@@ -363,7 +377,7 @@ public final class NativeAccess {
     public static long chunkCapture(World world, int x, int z) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        Ctx.check(HybridChunks.capture(Ctx.current(), world(s, world), x, z, out), "Chunk capture");
+        Ctx.check(SoulChunks.capture(Ctx.current(), world(s, world), x, z, out), "Chunk capture");
         long handle = out.get(JAVA_LONG, 0);
         if (handle == 0) throw new IllegalStateException("Missing chunk capture");
         return handle;
@@ -374,8 +388,8 @@ public final class NativeAccess {
         if (handle == 0) throw new IllegalArgumentException("Invalid chunk capture");
         var s = Native.scratch();
         MemorySegment sink = Native.sink(s);
-        int status = HybridChunks.capture_nbt(Native.plugin, handle, sink);
-        if (status == HybridCore.status.NOT_FOUND) return null;
+        int status = SoulChunks.capture_nbt(Native.plugin, handle, sink);
+        if (status == SoulCore.status.NOT_FOUND) return null;
         Ctx.check(status, "Chunk capture NBT");
         byte[] bytes = Native.sunkBytes();
         if (bytes.length == 0) throw new IllegalStateException("Empty chunk capture");
@@ -390,8 +404,8 @@ public final class NativeAccess {
         var s = Native.scratch();
         int[] status = new int[1];
         String nbt = Native.readString(
-                buf -> status[0] = HybridBlocks.entity_nbt(Ctx.current(), world(s, world), s.pos(x, y, z), buf));
-        if (status[0] != HybridCore.status.NOT_FOUND) {
+                buf -> status[0] = SoulBlocks.entity_nbt(Ctx.current(), world(s, world), s.pos(x, y, z), buf));
+        if (status[0] != SoulCore.status.NOT_FOUND) {
             Ctx.check(status[0], "block entity read");
         }
         return nbt;
@@ -399,7 +413,7 @@ public final class NativeAccess {
 
     /** Merges SNBT into the block entity at a position ({@code /data merge block}); false without one. */
     public static boolean mergeBlockEntity(World world, int x, int y, int z, String snbt) {
-        return mergeBlockEntityNow(world, x, y, z, snbt) == HybridCore.status.OK;
+        return mergeBlockEntityNow(world, x, y, z, snbt) == SoulCore.status.OK;
     }
 
     /** The block entity at a position as binary NBT (a named root compound), null without one. */
@@ -446,12 +460,12 @@ public final class NativeAccess {
         if (status == NativeBatch.MISSING) {
             return mergeBlockEntity(world, x, y, z, Snbt.write(data));
         }
-        return status == HybridCore.status.OK;
+        return status == SoulCore.status.OK;
     }
 
     private static int mergeBlockEntityNow(World world, int x, int y, int z, String snbt) {
         var s = Native.scratch();
-        return HybridBlocks.merge_entity_nbt(Ctx.current(), world(s, world), s.pos(x, y, z), s.str(snbt));
+        return SoulBlocks.merge_entity_nbt(Ctx.current(), world(s, world), s.pos(x, y, z), s.str(snbt));
     }
 
     /** The biome at a position, e.g. {@code minecraft:plains}. */
@@ -466,7 +480,7 @@ public final class NativeAccess {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        int status = HybridBlocks.biome(Ctx.current(), world(s, world), s.pos(x, y, z), out);
+        int status = SoulBlocks.biome(Ctx.current(), world(s, world), s.pos(x, y, z), out);
         Ctx.check(status, "Block.getBiome");
         String name = Api.keyName(out.get(JAVA_INT, 0));
         if (name == null) throw new IllegalStateException("Block.getBiome: unknown biome key");
@@ -486,19 +500,19 @@ public final class NativeAccess {
         if (x0 == x1 && z0 == z1 && !owner.isChunkLoaded(x0 >> 4, z0 >> 4) && !loadChunk(owner.id, x0 >> 4, z0 >> 4)) {
             return false;
         }
-        return setBiomeNow(world, x0, y0, z0, x1, y1, z1, key) == HybridCore.status.OK;
+        return setBiomeNow(world, x0, y0, z0, x1, y1, z1, key) == SoulCore.status.OK;
     }
 
     private static int setBiomeNow(World world, int x0, int y0, int z0, int x1, int y1, int z1, int key) {
         var s = Native.scratch();
-        MemorySegment box = s.alloc(HybridCore.BlockBox.SIZE);
-        box.set(JAVA_INT, HybridCore.BlockBox.min + HybridCore.BlockPos.x, Math.min(x0, x1));
-        box.set(JAVA_INT, HybridCore.BlockBox.min + HybridCore.BlockPos.y, Math.min(y0, y1));
-        box.set(JAVA_INT, HybridCore.BlockBox.min + HybridCore.BlockPos.z, Math.min(z0, z1));
-        box.set(JAVA_INT, HybridCore.BlockBox.max + HybridCore.BlockPos.x, Math.max(x0, x1));
-        box.set(JAVA_INT, HybridCore.BlockBox.max + HybridCore.BlockPos.y, Math.max(y0, y1));
-        box.set(JAVA_INT, HybridCore.BlockBox.max + HybridCore.BlockPos.z, Math.max(z0, z1));
-        return HybridBlocks.set_biome(Ctx.current(), world(s, world), box, key);
+        MemorySegment box = s.alloc(SoulCore.BlockBox.SIZE);
+        box.set(JAVA_INT, SoulCore.BlockBox.min + SoulCore.BlockPos.x, Math.min(x0, x1));
+        box.set(JAVA_INT, SoulCore.BlockBox.min + SoulCore.BlockPos.y, Math.min(y0, y1));
+        box.set(JAVA_INT, SoulCore.BlockBox.min + SoulCore.BlockPos.z, Math.min(z0, z1));
+        box.set(JAVA_INT, SoulCore.BlockBox.max + SoulCore.BlockPos.x, Math.max(x0, x1));
+        box.set(JAVA_INT, SoulCore.BlockBox.max + SoulCore.BlockPos.y, Math.max(y0, y1));
+        box.set(JAVA_INT, SoulCore.BlockBox.max + SoulCore.BlockPos.z, Math.max(z0, z1));
+        return SoulBlocks.set_biome(Ctx.current(), world(s, world), box, key);
     }
 
     /** An entity's data as SNBT ({@code /data get entity}). */
@@ -520,7 +534,7 @@ public final class NativeAccess {
         var s = Native.scratch();
         int[] status = new int[1];
         String data = Native.readString(
-                buf -> status[0] = HybridEntities.nbt(Ctx.current(), s.uuid(entity.getUniqueId()), buf));
+                buf -> status[0] = SoulEntities.nbt(Ctx.current(), s.uuid(entity.getUniqueId()), buf));
         Ctx.check(status[0], "Entity data");
         return data;
     }
@@ -544,7 +558,7 @@ public final class NativeAccess {
                 WorldEvents.PLUGIN_SPAWN.remove();
             }
         }
-        if (spawned.status() == HybridCore.status.OK) {
+        if (spawned.status() == SoulCore.status.OK) {
             return VEntity.create((VWorld) world, spawned.uuid());
         }
         return null;
@@ -568,17 +582,17 @@ public final class NativeAccess {
 
     private static Spawned spawnNow(World world, int kind, double x, double y, double z, String snbt) {
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(HybridEntities.SpawnSpec.SIZE);
+        MemorySegment spec = s.alloc(SoulEntities.SpawnSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, HybridEntities.SpawnSpec.size, (int) HybridEntities.SpawnSpec.SIZE);
-        spec.set(JAVA_INT, HybridEntities.SpawnSpec.kind, kind);
-        spec.set(JAVA_DOUBLE, HybridEntities.SpawnSpec.pos + HybridCore.Vec3.x, x);
-        spec.set(JAVA_DOUBLE, HybridEntities.SpawnSpec.pos + HybridCore.Vec3.y, y);
-        spec.set(JAVA_DOUBLE, HybridEntities.SpawnSpec.pos + HybridCore.Vec3.z, z);
-        MemorySegment.copy(s.str(snbt == null ? "" : snbt), 0, spec, HybridEntities.SpawnSpec.nbt, HybridCore.Str.SIZE);
-        MemorySegment out = s.alloc(HybridCore.Uuid.SIZE);
-        int status = HybridEntities.spawn(Ctx.current(), world(s, world), spec, out);
-        return new Spawned(status, status == HybridCore.status.OK ? Native.uuid(out) : null);
+        spec.set(JAVA_INT, SoulEntities.SpawnSpec.size, (int) SoulEntities.SpawnSpec.SIZE);
+        spec.set(JAVA_INT, SoulEntities.SpawnSpec.kind, kind);
+        spec.set(JAVA_DOUBLE, SoulEntities.SpawnSpec.pos + SoulCore.Vec3.x, x);
+        spec.set(JAVA_DOUBLE, SoulEntities.SpawnSpec.pos + SoulCore.Vec3.y, y);
+        spec.set(JAVA_DOUBLE, SoulEntities.SpawnSpec.pos + SoulCore.Vec3.z, z);
+        MemorySegment.copy(s.str(snbt == null ? "" : snbt), 0, spec, SoulEntities.SpawnSpec.nbt, SoulCore.Str.SIZE);
+        MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
+        int status = SoulEntities.spawn(Ctx.current(), world(s, world), spec, out);
+        return new Spawned(status, status == SoulCore.status.OK ? Native.uuid(out) : null);
     }
 
     /**

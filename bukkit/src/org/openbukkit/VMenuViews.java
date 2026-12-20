@@ -36,10 +36,10 @@ import org.bukkit.inventory.view.LoomView;
 import org.bukkit.inventory.view.MerchantView;
 import org.bukkit.inventory.view.StonecutterView;
 import org.bukkit.potion.PotionEffectType;
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridData;
-import org.openbukkit.abi.HybridEvents;
-import org.openbukkit.abi.HybridInventories;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulData;
+import org.openbukkit.abi.SoulEvents;
+import org.openbukkit.abi.SoulInventories;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -85,7 +85,7 @@ final class VMenuViews {
     static int data(VPlayer p, int index) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(HybridInventories.menu_data(Ctx.current(), s.uuid(p.getUniqueId()), index, out), "InventoryView data");
+        Ctx.check(SoulInventories.menu_data(Ctx.current(), s.uuid(p.getUniqueId()), index, out), "InventoryView data");
         return out.get(JAVA_INT, 0);
     }
 
@@ -94,7 +94,7 @@ final class VMenuViews {
         Runnable send = () -> {
             var s = Native.scratch();
             Ctx.check(
-                    HybridInventories.set_menu_data(Ctx.current(), s.uuid(p.getUniqueId()), index, value),
+                    SoulInventories.set_menu_data(Ctx.current(), s.uuid(p.getUniqueId()), index, value),
                     "InventoryView data");
         };
         if (Events.inMenuEvent) {
@@ -108,13 +108,13 @@ final class VMenuViews {
         }
     }
 
-    private static final Map<String, List<String>> REGISTRY_IDS = new ConcurrentHashMap<>();
+    static final Map<String, List<String>> REGISTRY_IDS = new ConcurrentHashMap<>();
 
     /** The entries of a registry in id order (the numeric ids menus show). */
     static List<String> registryIds(String registry) {
         return REGISTRY_IDS.computeIfAbsent(registry, r -> {
             var s = Native.scratch();
-            List<String> l = Native.strings(sink -> HybridData.registry_entries(Native.plugin, s.str(r), sink));
+            List<String> l = Native.strings(sink -> SoulData.registry_entries(Native.plugin, s.str(r), sink));
             return l == null ? List.of() : List.copyOf(l);
         });
     }
@@ -163,8 +163,8 @@ final class VMenuViews {
                 else {
                     var s = Native.scratch();
                     var out = s.alloc(4);
-                    if (HybridInventories.menu_data(Ctx.current(), s.uuid(player.getUniqueId()), i, out)
-                            == HybridCore.status.OK) machine[i] = out.get(JAVA_INT, 0);
+                    if (SoulInventories.menu_data(Ctx.current(), s.uuid(player.getUniqueId()), i, out)
+                            == SoulCore.status.OK) machine[i] = out.get(JAVA_INT, 0);
                 }
             }
         }
@@ -208,26 +208,26 @@ final class VMenuViews {
         @Override
         public String getRenameText() {
             if (event != null) {
-                String name = Events.str(event, HybridEvents.AnvilPrepareEvent.name);
+                String name = Events.str(event, SoulEvents.AnvilPrepareEvent.name);
                 return name.isEmpty() ? null : name;
             }
             var s = Native.scratch();
             int[] status = new int[1];
             String text = Native.readString(
-                    buf -> status[0] = HybridInventories.anvil_text(Ctx.current(), s.uuid(player.getUniqueId()), buf));
+                    buf -> status[0] = SoulInventories.anvil_text(Ctx.current(), s.uuid(player.getUniqueId()), buf));
             Ctx.check(status[0], "AnvilView.getRenameText");
             return text == null || text.isEmpty() ? null : text;
         }
 
         @Override
         public int getRepairCost() {
-            return event != null ? event.get(JAVA_INT, HybridEvents.AnvilPrepareEvent.cost) : data(0);
+            return event != null ? event.get(JAVA_INT, SoulEvents.AnvilPrepareEvent.cost) : data(0);
         }
 
         @Override
         public void setRepairCost(int cost) {
             if (event != null) {
-                event.set(JAVA_INT, HybridEvents.AnvilPrepareEvent.cost, cost);
+                event.set(JAVA_INT, SoulEvents.AnvilPrepareEvent.cost, cost);
             } else {
                 setData(0, cost);
             }
@@ -239,11 +239,11 @@ final class VMenuViews {
                 return;
             }
             var s = Native.scratch();
-            MemorySegment out = s.alloc(HybridInventories.AnvilState.SIZE);
-            Ctx.check(HybridInventories.anvil(Ctx.current(), s.uuid(player.getUniqueId()), out), "AnvilView");
-            itemCountCost = out.get(JAVA_INT, HybridInventories.AnvilState.repair_item_count_cost);
-            maximumCost = out.get(JAVA_INT, HybridInventories.AnvilState.maximum_repair_cost);
-            bypass = out.get(JAVA_INT, HybridInventories.AnvilState.bypass_enchantment_level_restriction) != 0;
+            MemorySegment out = s.alloc(SoulInventories.AnvilState.SIZE);
+            Ctx.check(SoulInventories.anvil(Ctx.current(), s.uuid(player.getUniqueId()), out), "AnvilView");
+            itemCountCost = out.get(JAVA_INT, SoulInventories.AnvilState.repair_item_count_cost);
+            maximumCost = out.get(JAVA_INT, SoulInventories.AnvilState.maximum_repair_cost);
+            bypass = out.get(JAVA_INT, SoulInventories.AnvilState.bypass_enchantment_level_restriction) != 0;
         }
 
         private void write() {
@@ -252,12 +252,12 @@ final class VMenuViews {
             boolean b = bypass;
             Runnable send = () -> {
                 var s = Native.scratch();
-                MemorySegment rec = s.alloc(HybridInventories.AnvilState.SIZE);
-                rec.set(JAVA_INT, HybridInventories.AnvilState.size, (int) HybridInventories.AnvilState.SIZE);
-                rec.set(JAVA_INT, HybridInventories.AnvilState.repair_item_count_cost, count);
-                rec.set(JAVA_INT, HybridInventories.AnvilState.maximum_repair_cost, max);
-                rec.set(JAVA_INT, HybridInventories.AnvilState.bypass_enchantment_level_restriction, b ? 1 : 0);
-                Ctx.check(HybridInventories.set_anvil(Ctx.current(), s.uuid(player.getUniqueId()), rec), "AnvilView");
+                MemorySegment rec = s.alloc(SoulInventories.AnvilState.SIZE);
+                rec.set(JAVA_INT, SoulInventories.AnvilState.size, (int) SoulInventories.AnvilState.SIZE);
+                rec.set(JAVA_INT, SoulInventories.AnvilState.repair_item_count_cost, count);
+                rec.set(JAVA_INT, SoulInventories.AnvilState.maximum_repair_cost, max);
+                rec.set(JAVA_INT, SoulInventories.AnvilState.bypass_enchantment_level_restriction, b ? 1 : 0);
+                Ctx.check(SoulInventories.set_anvil(Ctx.current(), s.uuid(player.getUniqueId()), rec), "AnvilView");
             };
             if (event != null || Events.inMenuEvent) {
                 Layer.server.scheduler.onWorld(player.worldId(), send);
@@ -681,6 +681,19 @@ final class VMenuViews {
         @Override
         public Merchant getMerchant() {
             return merchant;
+        }
+
+        /** Sends the merchant's recipes as they are now to the open menu; nothing once it is closed. */
+        @Override
+        public void updateRecipes() {
+            if (player.openView != this || merchant == null) {
+                return;
+            }
+            List<org.bukkit.inventory.MerchantRecipe> recipes =
+                    merchant instanceof VMerchant m ? m.current() : merchant.getRecipes();
+            Ctx.check(
+                    NativeBatch.setOffers(NativeBatch.Holder.menu(player.getUniqueId()), recipes),
+                    "MerchantView.updateRecipes");
         }
     }
 

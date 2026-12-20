@@ -16,7 +16,6 @@ import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
@@ -92,9 +91,6 @@ final class PaperBootstrap {
      */
     static ClassLoader libraries(File jar, PluginDescriptionFile description, File data, String loaderClass)
             throws Exception {
-        String key = jar.length() + ":" + jar.lastModified() + ":" + loaderClass;
-        Path cacheFile = libraryCacheFile(description.getName());
-        List<Path> cached = readLibraryCache(cacheFile, key);
         Context context = context(jar, description, data);
         List<Path> paths = new ArrayList<>();
         try (URLClassLoader own = new LoaderClassLoader(
@@ -106,7 +102,6 @@ final class PaperBootstrap {
                     .getDeclaredConstructor()
                     .newInstance();
             List<ClassPathLibrary> wanted = new ArrayList<>();
-            // Always run loader.classloader(...) so plugin side effects (e.g. System.setProperty) execute.
             loader.classloader(new PluginClasspathBuilder() {
                 @Override
                 public PluginClasspathBuilder addLibrary(ClassPathLibrary library) {
@@ -119,13 +114,14 @@ final class PaperBootstrap {
                     return context;
                 }
             });
+            List<Path> cached = readCachedLibraries(jar, description);
             if (cached != null) {
                 paths.addAll(cached);
             } else {
                 for (ClassPathLibrary library : wanted) {
                     library.register(paths::add);
                 }
-                writeLibraryCache(cacheFile, key, paths);
+                writeCachedLibraries(jar, description, paths);
             }
         }
         if (paths.isEmpty()) {
@@ -138,57 +134,44 @@ final class PaperBootstrap {
         return new LoaderClassLoader(description.getName() + "-libraries", urls, PaperBootstrap.class.getClassLoader());
     }
 
-    private static Path libraryCacheFile(String pluginName) {
-        String dir = System.getProperty("openbukkit.jvm.dir");
-        if (dir == null || dir.isEmpty()) {
-            return null;
-        }
-        String safe = pluginName.replaceAll("[^A-Za-z0-9._-]", "_");
-        return Path.of(dir, "cache", "paper-libraries", safe + ".cache");
+    private static Path libraryCacheFile(File jar, PluginDescriptionFile description) {
+        String key = description.getName() + "-" + jar.length() + "-" + jar.lastModified() + ".txt";
+        return Path.of("libraries", ".cache", "paper-libs", key);
     }
 
-    private static List<Path> readLibraryCache(Path cacheFile, String expectedKey) {
-        if (cacheFile == null || !Files.isRegularFile(cacheFile)) {
-            return null;
-        }
+    private static List<Path> readCachedLibraries(File jar, PluginDescriptionFile description) {
         try {
-            List<String> lines = Files.readAllLines(cacheFile, StandardCharsets.UTF_8);
-            if (lines.isEmpty() || !expectedKey.equals(lines.getFirst())) {
+            Path cache = libraryCacheFile(jar, description);
+            if (!Files.isRegularFile(cache)) {
                 return null;
             }
-            List<Path> paths = new ArrayList<>(Math.max(0, lines.size() - 1));
-            for (int i = 1; i < lines.size(); i++) {
-                String line = lines.get(i);
-                if (line.isEmpty()) {
-                    continue;
-                }
+            List<String> lines = Files.readAllLines(cache, StandardCharsets.UTF_8);
+            List<Path> resolved = new ArrayList<>(lines.size());
+            for (String line : lines) {
+                if (line.isBlank()) continue;
                 Path p = Path.of(line);
                 if (!Files.isRegularFile(p)) {
                     return null;
                 }
-                paths.add(p);
+                resolved.add(p);
             }
-            return paths;
-        } catch (Exception e) {
+            return resolved;
+        } catch (Exception ignored) {
             return null;
         }
     }
 
-    private static void writeLibraryCache(Path cacheFile, String key, List<Path> paths) {
-        if (cacheFile == null) {
-            return;
-        }
+    private static void writeCachedLibraries(File jar, PluginDescriptionFile description, List<Path> paths) {
         try {
-            Files.createDirectories(cacheFile.getParent());
-            StringBuilder sb = new StringBuilder(key).append('\n');
+            Path cache = libraryCacheFile(jar, description);
+            Files.createDirectories(cache.getParent());
+            List<String> lines = new ArrayList<>(paths.size());
             for (Path p : paths) {
-                sb.append(p.toAbsolutePath().normalize()).append('\n');
+                lines.add(p.toAbsolutePath().toString());
             }
-            Path tmp = cacheFile.resolveSibling(cacheFile.getFileName() + ".tmp");
-            Files.writeString(tmp, sb.toString(), StandardCharsets.UTF_8);
-            Files.move(tmp, cacheFile, StandardCopyOption.REPLACE_EXISTING);
+            Files.write(cache, lines, StandardCharsets.UTF_8);
         } catch (Exception ignored) {
-            // Non-fatal: next boot will simply resolve again.
+            // Cache write is best-effort.
         }
     }
 

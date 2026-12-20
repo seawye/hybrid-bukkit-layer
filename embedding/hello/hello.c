@@ -12,57 +12,57 @@
 #define HELLO_EXPORT __attribute__((visibility("default")))
 #endif
 
-static const HybridHostRoot *root;
-static HybridPluginId self;
+static const SoulHostRoot *root;
+static SoulPluginId self;
 
-static HybridStr str(const char *s) {
-    HybridStr out = {(const uint8_t *)s, strlen(s)};
+static SoulStr str(const char *s) {
+    SoulStr out = {(const uint8_t *)s, strlen(s)};
     return out;
 }
 
-static void say(const char *message) { root->log(self, HYBRID_LOG_LEVEL_INFO, str(message)); }
+static void say(const char *message) { root->log(self, SOUL_LOG_LEVEL_INFO, str(message)); }
 
-static HybridStatus load(const HybridHostRoot *host, HybridPluginId plugin) {
+static SoulStatus load(const SoulHostRoot *host, SoulPluginId plugin) {
     root = host;
     self = plugin;
     say("hello from load");
-    const HybridLifecycle *life = root->interface(plugin, str(HYBRID_LIFECYCLE_NAME), HYBRID_LIFECYCLE_MAJOR, 0, NULL);
+    const SoulLifecycle *life = root->interface(plugin, str(SOUL_LIFECYCLE_NAME), SOUL_LIFECYCLE_MAJOR, 0, NULL);
     if (life == NULL) {
         say("the host has no hybrid.lifecycle");
-        return HYBRID_STATUS_ERROR;
+        return SOUL_STATUS_ERROR;
     }
     char dir[256];
-    HybridStrBuf out = {(uint8_t *)dir, sizeof dir - 1, 0};
-    if (life->data_dir(plugin, &out) != HYBRID_STATUS_OK || out.len > out.cap) {
+    SoulStrBuf out = {(uint8_t *)dir, sizeof dir - 1, 0};
+    if (life->data_dir(plugin, &out) != SOUL_STATUS_OK || out.len > out.cap) {
         say("no data folder");
-        return HYBRID_STATUS_ERROR;
+        return SOUL_STATUS_ERROR;
     }
     char line[300] = "data folder: ";
     dir[out.len] = 0;
     strncat(line, dir, sizeof line - strlen(line) - 1);
     say(line);
-    return HYBRID_STATUS_OK;
+    return SOUL_STATUS_OK;
 }
 
-static HybridStatus enable(HybridContext *ctx) {
+static SoulStatus enable(SoulContext *ctx) {
     (void)ctx;
     say("enabled");
-    return HYBRID_STATUS_OK;
+    return SOUL_STATUS_OK;
 }
 
-static HybridStatus disable(HybridContext *ctx) {
+static SoulStatus disable(SoulContext *ctx) {
     (void)ctx;
     say("disabled");
-    return HYBRID_STATUS_OK;
+    return SOUL_STATUS_OK;
 }
 
-static HybridPluginInfo info;
+static SoulPluginInfo info;
 
-HELLO_EXPORT const HybridPluginInfo *hybrid_plugin_abi(void) {
+HELLO_EXPORT const SoulPluginInfo *hybrid_plugin_abi(void) {
     info.size = sizeof info;
     info.abi_major = 1;
     info.abi_minor = 0;
-    info.panic_strategy = HYBRID_PANIC_STRATEGY_UNWIND;
+    info.panic_strategy = SOUL_PANIC_STRATEGY_UNWIND;
     info.sdk_version = str("hello-c");
     info.target = str("native");
     info.load = load;

@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package org.openbukkit;
 
+import static java.lang.foreign.ValueLayout.ADDRESS;
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
+import static java.lang.foreign.ValueLayout.JAVA_LONG;
 
 import java.lang.foreign.MemorySegment;
 import java.util.LinkedHashMap;
@@ -19,8 +22,8 @@ import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridPlayers;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulPlayers;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -34,6 +37,24 @@ final class VParticles {
     private static final double RANGE = 32;
 
     private static final double FORCED_RANGE = 512;
+
+    /** The UTF-8 keys of the particles without data, as {@link #text} gives them, once checked. */
+    private static final java.util.concurrent.atomic.AtomicReferenceArray<byte[]> KEYS =
+            new java.util.concurrent.atomic.AtomicReferenceArray<>(Particle.values().length);
+
+    /** {@link #text} as UTF-8; a particle without data reuses its key. */
+    private static byte[] textBytes(Particle particle, Object data) {
+        byte[] key = data == null ? KEYS.get(particle.ordinal()) : null;
+        if (key != null) {
+            return key;
+        }
+        byte[] bytes = text(particle, data).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        if (data == null) {
+            // text accepted no data: the particle takes none, its text is its key
+            KEYS.set(particle.ordinal(), bytes);
+        }
+        return bytes;
+    }
 
     /** A particle with its options as {@code /particle} takes it, e.g. {@code minecraft:dust{color:16711680,scale:1.0f}}. */
     static String text(Particle particle, Object data) {
@@ -132,14 +153,23 @@ final class VParticles {
             double dz,
             double speed,
             boolean force) {
-        var s = Native.scratch();
-        MemorySegment spec = spec(s, particle, x, y, z, count, dx, dy, dz, speed, force);
-        HybridPlayers.spawn_particle(Native.plugin, s.uuid(player), spec);
+        send(
+                player,
+                particle.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                x,
+                y,
+                z,
+                count,
+                dx,
+                dy,
+                dz,
+                speed,
+                force);
     }
 
-    private static MemorySegment spec(
-            Native.Scratch s,
-            String particle,
+    private static void send(
+            UUID player,
+            byte[] particle,
             double x,
             double y,
             double z,
@@ -149,18 +179,38 @@ final class VParticles {
             double dz,
             double speed,
             boolean force) {
-        MemorySegment spec = s.alloc(HybridPlayers.ParticleSpec.SIZE);
-        spec.set(JAVA_INT, HybridPlayers.ParticleSpec.size, (int) HybridPlayers.ParticleSpec.SIZE);
-        spec.asSlice(HybridPlayers.ParticleSpec.particle, HybridCore.Str.SIZE).copyFrom(s.str(particle));
-        spec.set(JAVA_DOUBLE, HybridPlayers.ParticleSpec.pos + HybridCore.Vec3.x, x);
-        spec.set(JAVA_DOUBLE, HybridPlayers.ParticleSpec.pos + HybridCore.Vec3.y, y);
-        spec.set(JAVA_DOUBLE, HybridPlayers.ParticleSpec.pos + HybridCore.Vec3.z, z);
-        spec.set(JAVA_DOUBLE, HybridPlayers.ParticleSpec.delta + HybridCore.Vec3.x, dx);
-        spec.set(JAVA_DOUBLE, HybridPlayers.ParticleSpec.delta + HybridCore.Vec3.y, dy);
-        spec.set(JAVA_DOUBLE, HybridPlayers.ParticleSpec.delta + HybridCore.Vec3.z, dz);
-        spec.set(JAVA_FLOAT, HybridPlayers.ParticleSpec.speed, (float) speed);
-        spec.set(JAVA_INT, HybridPlayers.ParticleSpec.count, count);
-        spec.set(JAVA_INT, HybridPlayers.ParticleSpec.force, force ? 1 : 0);
+        var s = Native.scratch();
+        MemorySegment spec = spec(s, particle, x, y, z, count, dx, dy, dz, speed, force);
+        SoulPlayers.spawn_particle(Native.plugin, s.uuid(player), spec);
+    }
+
+    private static MemorySegment spec(
+            Native.Scratch s,
+            byte[] particle,
+            double x,
+            double y,
+            double z,
+            int count,
+            double dx,
+            double dy,
+            double dz,
+            double speed,
+            boolean force) {
+        MemorySegment spec = s.alloc(SoulPlayers.ParticleSpec.SIZE);
+        spec.set(JAVA_INT, SoulPlayers.ParticleSpec.size, (int) SoulPlayers.ParticleSpec.SIZE);
+        MemorySegment text = s.alloc(Math.max(particle.length, 1));
+        MemorySegment.copy(particle, 0, text, JAVA_BYTE, 0, particle.length);
+        spec.set(ADDRESS, SoulPlayers.ParticleSpec.particle + SoulCore.Str.ptr, text);
+        spec.set(JAVA_LONG, SoulPlayers.ParticleSpec.particle + SoulCore.Str.len, particle.length);
+        spec.set(JAVA_DOUBLE, SoulPlayers.ParticleSpec.pos + SoulCore.Vec3.x, x);
+        spec.set(JAVA_DOUBLE, SoulPlayers.ParticleSpec.pos + SoulCore.Vec3.y, y);
+        spec.set(JAVA_DOUBLE, SoulPlayers.ParticleSpec.pos + SoulCore.Vec3.z, z);
+        spec.set(JAVA_DOUBLE, SoulPlayers.ParticleSpec.delta + SoulCore.Vec3.x, dx);
+        spec.set(JAVA_DOUBLE, SoulPlayers.ParticleSpec.delta + SoulCore.Vec3.y, dy);
+        spec.set(JAVA_DOUBLE, SoulPlayers.ParticleSpec.delta + SoulCore.Vec3.z, dz);
+        spec.set(JAVA_FLOAT, SoulPlayers.ParticleSpec.speed, (float) speed);
+        spec.set(JAVA_INT, SoulPlayers.ParticleSpec.count, count);
+        spec.set(JAVA_INT, SoulPlayers.ParticleSpec.force, force ? 1 : 0);
         return spec;
     }
 
@@ -191,7 +241,7 @@ final class VParticles {
             double speed,
             Object data,
             boolean force) {
-        String text = text(particle, data);
+        byte[] text = textBytes(particle, data);
         if (receivers == null
                 && source == null
                 && NativeBatch.particles(

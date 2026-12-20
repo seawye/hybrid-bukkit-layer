@@ -9,10 +9,10 @@ from openbukkit_host import Host, Plugin, write_text
 
 def main():
     host = Host(log=lambda plugin, level, message: print(f"[plugin {plugin}] {message}"))
-    life = host.table("HybridLifecycle", 1, 0)
+    life = host.table("SoulLifecycle", 1, 0)
     life.data_dir = host.callback(
-        "HybridLifecycle", "data_dir", lambda plugin, out: write_text(out, "plugins/hello/"), 1)
-    host.provide(c.HYBRID_LIFECYCLE_NAME, 1, life)
+        "SoulLifecycle", "data_dir", lambda plugin, out: write_text(out, "plugins/hello/"), 1)
+    host.provide(c.SOUL_LIFECYCLE_NAME, 1, life)
     plugin = Plugin.open(sys.argv[1])
     plugin.load(host, 1)
     plugin.enable()

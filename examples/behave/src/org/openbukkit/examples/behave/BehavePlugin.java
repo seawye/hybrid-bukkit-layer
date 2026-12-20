@@ -36,26 +36,60 @@ import org.bukkit.plugin.java.JavaPlugin;
  * {@code out.jsonl} of the data folder. Commands: {@code begin}, {@code end} (the events since
  * begin), {@code reset}, {@code state}, {@code eid <entity>}, {@code policy <event> <action>|clear},
  * {@code call <target> <method> [args]}, {@code seq <call>; <call>...} (in one tick), {@code api [target]}, {@code fuzz <seed> <n> [segment]},
- * {@code fuzzasync <seed> <n>}, {@code coverage}, {@code genworld <kind> <seed> <radius>} ({@link GenWorlds}). Players can run {@code /bcmd [args]}.
+ * {@code fuzzasync <seed> <n>}, {@code chain <seed> <n>} (random calls without a reset),
+ * {@code persist} (save and load back, then the state), {@code coverage}, {@code probe} (the calls {@link Probe} saw fail), {@code probe-paths} (Probe's console, scheduler and thread paths), {@code genworld <kind> <seed> <radius>} ({@link GenWorlds}). Players can run {@code /bcmd [args]}.
  */
 public final class BehavePlugin extends JavaPlugin {
     static BehavePlugin INSTANCE;
     Recorder recorder;
+    Probe probe = new Probe(this);
     Fixture fixture;
     Fuzz fuzz;
+
+    @Override
+    public void onLoad() {
+        probe.phase("onLoad");
+    }
 
     @Override
     public void onEnable() {
         INSTANCE = this;
         recorder = new Recorder(this);
         recorder.registerAll();
+        getServer()
+                .getMessenger()
+                .registerIncomingPluginChannel(
+                        this, Probe.CHANNEL, (channel, player, data) -> probe.pluginMessage(player));
         fixture = new Fixture(this);
         fuzz = new Fuzz(this, fixture);
+        probe.phase("onEnable");
+    }
+
+    /** The probe of the stop: its failures in probe-disable.json of the data folder (the harness reads it after the stop). */
+    @Override
+    public void onDisable() {
+        probe.begin();
+        probe.phase("onDisable");
+        try {
+            Path dir = getDataFolder().toPath();
+            Files.createDirectories(dir);
+            Files.writeString(dir.resolve("probe-disable.json"), json(probe.take()) + "\n", StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            getLogger().severe("cannot write probe-disable.json: " + e);
+        }
     }
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (command.getName().equals("bcmd")) {
+            if (args.length > 0 && args[0].equals("probe")) {
+                probe.command(
+                        sender instanceof org.bukkit.entity.Player
+                                ? "PlayerCommand"
+                                : sender instanceof org.bukkit.command.BlockCommandSender
+                                        ? "CommandBlock"
+                                        : "ConsoleCommand");
+            }
             sender.sendMessage(Component.text("bcmd " + String.join(" ", args)));
             return args.length == 0 || !args[0].equals("usage");
         }
@@ -82,6 +116,7 @@ public final class BehavePlugin extends JavaPlugin {
         return switch (cmd) {
             case "begin" -> {
                 recorder.take();
+                probe.begin();
                 fuzz.takeInside();
                 yield "ok";
             }
@@ -120,14 +155,21 @@ public final class BehavePlugin extends JavaPlugin {
             case "api" -> fuzz.battery(a.length > 0 ? a[0] : "");
             case "fuzz" ->
                 fuzz.random(Long.parseLong(a[0]), Integer.parseInt(a[1]), a.length > 2 ? Integer.parseInt(a[2]) : 25);
+            case "chain" -> fuzz.chain(Long.parseLong(a[0]), Integer.parseInt(a[1]));
+            case "persist" -> fixture.persist();
             case "coverage" -> coverage();
+            case "probe" -> probe.take();
+            case "probe-paths" -> {
+                probe.paths();
+                yield "ok";
+            }
             case "genworld" -> GenWorlds.run(a);
             default -> Map.of("error", "unknown command " + cmd);
         };
     }
 
     /** {@code call <target> <method> [args]}: one call with arguments parsed from the words. */
-    private Object call(String[] a) {
+    Object call(String[] a) {
         Object target = fixture.target(a[0]);
         Class<?> api = fixture.apiOf(a[0]);
         if (api == null) {
@@ -230,9 +272,11 @@ public final class BehavePlugin extends JavaPlugin {
         out.put("covered", covered.size());
         out.put("events_registered", recorder.registered.size());
         out.put("events_seen", new TreeSet<>(recorder.seen));
+        out.put("events_registered_names", new TreeSet<>(recorder.registered));
         List<String> uncovered = new ArrayList<>(all);
         uncovered.removeAll(covered);
         out.put("uncovered", uncovered);
+        out.put("keys", new TreeSet<>(Fuzz.KEYS));
         return out;
     }
 

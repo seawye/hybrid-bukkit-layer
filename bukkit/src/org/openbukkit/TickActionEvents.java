@@ -32,8 +32,8 @@ import org.bukkit.event.Event;
 import org.bukkit.event.entity.EntityInteractEvent;
 import org.bukkit.event.player.PlayerVelocityEvent;
 import org.bukkit.potion.PotionEffectType;
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridEvents;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEvents;
 
 /**
  * The actions of hybrid.events 1.16 → Paper events: the frequent ones of players' clients
@@ -44,38 +44,38 @@ final class TickActionEvents {
     private TickActionEvents() {}
 
     /** Events 2.22: its actions and their own kinds. */
-    static final int ENDERMAN_ATTACK_PLAYER = HybridEvents.gameplay_action.ENDERMAN_ATTACK_PLAYER;
+    static final int ENDERMAN_ATTACK_PLAYER = SoulEvents.gameplay_action.ENDERMAN_ATTACK_PLAYER;
 
-    static final int SPIN_ATTACK = HybridEvents.gameplay_action.SPIN_ATTACK;
-    static final int INSIDE_BLOCK = HybridEvents.gameplay_action.INSIDE_BLOCK;
-    static final int KIND_ENDERMAN_ATTACK_PLAYER = HybridEvents.event.ENDERMAN_ATTACK_PLAYER;
-    static final int KIND_ENTITY_INSIDE_BLOCK = HybridEvents.event.ENTITY_INSIDE_BLOCK;
+    static final int SPIN_ATTACK = SoulEvents.gameplay_action.SPIN_ATTACK;
+    static final int INSIDE_BLOCK = SoulEvents.gameplay_action.INSIDE_BLOCK;
+    static final int KIND_ENDERMAN_ATTACK_PLAYER = SoulEvents.event.ENDERMAN_ATTACK_PLAYER;
+    static final int KIND_ENTITY_INSIDE_BLOCK = SoulEvents.event.ENTITY_INSIDE_BLOCK;
     /** Events 2.23: the slime pathfinder events and the players' natural spawn radius. */
-    static final int SLIME_SWIM = HybridEvents.gameplay_action.SLIME_SWIM;
+    static final int SLIME_SWIM = SoulEvents.gameplay_action.SLIME_SWIM;
 
-    static final int SLIME_TARGET = HybridEvents.gameplay_action.SLIME_TARGET;
-    static final int SLIME_WANDER = HybridEvents.gameplay_action.SLIME_WANDER;
-    static final int SLIME_CHANGE_DIRECTION = HybridEvents.gameplay_action.SLIME_CHANGE_DIRECTION;
-    static final int PLAYER_NATURAL_SPAWN = HybridEvents.gameplay_action.PLAYER_NATURAL_SPAWN;
-    static final int ENTITY_INTERACT = HybridEvents.gameplay_action.ENTITY_INTERACT;
-    static final int KIND_SLIME_PATHFIND = HybridEvents.event.SLIME_PATHFIND;
-    static final int KIND_PLAYER_NATURAL_SPAWN = HybridEvents.event.PLAYER_NATURAL_SPAWN;
+    static final int SLIME_TARGET = SoulEvents.gameplay_action.SLIME_TARGET;
+    static final int SLIME_WANDER = SoulEvents.gameplay_action.SLIME_WANDER;
+    static final int SLIME_CHANGE_DIRECTION = SoulEvents.gameplay_action.SLIME_CHANGE_DIRECTION;
+    static final int PLAYER_NATURAL_SPAWN = SoulEvents.gameplay_action.PLAYER_NATURAL_SPAWN;
+    static final int ENTITY_INTERACT = SoulEvents.gameplay_action.ENTITY_INTERACT;
+    static final int KIND_SLIME_PATHFIND = SoulEvents.event.SLIME_PATHFIND;
+    static final int KIND_PLAYER_NATURAL_SPAWN = SoulEvents.event.PLAYER_NATURAL_SPAWN;
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
-        m.put(ClientTickEndEvent.class, HybridEvents.event.CLIENT_TICK_END);
-        m.put(EntityMoveEvent.class, HybridEvents.event.ENTITY_MOVE);
-        m.put(PlayerChunkLoadEvent.class, HybridEvents.event.PLAYER_CHUNK_SEND);
-        m.put(PlayerChunkUnloadEvent.class, HybridEvents.event.PLAYER_CHUNK_SEND);
-        m.put(EntityCollideWithEntityEvent.class, HybridEvents.event.ENTITY_COLLIDE);
-        m.put(EntityEffectTickEvent.class, HybridEvents.event.ENTITY_EFFECT_TICK);
-        m.put(EntityJumpEvent.class, HybridEvents.event.ENTITY_JUMP);
-        m.put(EntityPathfindEvent.class, HybridEvents.event.ENTITY_PATHFIND);
-        m.put(PlayerVelocityEvent.class, HybridEvents.event.GAMEPLAY_ACTION);
-        m.put(PlayerFailMoveEvent.class, HybridEvents.event.GAMEPLAY_ACTION);
+        m.put(ClientTickEndEvent.class, SoulEvents.event.CLIENT_TICK_END);
+        m.put(EntityMoveEvent.class, SoulEvents.event.ENTITY_MOVE);
+        m.put(PlayerChunkLoadEvent.class, SoulEvents.event.PLAYER_CHUNK_SEND);
+        m.put(PlayerChunkUnloadEvent.class, SoulEvents.event.PLAYER_CHUNK_SEND);
+        m.put(EntityCollideWithEntityEvent.class, SoulEvents.event.ENTITY_COLLIDE);
+        m.put(EntityEffectTickEvent.class, SoulEvents.event.ENTITY_EFFECT_TICK);
+        m.put(EntityJumpEvent.class, SoulEvents.event.ENTITY_JUMP);
+        m.put(EntityPathfindEvent.class, SoulEvents.event.ENTITY_PATHFIND);
+        m.put(PlayerVelocityEvent.class, SoulEvents.event.GAMEPLAY_ACTION);
+        m.put(PlayerFailMoveEvent.class, SoulEvents.event.GAMEPLAY_ACTION);
         if (NativeProps.hasEvents22()) {
             m.put(EndermanAttackPlayerEvent.class, KIND_ENDERMAN_ATTACK_PLAYER);
             m.put(EntityInsideBlockEvent.class, KIND_ENTITY_INSIDE_BLOCK);
-            m.put(EntityAttemptSpinAttackEvent.class, HybridEvents.event.GAMEPLAY_ACTION);
+            m.put(EntityAttemptSpinAttackEvent.class, SoulEvents.event.GAMEPLAY_ACTION);
         }
         if (NativeProps.hasEvents23()) {
             m.put(SlimePathfindEvent.class, KIND_SLIME_PATHFIND);
@@ -84,37 +84,37 @@ final class TickActionEvents {
             m.put(SlimeWanderEvent.class, KIND_SLIME_PATHFIND);
             m.put(SlimeChangeDirectionEvent.class, KIND_SLIME_PATHFIND);
             m.put(PlayerNaturallySpawnCreaturesEvent.class, KIND_PLAYER_NATURAL_SPAWN);
-            m.put(EntityInteractEvent.class, HybridEvents.event.GAMEPLAY_ACTION);
+            m.put(EntityInteractEvent.class, SoulEvents.event.GAMEPLAY_ACTION);
         }
     }
 
     /** The event of one of these actions; null when nobody listens or it does not fit. */
     static Events.State create(int action, ActionEvents.A a) {
         return switch (action) {
-            case HybridEvents.gameplay_action.CLIENT_TICK_END ->
+            case SoulEvents.gameplay_action.CLIENT_TICK_END ->
                 a.entity() instanceof Player p && Events.listens(ClientTickEndEvent.class)
                         ? EventStates.Fire.of(a.e(), new ClientTickEndEvent(p))
                         : null;
-            case HybridEvents.gameplay_action.ENTITY_MOVE -> move(a);
-            case HybridEvents.gameplay_action.PLAYER_CHUNK_LOAD, HybridEvents.gameplay_action.PLAYER_CHUNK_UNLOAD ->
+            case SoulEvents.gameplay_action.ENTITY_MOVE -> move(a);
+            case SoulEvents.gameplay_action.PLAYER_CHUNK_LOAD, SoulEvents.gameplay_action.PLAYER_CHUNK_UNLOAD ->
                 chunk(action, a);
-            case HybridEvents.gameplay_action.ENTITY_COLLIDE ->
+            case SoulEvents.gameplay_action.ENTITY_COLLIDE ->
                 a.other() != null && Events.listens(EntityCollideWithEntityEvent.class)
                         ? EventStates.Fire.of(a.e(), new EntityCollideWithEntityEvent(a.entity(), a.other()))
                         : null;
-            case HybridEvents.gameplay_action.EFFECT_TICK -> effectTick(a);
-            case HybridEvents.gameplay_action.ENTITY_JUMP ->
+            case SoulEvents.gameplay_action.EFFECT_TICK -> effectTick(a);
+            case SoulEvents.gameplay_action.ENTITY_JUMP ->
                 a.entity() instanceof LivingEntity l && Events.listens(EntityJumpEvent.class)
                         ? EventStates.Fire.of(a.e(), new EntityJumpEvent(l))
                         : null;
-            case HybridEvents.gameplay_action.ENTITY_PATHFIND -> {
+            case SoulEvents.gameplay_action.ENTITY_PATHFIND -> {
                 if (!Events.listens(EntityPathfindEvent.class) || a.block() == null) {
                     yield null;
                 }
                 yield EventStates.Fire.of(
                         a.e(), new EntityPathfindEvent(a.entity(), a.block().getLocation(), a.other()));
             }
-            case HybridEvents.gameplay_action.PLAYER_VELOCITY -> {
+            case SoulEvents.gameplay_action.PLAYER_VELOCITY -> {
                 if (!Events.listens(PlayerVelocityEvent.class)
                         || !(a.entity() instanceof Player p)
                         || ApiEvents.killing(p)) {
@@ -123,7 +123,7 @@ final class TickActionEvents {
                 PlayerVelocityEvent ev = new PlayerVelocityEvent(p, a.vector());
                 yield EventStates.Fire.of(a.e(), ev, () -> a.to(ev.getVelocity()));
             }
-            case HybridEvents.gameplay_action.FAIL_MOVE -> failMove(a);
+            case SoulEvents.gameplay_action.FAIL_MOVE -> failMove(a);
             case ENDERMAN_ATTACK_PLAYER ->
                 a.entity() instanceof Enderman e
                                 && a.other() instanceof Player p
@@ -186,19 +186,19 @@ final class TickActionEvents {
         }
         Location to = a.to();
         EntityMoveEvent ev = new EntityMoveEvent(l, a.from(), to.clone());
-        return EventStates.Fire.of(a.e(), ev, () -> Events.writeLocation(a.e(), HybridEvents.ActionEvent.to, ev.getTo()));
+        return EventStates.Fire.of(a.e(), ev, () -> Events.writeLocation(a.e(), SoulEvents.ActionEvent.to, ev.getTo()));
     }
 
     private static Events.State chunk(int action, ActionEvents.A a) {
         if (!(a.entity() instanceof Player p)) {
             return null;
         }
-        long pos = HybridEvents.ActionEvent.pos;
+        long pos = SoulEvents.ActionEvent.pos;
         org.bukkit.Chunk chunk = VChunk.create(
                 (VWorld) p.getWorld(),
-                a.e().get(JAVA_INT, pos + HybridCore.BlockPos.x),
-                a.e().get(JAVA_INT, pos + HybridCore.BlockPos.z));
-        if (action == HybridEvents.gameplay_action.PLAYER_CHUNK_LOAD) {
+                a.e().get(JAVA_INT, pos + SoulCore.BlockPos.x),
+                a.e().get(JAVA_INT, pos + SoulCore.BlockPos.z));
+        if (action == SoulEvents.gameplay_action.PLAYER_CHUNK_LOAD) {
             return Events.listens(PlayerChunkLoadEvent.class)
                     ? EventStates.Fire.of(a.e(), new PlayerChunkLoadEvent(chunk, p))
                     : null;
@@ -233,7 +233,7 @@ final class TickActionEvents {
                 ev,
                 () -> a.e().set(
                                 JAVA_INT,
-                                HybridEvents.ActionEvent.flags,
+                                SoulEvents.ActionEvent.flags,
                                 (ev.isAllowed() ? 1 : 0) | (ev.getLogWarning() ? 2 : 0)));
     }
 }

@@ -43,9 +43,9 @@ public interface VPlayerGaps extends Player {
                     effect.getType().getKey().toString(),
                     effect.getAmplifier(),
                     effect.getDuration(),
-                    (effect.isAmbient() ? org.openbukkit.abi.HybridEntities.effect_flag.AMBIENT : 0)
-                            | (effect.hasParticles() ? 0 : org.openbukkit.abi.HybridEntities.effect_flag.HIDE_PARTICLES)
-                            | (effect.hasIcon() ? 0 : org.openbukkit.abi.HybridEntities.effect_flag.HIDE_ICON));
+                    (effect.isAmbient() ? org.openbukkit.abi.SoulEntities.effect_flag.AMBIENT : 0)
+                            | (effect.hasParticles() ? 0 : org.openbukkit.abi.SoulEntities.effect_flag.HIDE_PARTICLES)
+                            | (effect.hasIcon() ? 0 : org.openbukkit.abi.SoulEntities.effect_flag.HIDE_ICON));
             return;
         }
         // Shown as newly added: the client blends its visuals in (8).
@@ -145,15 +145,15 @@ public interface VPlayerGaps extends Player {
                 .add(future);
         if (Cookies.NATIVE) {
             var s = org.openbukkit.jvm.Native.scratch();
-            int status = org.openbukkit.abi.HybridClient.request_cookie(
+            int status = org.openbukkit.abi.SoulClient.request_cookie(
                     org.openbukkit.jvm.Native.plugin, s.uuid(getUniqueId()), s.str(key.toString()));
-            if (status != org.openbukkit.abi.HybridCore.status.OK) {
+            if (status != org.openbukkit.abi.SoulCore.status.OK) {
                 Cookies.PENDING
                         .getOrDefault(getUniqueId(), Map.of())
                         .getOrDefault(key.toString(), new ConcurrentLinkedQueue<>())
                         .remove(future);
                 future.completeExceptionally(new IllegalStateException(
-                        status == org.openbukkit.abi.HybridCore.status.NOT_FOUND
+                        status == org.openbukkit.abi.SoulCore.status.NOT_FOUND
                                 ? "Player is not online"
                                 : org.openbukkit.jvm.Native.lastError()));
             }
@@ -184,8 +184,8 @@ public interface VPlayerGaps extends Player {
          * Whether the server asks for cookies itself (hybrid.client 1.1) and answers with
          * {@code COOKIE_RESPONSE}; else the layer sends the request and reads the answer packet.
          */
-        static final boolean NATIVE = org.openbukkit.abi.HybridClient.available()
-                && org.openbukkit.abi.HybridClient.hostMinor() >= 1
+        static final boolean NATIVE = org.openbukkit.abi.SoulClient.available()
+                && org.openbukkit.abi.SoulClient.hostMinor() >= 1
                 && ServerStateEvents.NATIVE;
 
         static synchronized void listen() {
@@ -198,8 +198,8 @@ public interface VPlayerGaps extends Player {
                 return;
             }
             ServerPackets.listen(
-                    org.openbukkit.abi.HybridNetwork.packet_state.PLAY,
-                    org.openbukkit.abi.HybridNetwork.packet_direction.SERVERBOUND,
+                    org.openbukkit.abi.SoulNetwork.packet_state.PLAY,
+                    org.openbukkit.abi.SoulNetwork.packet_direction.SERVERBOUND,
                     "minecraft:cookie_response",
                     Cookies::answer);
         }
@@ -207,35 +207,35 @@ public interface VPlayerGaps extends Player {
         /** Subscribes the concurrent {@code COOKIE_RESPONSE} handler. */
         private static void subscribe() {
             var upcall =
-                    org.openbukkit.jvm.Native.upcall(Cookies.class, "event", org.openbukkit.abi.HybridEvents.Fn.EventFn);
+                    org.openbukkit.jvm.Native.upcall(Cookies.class, "event", org.openbukkit.abi.SoulEvents.Fn.EventFn);
             try (java.lang.foreign.Arena arena = java.lang.foreign.Arena.ofConfined()) {
-                var spec = arena.allocate(org.openbukkit.abi.HybridEvents.SubscribeSpec.LAYOUT);
+                var spec = arena.allocate(org.openbukkit.abi.SoulEvents.SubscribeSpec.LAYOUT);
                 var out = arena.allocate(java.lang.foreign.ValueLayout.JAVA_LONG);
-                spec.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridEvents.SubscribeSpec.size, (int)
-                        org.openbukkit.abi.HybridEvents.SubscribeSpec.SIZE);
+                spec.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulEvents.SubscribeSpec.size, (int)
+                        org.openbukkit.abi.SoulEvents.SubscribeSpec.SIZE);
                 spec.set(
                         java.lang.foreign.ValueLayout.JAVA_INT,
-                        org.openbukkit.abi.HybridEvents.SubscribeSpec.kind,
-                        org.openbukkit.abi.HybridEvents.event.COOKIE_RESPONSE);
+                        org.openbukkit.abi.SoulEvents.SubscribeSpec.kind,
+                        org.openbukkit.abi.SoulEvents.event.COOKIE_RESPONSE);
                 spec.set(
                         java.lang.foreign.ValueLayout.JAVA_INT,
-                        org.openbukkit.abi.HybridEvents.SubscribeSpec.priority,
-                        org.openbukkit.abi.HybridCore.priority.LOWEST);
+                        org.openbukkit.abi.SoulEvents.SubscribeSpec.priority,
+                        org.openbukkit.abi.SoulCore.priority.LOWEST);
                 spec.set(
                         java.lang.foreign.ValueLayout.JAVA_INT,
-                        org.openbukkit.abi.HybridEvents.SubscribeSpec.flags,
-                        org.openbukkit.abi.HybridEvents.subscribe_flag.CONCURRENT);
+                        org.openbukkit.abi.SoulEvents.SubscribeSpec.flags,
+                        org.openbukkit.abi.SoulEvents.subscribe_flag.CONCURRENT);
                 spec.set(
-                        java.lang.foreign.ValueLayout.ADDRESS, org.openbukkit.abi.HybridEvents.SubscribeSpec.run, upcall);
+                        java.lang.foreign.ValueLayout.ADDRESS, org.openbukkit.abi.SoulEvents.SubscribeSpec.run, upcall);
                 spec.set(
                         java.lang.foreign.ValueLayout.ADDRESS,
-                        org.openbukkit.abi.HybridEvents.SubscribeSpec.drop,
+                        org.openbukkit.abi.SoulEvents.SubscribeSpec.drop,
                         java.lang.foreign.MemorySegment.NULL);
                 spec.set(
                         java.lang.foreign.ValueLayout.ADDRESS,
-                        org.openbukkit.abi.HybridEvents.SubscribeSpec.user,
+                        org.openbukkit.abi.SoulEvents.SubscribeSpec.user,
                         java.lang.foreign.MemorySegment.NULL);
-                org.openbukkit.abi.HybridEvents.subscribe(org.openbukkit.jvm.Native.plugin, spec, out);
+                org.openbukkit.abi.SoulEvents.subscribe(org.openbukkit.jvm.Native.plugin, spec, out);
             }
         }
 
@@ -245,17 +245,17 @@ public interface VPlayerGaps extends Player {
                 java.lang.foreign.MemorySegment ctx,
                 java.lang.foreign.MemorySegment header) {
             try {
-                var e = header.reinterpret(org.openbukkit.abi.HybridEvents.CookieEvent.SIZE);
-                UUID player = Events.uuid(e, org.openbukkit.abi.HybridEvents.CookieEvent.player);
-                String key = Events.str(e, org.openbukkit.abi.HybridEvents.CookieEvent.key);
+                var e = header.reinterpret(org.openbukkit.abi.SoulEvents.CookieEvent.SIZE);
+                UUID player = Events.uuid(e, org.openbukkit.abi.SoulEvents.CookieEvent.player);
+                String key = Events.str(e, org.openbukkit.abi.SoulEvents.CookieEvent.key);
                 byte[] payload = null;
-                if (e.get(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridEvents.CookieEvent.present)
+                if (e.get(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulEvents.CookieEvent.present)
                         != 0) {
                     var bytes = e.asSlice(
-                            org.openbukkit.abi.HybridEvents.CookieEvent.value, org.openbukkit.abi.HybridCore.Bytes.SIZE);
+                            org.openbukkit.abi.SoulEvents.CookieEvent.value, org.openbukkit.abi.SoulCore.Bytes.SIZE);
                     long len =
-                            bytes.get(java.lang.foreign.ValueLayout.JAVA_LONG, org.openbukkit.abi.HybridCore.Bytes.len);
-                    payload = bytes.get(java.lang.foreign.ValueLayout.ADDRESS, org.openbukkit.abi.HybridCore.Bytes.ptr)
+                            bytes.get(java.lang.foreign.ValueLayout.JAVA_LONG, org.openbukkit.abi.SoulCore.Bytes.len);
+                    payload = bytes.get(java.lang.foreign.ValueLayout.ADDRESS, org.openbukkit.abi.SoulCore.Bytes.ptr)
                             .reinterpret(len)
                             .toArray(java.lang.foreign.ValueLayout.JAVA_BYTE);
                 }
@@ -267,10 +267,10 @@ public interface VPlayerGaps extends Player {
                 }
             } catch (Throwable t) {
                 org.openbukkit.jvm.Native.log(
-                        org.openbukkit.abi.HybridCore.log_level.ERROR,
+                        org.openbukkit.abi.SoulCore.log_level.ERROR,
                         "Cookie answer dispatch failed: " + org.openbukkit.jvm.Native.trace(t));
             }
-            return org.openbukkit.abi.HybridCore.status.OK;
+            return org.openbukkit.abi.SoulCore.status.OK;
         }
 
         /** {@code cookie_response}: the key, then the payload when the client has one. */
@@ -365,9 +365,10 @@ public interface VPlayerGaps extends Player {
         return v < 0 ? net.kyori.adventure.util.TriState.NOT_SET : net.kyori.adventure.util.TriState.byBoolean(v != 0);
     }
 
+    /** As Paper: -1 drops the player's own view distance, its world's applies again. */
     @Override
     default void setViewDistance(int viewDistance) {
-        if (viewDistance < 2 || viewDistance > 32) {
+        if (viewDistance != -1 && (viewDistance < 2 || viewDistance > 32)) {
             throw new IllegalArgumentException("View distance " + viewDistance + " is out of range of [2, 32]");
         }
         VEntityTraits.need("Player.setViewDistance");
@@ -380,16 +381,17 @@ public interface VPlayerGaps extends Player {
      */
     @Override
     default void setSendViewDistance(int viewDistance) {
-        if (viewDistance < 2 || viewDistance > 32) {
+        if (viewDistance != -1 && (viewDistance < 2 || viewDistance > 32)) {
             throw new IllegalArgumentException("Send view distance " + viewDistance + " is out of range of [2, 32]");
         }
         VEntityTraits.need("Player.setSendViewDistance");
         ((VPlayer) this).set(VEntityTraits.PLAYER_VIEW_DISTANCE, viewDistance);
     }
 
+    /** As Paper: -1 drops the player's own simulation distance, its world's applies again. */
     @Override
     default void setSimulationDistance(int simulationDistance) {
-        if (simulationDistance < 2 || simulationDistance > 32) {
+        if (simulationDistance != -1 && (simulationDistance < 2 || simulationDistance > 32)) {
             throw new IllegalArgumentException(
                     "Simulation distance " + simulationDistance + " is out of range of [2, 32]");
         }
@@ -409,6 +411,12 @@ public interface VPlayerGaps extends Player {
         if (this instanceof VPlayer player && !player.isValid()) return false;
         if (block.getWorld() != getWorld()) throw new IllegalArgumentException("Cannot break blocks across worlds");
         if (!Ctx.mine()) return false;
+        if (block.getType().isAir()) {
+            // Paper asks the break event for air too, which then breaks nothing.
+            if (this instanceof org.bukkit.entity.Player p)
+                Layer.server.pluginManager.callEvent(new org.bukkit.event.block.BlockBreakEvent(block, p));
+            return false;
+        }
         return NativeBatch.breakBlock(
                 (VWorld) block.getWorld(), block.getX(), block.getY(), block.getZ(), getUniqueId());
     }

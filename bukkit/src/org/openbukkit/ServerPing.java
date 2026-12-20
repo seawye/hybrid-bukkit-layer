@@ -17,8 +17,8 @@ import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import org.bukkit.Bukkit;
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridEvents;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEvents;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -37,53 +37,54 @@ final class ServerPing {
 
     /** Subscribes the concurrent handler; whether the server took it. */
     static boolean subscribe() {
-        var upcall = Native.upcall(ServerPing.class, "event", HybridEvents.Fn.EventFn);
+        var upcall = Native.upcall(ServerPing.class, "event", SoulEvents.Fn.EventFn);
         try (Arena arena = Arena.ofConfined()) {
-            MemorySegment spec = arena.allocate(HybridEvents.SubscribeSpec.LAYOUT);
+            MemorySegment spec = arena.allocate(SoulEvents.SubscribeSpec.LAYOUT);
             MemorySegment out = arena.allocate(JAVA_LONG);
-            spec.set(JAVA_INT, HybridEvents.SubscribeSpec.size, (int) HybridEvents.SubscribeSpec.SIZE);
-            spec.set(JAVA_INT, HybridEvents.SubscribeSpec.kind, HybridEvents.event.SERVER_LIST_PING);
-            spec.set(JAVA_INT, HybridEvents.SubscribeSpec.priority, HybridCore.priority.LOWEST);
-            spec.set(JAVA_INT, HybridEvents.SubscribeSpec.flags, HybridEvents.subscribe_flag.CONCURRENT);
-            spec.set(ADDRESS, HybridEvents.SubscribeSpec.run, upcall);
-            spec.set(ADDRESS, HybridEvents.SubscribeSpec.drop, MemorySegment.NULL);
-            spec.set(ADDRESS, HybridEvents.SubscribeSpec.user, MemorySegment.NULL);
-            return HybridEvents.subscribe(Native.plugin, spec, out) == HybridCore.status.OK;
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.size, (int) SoulEvents.SubscribeSpec.SIZE);
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.kind, SoulEvents.event.SERVER_LIST_PING);
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.priority, SoulCore.priority.LOWEST);
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.flags, SoulEvents.subscribe_flag.CONCURRENT);
+            spec.set(ADDRESS, SoulEvents.SubscribeSpec.run, upcall);
+            spec.set(ADDRESS, SoulEvents.SubscribeSpec.drop, MemorySegment.NULL);
+            spec.set(ADDRESS, SoulEvents.SubscribeSpec.user, MemorySegment.NULL);
+            return SoulEvents.subscribe(Native.plugin, spec, out) == SoulCore.status.OK;
         }
     }
 
     private static int event(MemorySegment user, MemorySegment ctx, MemorySegment header) {
         try {
-            ping(header.reinterpret(HybridEvents.ServerListPingEvent.SIZE));
+            ping(header.reinterpret(SoulEvents.ServerListPingEvent.SIZE));
         } catch (Throwable t) {
-            Native.log(HybridCore.log_level.ERROR, "Server list ping dispatch failed: " + Native.trace(t));
+            Native.log(SoulCore.log_level.ERROR, "Server list ping dispatch failed: " + Native.trace(t));
         }
-        return HybridCore.status.OK;
+        return SoulCore.status.OK;
     }
 
     private static void ping(MemorySegment e) {
-        String motdJson = Events.str(e, HybridEvents.ServerListPingEvent.motd);
+        String motdJson = Events.str(e, SoulEvents.ServerListPingEvent.motd);
         Component motd = motdJson.isEmpty()
                 ? Component.empty()
                 : GsonComponentSerializer.gson().deserialize(motdJson);
-        String favicon = Events.str(e, HybridEvents.ServerListPingEvent.favicon);
+        String favicon = Events.str(e, SoulEvents.ServerListPingEvent.favicon);
         VServerIcon icon = favicon.isEmpty() ? null : new VServerIcon(favicon);
-        String hostname = Events.str(e, HybridEvents.ServerListPingEvent.hostname);
-        int protocol = e.get(JAVA_INT, HybridEvents.ServerListPingEvent.protocol);
+        String hostname = Events.str(e, SoulEvents.ServerListPingEvent.hostname);
+        int protocol = e.get(JAVA_INT, SoulEvents.ServerListPingEvent.protocol);
         var client = new ServerPackets.Client(
-                ServerPackets.address(Events.str(e, HybridEvents.ServerListPingEvent.address)),
-                e.get(JAVA_INT, HybridEvents.ServerListPingEvent.client_protocol),
+                ServerPackets.address(Events.str(e, SoulEvents.ServerListPingEvent.address)),
+                e.get(JAVA_INT, SoulEvents.ServerListPingEvent.client_protocol),
                 virtualHost(hostname));
-        String version = Events.str(e, HybridEvents.ServerListPingEvent.version);
+        String version = Events.str(e, SoulEvents.ServerListPingEvent.version);
         var ping = new ServerPackets.Ping(
                 client,
                 motd,
-                e.get(JAVA_INT, HybridEvents.ServerListPingEvent.online),
-                e.get(JAVA_INT, HybridEvents.ServerListPingEvent.max),
+                e.get(JAVA_INT, SoulEvents.ServerListPingEvent.online),
+                e.get(JAVA_INT, SoulEvents.ServerListPingEvent.max),
                 version,
                 protocol,
-                icon);
-        String sample = Events.str(e, HybridEvents.ServerListPingEvent.sample);
+                icon,
+                Bukkit.getServer().getContact());
+        String sample = Events.str(e, SoulEvents.ServerListPingEvent.sample);
         if (!sample.isEmpty()) {
             for (JsonElement el : JsonParser.parseString(sample).getAsJsonArray()) {
                 JsonObject p = el.getAsJsonObject();
@@ -93,30 +94,30 @@ final class ServerPing {
                                 UUID.fromString(p.get("id").getAsString())));
             }
         }
-        ping.setHidePlayers(e.get(JAVA_INT, HybridEvents.ServerListPingEvent.hide_players) != 0);
+        ping.setHidePlayers(e.get(JAVA_INT, SoulEvents.ServerListPingEvent.hide_players) != 0);
         Bukkit.getPluginManager().callEvent(ping);
         if (ping.isCancelled()) {
-            e.set(JAVA_INT, HybridCore.EventHeader.cancelled, 1);
+            e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
             return;
         }
-        e.set(JAVA_INT, HybridEvents.ServerListPingEvent.online, ping.getNumPlayers());
-        e.set(JAVA_INT, HybridEvents.ServerListPingEvent.max, ping.getMaxPlayers());
-        e.set(JAVA_INT, HybridEvents.ServerListPingEvent.hide_players, ping.shouldHidePlayers() ? 1 : 0);
-        e.set(JAVA_INT, HybridEvents.ServerListPingEvent.protocol, ping.getProtocolVersion());
+        e.set(JAVA_INT, SoulEvents.ServerListPingEvent.online, ping.getNumPlayers());
+        e.set(JAVA_INT, SoulEvents.ServerListPingEvent.max, ping.getMaxPlayers());
+        e.set(JAVA_INT, SoulEvents.ServerListPingEvent.hide_players, ping.shouldHidePlayers() ? 1 : 0);
+        e.set(JAVA_INT, SoulEvents.ServerListPingEvent.protocol, ping.getProtocolVersion());
         String newMotd = GsonComponentSerializer.gson().serialize(ping.motd());
         if (!newMotd.equals(motdJson)) {
-            Events.setText(e.get(ADDRESS, HybridEvents.ServerListPingEvent.motd_out), newMotd, HybridCore.text_format.JSON);
+            Events.setText(e.get(ADDRESS, SoulEvents.ServerListPingEvent.motd_out), newMotd, SoulCore.text_format.JSON);
         }
         if (!ping.getVersion().equals(version)) {
             Events.setText(
-                    e.get(ADDRESS, HybridEvents.ServerListPingEvent.version_out),
+                    e.get(ADDRESS, SoulEvents.ServerListPingEvent.version_out),
                     ping.getVersion(),
-                    HybridCore.text_format.PLAIN);
+                    SoulCore.text_format.PLAIN);
         }
         String newIcon = ping.getServerIcon() instanceof VServerIcon i && i.getData() != null ? i.getData() : "";
         if (!newIcon.equals(favicon)) {
             Events.setText(
-                    e.get(ADDRESS, HybridEvents.ServerListPingEvent.favicon_out), newIcon, HybridCore.text_format.PLAIN);
+                    e.get(ADDRESS, SoulEvents.ServerListPingEvent.favicon_out), newIcon, SoulCore.text_format.PLAIN);
         }
         JsonArray listed = new JsonArray();
         for (PaperServerListPingEvent.ListedPlayerInfo info : ping.getListedPlayers()) {
@@ -129,7 +130,7 @@ final class ServerPing {
         if (!newSample.equals(
                 sample.isEmpty() ? "[]" : JsonParser.parseString(sample).toString())) {
             Events.setText(
-                    e.get(ADDRESS, HybridEvents.ServerListPingEvent.sample_out), newSample, HybridCore.text_format.PLAIN);
+                    e.get(ADDRESS, SoulEvents.ServerListPingEvent.sample_out), newSample, SoulCore.text_format.PLAIN);
         }
     }
 

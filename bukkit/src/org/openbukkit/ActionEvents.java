@@ -56,8 +56,8 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.util.Vector;
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridEvents;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEvents;
 
 /**
  * Native events 1.4 → Bukkit and Paper events: status effects ({@code ENTITY_POTION_EFFECT})
@@ -68,11 +68,11 @@ final class ActionEvents {
     private ActionEvents() {}
 
     static void kinds(Map<Class<? extends Event>, Integer> m) {
-        m.put(EntityPotionEffectEvent.class, HybridEvents.event.ENTITY_POTION_EFFECT);
-        m.put(EntityAirChangeEvent.class, HybridEvents.event.ENTITY_AIR_CHANGE);
-        m.put(EntityAddToWorldEvent.class, HybridEvents.event.ENTITY_WORLD_CHANGE);
-        m.put(EntityRemoveFromWorldEvent.class, HybridEvents.event.ENTITY_WORLD_CHANGE);
-        m.put(EntityRemoveEvent.class, HybridEvents.event.ENTITY_WORLD_CHANGE);
+        m.put(EntityPotionEffectEvent.class, SoulEvents.event.ENTITY_POTION_EFFECT);
+        m.put(EntityAirChangeEvent.class, SoulEvents.event.ENTITY_AIR_CHANGE);
+        m.put(EntityAddToWorldEvent.class, SoulEvents.event.ENTITY_WORLD_CHANGE);
+        m.put(EntityRemoveFromWorldEvent.class, SoulEvents.event.ENTITY_WORLD_CHANGE);
+        m.put(EntityRemoveEvent.class, SoulEvents.event.ENTITY_WORLD_CHANGE);
         for (Class<? extends Event> c : List.<Class<? extends Event>>of(
                 ExplosionPrimeEvent.class,
                 EntityTeleportEvent.class,
@@ -106,28 +106,28 @@ final class ActionEvents {
                 CreeperIgniteEvent.class,
                 ThrownEggHatchEvent.class,
                 PlayerJumpEvent.class)) {
-            m.put(c, HybridEvents.event.GAMEPLAY_ACTION);
+            m.put(c, SoulEvents.event.GAMEPLAY_ACTION);
         }
         TickActionEvents.kinds(m);
     }
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case HybridEvents.event.ENTITY_POTION_EFFECT -> effect(h.reinterpret(HybridEvents.PotionEffectEvent.SIZE));
-            case HybridEvents.event.GAMEPLAY_ACTION,
-                    HybridEvents.event.ENTITY_AIR_CHANGE,
-                    HybridEvents.event.ENTITY_WORLD_CHANGE,
-                    HybridEvents.event.CLIENT_TICK_END,
-                    HybridEvents.event.ENTITY_MOVE,
-                    HybridEvents.event.PLAYER_CHUNK_SEND,
-                    HybridEvents.event.ENTITY_COLLIDE,
-                    HybridEvents.event.ENTITY_EFFECT_TICK,
-                    HybridEvents.event.ENTITY_JUMP,
-                    HybridEvents.event.ENTITY_PATHFIND,
+            case SoulEvents.event.ENTITY_POTION_EFFECT -> effect(h.reinterpret(SoulEvents.PotionEffectEvent.SIZE));
+            case SoulEvents.event.GAMEPLAY_ACTION,
+                    SoulEvents.event.ENTITY_AIR_CHANGE,
+                    SoulEvents.event.ENTITY_WORLD_CHANGE,
+                    SoulEvents.event.CLIENT_TICK_END,
+                    SoulEvents.event.ENTITY_MOVE,
+                    SoulEvents.event.PLAYER_CHUNK_SEND,
+                    SoulEvents.event.ENTITY_COLLIDE,
+                    SoulEvents.event.ENTITY_EFFECT_TICK,
+                    SoulEvents.event.ENTITY_JUMP,
+                    SoulEvents.event.ENTITY_PATHFIND,
                     TickActionEvents.KIND_ENDERMAN_ATTACK_PLAYER,
                     TickActionEvents.KIND_ENTITY_INSIDE_BLOCK,
                     TickActionEvents.KIND_SLIME_PATHFIND,
-                    TickActionEvents.KIND_PLAYER_NATURAL_SPAWN -> action(h.reinterpret(HybridEvents.ActionEvent.SIZE));
+                    TickActionEvents.KIND_PLAYER_NATURAL_SPAWN -> action(h.reinterpret(SoulEvents.ActionEvent.SIZE));
             default -> null;
         };
     }
@@ -136,10 +136,10 @@ final class ActionEvents {
 
     private static Events.State effect(MemorySegment e) {
         if (!Events.listens(EntityPotionEffectEvent.class)
-                || !(EntityEvents.entity(e, HybridEvents.PotionEffectEvent.entity) instanceof LivingEntity who)) {
+                || !(EntityEvents.entity(e, SoulEvents.PotionEffectEvent.entity) instanceof LivingEntity who)) {
             return null;
         }
-        String name = Api.keyName(e.get(JAVA_INT, HybridEvents.PotionEffectEvent.effect));
+        String name = Api.keyName(e.get(JAVA_INT, SoulEvents.PotionEffectEvent.effect));
         NamespacedKey key = name == null ? null : NamespacedKey.fromString(name);
         PotionEffectType type = key == null ? null : org.bukkit.Registry.EFFECT.get(key);
         if (type == null) {
@@ -148,34 +148,34 @@ final class ActionEvents {
         PotionEffect old = state(
                 e,
                 type,
-                HybridEvents.PotionEffectEvent.had_old,
-                HybridEvents.PotionEffectEvent.old_amplifier,
-                HybridEvents.PotionEffectEvent.old_duration,
-                HybridEvents.PotionEffectEvent.old_flags);
+                SoulEvents.PotionEffectEvent.had_old,
+                SoulEvents.PotionEffectEvent.old_amplifier,
+                SoulEvents.PotionEffectEvent.old_duration,
+                SoulEvents.PotionEffectEvent.old_flags);
         PotionEffect now = state(
                 e,
                 type,
-                HybridEvents.PotionEffectEvent.has_new,
-                HybridEvents.PotionEffectEvent.new_amplifier,
-                HybridEvents.PotionEffectEvent.new_duration,
-                HybridEvents.PotionEffectEvent.new_flags);
-        EntityPotionEffectEvent.Action action = switch (e.get(JAVA_INT, HybridEvents.PotionEffectEvent.action)) {
-            case HybridEvents.effect_action.CHANGED -> EntityPotionEffectEvent.Action.CHANGED;
-            case HybridEvents.effect_action.CLEARED -> EntityPotionEffectEvent.Action.CLEARED;
-            case HybridEvents.effect_action.REMOVED -> EntityPotionEffectEvent.Action.REMOVED;
+                SoulEvents.PotionEffectEvent.has_new,
+                SoulEvents.PotionEffectEvent.new_amplifier,
+                SoulEvents.PotionEffectEvent.new_duration,
+                SoulEvents.PotionEffectEvent.new_flags);
+        EntityPotionEffectEvent.Action action = switch (e.get(JAVA_INT, SoulEvents.PotionEffectEvent.action)) {
+            case SoulEvents.effect_action.CHANGED -> EntityPotionEffectEvent.Action.CHANGED;
+            case SoulEvents.effect_action.CLEARED -> EntityPotionEffectEvent.Action.CLEARED;
+            case SoulEvents.effect_action.REMOVED -> EntityPotionEffectEvent.Action.REMOVED;
             default -> EntityPotionEffectEvent.Action.ADDED;
         };
-        Entity source = EntityEvents.entity(e, HybridEvents.PotionEffectEvent.source);
+        Entity source = EntityEvents.entity(e, SoulEvents.PotionEffectEvent.source);
         EntityPotionEffectEvent event = new EntityPotionEffectEvent(
                 who,
                 old,
                 now,
                 source,
-                effectCause(e.get(JAVA_INT, HybridEvents.PotionEffectEvent.cause)),
+                effectCause(e.get(JAVA_INT, SoulEvents.PotionEffectEvent.cause)),
                 action,
-                e.get(JAVA_INT, HybridEvents.PotionEffectEvent.replace) != 0);
+                e.get(JAVA_INT, SoulEvents.PotionEffectEvent.replace) != 0);
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, HybridEvents.PotionEffectEvent.replace, event.isOverride() ? 1 : 0));
+                e, event, () -> e.set(JAVA_INT, SoulEvents.PotionEffectEvent.replace, event.isOverride() ? 1 : 0));
     }
 
     private static PotionEffect state(
@@ -188,45 +188,45 @@ final class ActionEvents {
                 type,
                 e.get(JAVA_INT, duration),
                 e.get(JAVA_INT, amplifier),
-                (flags & HybridEntities_effect_flag.AMBIENT) != 0,
-                (flags & HybridEntities_effect_flag.HIDE_PARTICLES) == 0,
-                (flags & HybridEntities_effect_flag.HIDE_ICON) == 0);
+                (flags & SoulEntities_effect_flag.AMBIENT) != 0,
+                (flags & SoulEntities_effect_flag.HIDE_PARTICLES) == 0,
+                (flags & SoulEntities_effect_flag.HIDE_ICON) == 0);
     }
 
     /** The bits of {@code effect_flag}. */
-    private static final class HybridEntities_effect_flag {
-        static final int AMBIENT = org.openbukkit.abi.HybridEntities.effect_flag.AMBIENT;
-        static final int HIDE_PARTICLES = org.openbukkit.abi.HybridEntities.effect_flag.HIDE_PARTICLES;
-        static final int HIDE_ICON = org.openbukkit.abi.HybridEntities.effect_flag.HIDE_ICON;
+    private static final class SoulEntities_effect_flag {
+        static final int AMBIENT = org.openbukkit.abi.SoulEntities.effect_flag.AMBIENT;
+        static final int HIDE_PARTICLES = org.openbukkit.abi.SoulEntities.effect_flag.HIDE_PARTICLES;
+        static final int HIDE_ICON = org.openbukkit.abi.SoulEntities.effect_flag.HIDE_ICON;
     }
 
     private static EntityPotionEffectEvent.Cause effectCause(int c) {
         return switch (c) {
-            case HybridEvents.effect_cause.AREA_EFFECT_CLOUD -> EntityPotionEffectEvent.Cause.AREA_EFFECT_CLOUD;
-            case HybridEvents.effect_cause.ARROW -> EntityPotionEffectEvent.Cause.ARROW;
-            case HybridEvents.effect_cause.ATTACK -> EntityPotionEffectEvent.Cause.ATTACK;
-            case HybridEvents.effect_cause.AXOLOTL -> EntityPotionEffectEvent.Cause.AXOLOTL;
-            case HybridEvents.effect_cause.BEACON -> EntityPotionEffectEvent.Cause.BEACON;
-            case HybridEvents.effect_cause.COMMAND -> EntityPotionEffectEvent.Cause.COMMAND;
-            case HybridEvents.effect_cause.CONDUIT -> EntityPotionEffectEvent.Cause.CONDUIT;
-            case HybridEvents.effect_cause.CONVERSION -> EntityPotionEffectEvent.Cause.CONVERSION;
-            case HybridEvents.effect_cause.DEATH -> EntityPotionEffectEvent.Cause.DEATH;
-            case HybridEvents.effect_cause.DOLPHIN -> EntityPotionEffectEvent.Cause.DOLPHIN;
-            case HybridEvents.effect_cause.EXPIRATION -> EntityPotionEffectEvent.Cause.EXPIRATION;
-            case HybridEvents.effect_cause.FOOD -> EntityPotionEffectEvent.Cause.FOOD;
-            case HybridEvents.effect_cause.ILLUSION -> EntityPotionEffectEvent.Cause.ILLUSION;
-            case HybridEvents.effect_cause.MILK -> EntityPotionEffectEvent.Cause.MILK;
-            case HybridEvents.effect_cause.POTION_DRINK -> EntityPotionEffectEvent.Cause.POTION_DRINK;
-            case HybridEvents.effect_cause.POTION_SPLASH -> EntityPotionEffectEvent.Cause.POTION_SPLASH;
-            case HybridEvents.effect_cause.SPIDER_SPAWN -> EntityPotionEffectEvent.Cause.SPIDER_SPAWN;
-            case HybridEvents.effect_cause.TOTEM -> EntityPotionEffectEvent.Cause.TOTEM;
-            case HybridEvents.effect_cause.TURTLE_HELMET -> EntityPotionEffectEvent.Cause.TURTLE_HELMET;
-            case HybridEvents.effect_cause.VILLAGER_TRADE -> EntityPotionEffectEvent.Cause.VILLAGER_TRADE;
-            case HybridEvents.effect_cause.WARDEN -> EntityPotionEffectEvent.Cause.WARDEN;
-            case HybridEvents.effect_cause.WITHER_ROSE -> EntityPotionEffectEvent.Cause.WITHER_ROSE;
-            case HybridEvents.effect_cause.NAUTILUS -> EntityPotionEffectEvent.Cause.NAUTILUS;
-            case HybridEvents.effect_cause.PATROL_CAPTAIN -> EntityPotionEffectEvent.Cause.PATROL_CAPTAIN;
-            case HybridEvents.effect_cause.PLUGIN -> EntityPotionEffectEvent.Cause.PLUGIN;
+            case SoulEvents.effect_cause.AREA_EFFECT_CLOUD -> EntityPotionEffectEvent.Cause.AREA_EFFECT_CLOUD;
+            case SoulEvents.effect_cause.ARROW -> EntityPotionEffectEvent.Cause.ARROW;
+            case SoulEvents.effect_cause.ATTACK -> EntityPotionEffectEvent.Cause.ATTACK;
+            case SoulEvents.effect_cause.AXOLOTL -> EntityPotionEffectEvent.Cause.AXOLOTL;
+            case SoulEvents.effect_cause.BEACON -> EntityPotionEffectEvent.Cause.BEACON;
+            case SoulEvents.effect_cause.COMMAND -> EntityPotionEffectEvent.Cause.COMMAND;
+            case SoulEvents.effect_cause.CONDUIT -> EntityPotionEffectEvent.Cause.CONDUIT;
+            case SoulEvents.effect_cause.CONVERSION -> EntityPotionEffectEvent.Cause.CONVERSION;
+            case SoulEvents.effect_cause.DEATH -> EntityPotionEffectEvent.Cause.DEATH;
+            case SoulEvents.effect_cause.DOLPHIN -> EntityPotionEffectEvent.Cause.DOLPHIN;
+            case SoulEvents.effect_cause.EXPIRATION -> EntityPotionEffectEvent.Cause.EXPIRATION;
+            case SoulEvents.effect_cause.FOOD -> EntityPotionEffectEvent.Cause.FOOD;
+            case SoulEvents.effect_cause.ILLUSION -> EntityPotionEffectEvent.Cause.ILLUSION;
+            case SoulEvents.effect_cause.MILK -> EntityPotionEffectEvent.Cause.MILK;
+            case SoulEvents.effect_cause.POTION_DRINK -> EntityPotionEffectEvent.Cause.POTION_DRINK;
+            case SoulEvents.effect_cause.POTION_SPLASH -> EntityPotionEffectEvent.Cause.POTION_SPLASH;
+            case SoulEvents.effect_cause.SPIDER_SPAWN -> EntityPotionEffectEvent.Cause.SPIDER_SPAWN;
+            case SoulEvents.effect_cause.TOTEM -> EntityPotionEffectEvent.Cause.TOTEM;
+            case SoulEvents.effect_cause.TURTLE_HELMET -> EntityPotionEffectEvent.Cause.TURTLE_HELMET;
+            case SoulEvents.effect_cause.VILLAGER_TRADE -> EntityPotionEffectEvent.Cause.VILLAGER_TRADE;
+            case SoulEvents.effect_cause.WARDEN -> EntityPotionEffectEvent.Cause.WARDEN;
+            case SoulEvents.effect_cause.WITHER_ROSE -> EntityPotionEffectEvent.Cause.WITHER_ROSE;
+            case SoulEvents.effect_cause.NAUTILUS -> EntityPotionEffectEvent.Cause.NAUTILUS;
+            case SoulEvents.effect_cause.PATROL_CAPTAIN -> EntityPotionEffectEvent.Cause.PATROL_CAPTAIN;
+            case SoulEvents.effect_cause.PLUGIN -> EntityPotionEffectEvent.Cause.PLUGIN;
             default -> EntityPotionEffectEvent.Cause.UNKNOWN;
         };
     }
@@ -236,39 +236,39 @@ final class ActionEvents {
     /** The fields of one action record. */
     record A(MemorySegment e, Entity entity, Entity other, int cause) {
         int value() {
-            return e.get(JAVA_INT, HybridEvents.ActionEvent.value);
+            return e.get(JAVA_INT, SoulEvents.ActionEvent.value);
         }
 
         int extra() {
-            return e.get(JAVA_INT, HybridEvents.ActionEvent.extra);
+            return e.get(JAVA_INT, SoulEvents.ActionEvent.extra);
         }
 
         int flags() {
-            return e.get(JAVA_INT, HybridEvents.ActionEvent.flags);
+            return e.get(JAVA_INT, SoulEvents.ActionEvent.flags);
         }
 
         double amount() {
-            return e.get(JAVA_DOUBLE, HybridEvents.ActionEvent.amount);
+            return e.get(JAVA_DOUBLE, SoulEvents.ActionEvent.amount);
         }
 
         ItemStack item() {
-            return WorldEvents.stack(e, HybridEvents.ActionEvent.item);
+            return WorldEvents.stack(e, SoulEvents.ActionEvent.item);
         }
 
         ItemStack otherItem() {
-            return WorldEvents.stack(e, HybridEvents.ActionEvent.other_item);
+            return WorldEvents.stack(e, SoulEvents.ActionEvent.other_item);
         }
 
         String key() {
-            return Api.keyName(e.get(JAVA_INT, HybridEvents.ActionEvent.key));
+            return Api.keyName(e.get(JAVA_INT, SoulEvents.ActionEvent.key));
         }
 
         Location from() {
-            return Events.location(e, HybridEvents.ActionEvent.from);
+            return Events.location(e, SoulEvents.ActionEvent.from);
         }
 
         Location to() {
-            return Events.location(e, HybridEvents.ActionEvent.to);
+            return Events.location(e, SoulEvents.ActionEvent.to);
         }
 
         Vector vector() {
@@ -279,12 +279,12 @@ final class ActionEvents {
             if (entity == null) {
                 return null;
             }
-            long p = HybridEvents.ActionEvent.pos;
+            long p = SoulEvents.ActionEvent.pos;
             return entity.getWorld()
                     .getBlockAt(
-                            e.get(JAVA_INT, p + HybridCore.BlockPos.x),
-                            e.get(JAVA_INT, p + HybridCore.BlockPos.y),
-                            e.get(JAVA_INT, p + HybridCore.BlockPos.z));
+                            e.get(JAVA_INT, p + SoulCore.BlockPos.x),
+                            e.get(JAVA_INT, p + SoulCore.BlockPos.y),
+                            e.get(JAVA_INT, p + SoulCore.BlockPos.z));
         }
 
         EquipmentSlot hand() {
@@ -292,15 +292,15 @@ final class ActionEvents {
         }
 
         void value(int v) {
-            e.set(JAVA_INT, HybridEvents.ActionEvent.value, v);
+            e.set(JAVA_INT, SoulEvents.ActionEvent.value, v);
         }
 
         void flags(boolean on) {
-            e.set(JAVA_INT, HybridEvents.ActionEvent.flags, on ? 1 : 0);
+            e.set(JAVA_INT, SoulEvents.ActionEvent.flags, on ? 1 : 0);
         }
 
         void amount(double v) {
-            e.set(JAVA_DOUBLE, HybridEvents.ActionEvent.amount, v);
+            e.set(JAVA_DOUBLE, SoulEvents.ActionEvent.amount, v);
         }
 
         void to(Vector v) {
@@ -308,22 +308,22 @@ final class ActionEvents {
             l.setX(v.getX());
             l.setY(v.getY());
             l.setZ(v.getZ());
-            Events.writeLocation(e, HybridEvents.ActionEvent.to, l);
+            Events.writeLocation(e, SoulEvents.ActionEvent.to, l);
         }
     }
 
     private static Events.State action(MemorySegment e) {
         A a = new A(
                 e,
-                EntityEvents.entity(e, HybridEvents.ActionEvent.entity, HybridEvents.ActionEvent.kind),
-                EntityEvents.entity(e, HybridEvents.ActionEvent.other, HybridEvents.ActionEvent.other_kind),
-                e.get(JAVA_INT, HybridEvents.ActionEvent.cause));
+                EntityEvents.entity(e, SoulEvents.ActionEvent.entity, SoulEvents.ActionEvent.kind),
+                EntityEvents.entity(e, SoulEvents.ActionEvent.other, SoulEvents.ActionEvent.other_kind),
+                e.get(JAVA_INT, SoulEvents.ActionEvent.cause));
         if (a.entity == null) {
             return null;
         }
-        int action = e.get(JAVA_INT, HybridEvents.ActionEvent.action);
+        int action = e.get(JAVA_INT, SoulEvents.ActionEvent.action);
         return switch (action) {
-            case HybridEvents.gameplay_action.EXPLOSION_PRIME -> {
+            case SoulEvents.gameplay_action.EXPLOSION_PRIME -> {
                 if (!Events.listens(ExplosionPrimeEvent.class)) {
                     yield null;
                 }
@@ -333,7 +333,7 @@ final class ActionEvents {
                     a.flags(ev.getFire());
                 });
             }
-            case HybridEvents.gameplay_action.ENTITY_TELEPORT -> {
+            case SoulEvents.gameplay_action.ENTITY_TELEPORT -> {
                 if (!Events.listens(EntityTeleportEvent.class)) {
                     yield null;
                 }
@@ -342,11 +342,11 @@ final class ActionEvents {
                     if (ev.getTo() == null) {
                         ev.setCancelled(true);
                     } else {
-                        Events.writeLocation(e, HybridEvents.ActionEvent.to, ev.getTo());
+                        Events.writeLocation(e, SoulEvents.ActionEvent.to, ev.getTo());
                     }
                 });
             }
-            case HybridEvents.gameplay_action.CREEPER_POWER -> {
+            case SoulEvents.gameplay_action.CREEPER_POWER -> {
                 if (!Events.listens(CreeperPowerEvent.class) || !(a.entity instanceof Creeper c)) {
                     yield null;
                 }
@@ -356,14 +356,14 @@ final class ActionEvents {
                                 ? new CreeperPowerEvent(c, l, CreeperPowerEvent.PowerCause.LIGHTNING)
                                 : new CreeperPowerEvent(c, CreeperPowerEvent.PowerCause.SET_ON));
             }
-            case HybridEvents.gameplay_action.SLIME_SPLIT -> {
+            case SoulEvents.gameplay_action.SLIME_SPLIT -> {
                 if (!Events.listens(SlimeSplitEvent.class) || !(a.entity instanceof Slime slime)) {
                     yield null;
                 }
                 SlimeSplitEvent ev = new SlimeSplitEvent(slime, a.value());
                 yield EventStates.Fire.of(e, ev, () -> a.value(ev.getCount()));
             }
-            case HybridEvents.gameplay_action.ENTER_LOVE_MODE -> {
+            case SoulEvents.gameplay_action.ENTER_LOVE_MODE -> {
                 if (!Events.listens(EntityEnterLoveModeEvent.class) || !(a.entity instanceof Animals animal)) {
                     yield null;
                 }
@@ -371,7 +371,7 @@ final class ActionEvents {
                         animal, a.other instanceof HumanEntity human ? human : null, a.value());
                 yield EventStates.Fire.of(e, ev, () -> a.value(ev.getTicksInLove()));
             }
-            case HybridEvents.gameplay_action.SHEAR_ENTITY -> {
+            case SoulEvents.gameplay_action.SHEAR_ENTITY -> {
                 if (!Events.listens(PlayerShearEntityEvent.class)
                         || !(a.entity instanceof Player p)
                         || a.other == null) {
@@ -380,24 +380,24 @@ final class ActionEvents {
                 yield EventStates.Fire.of(
                         e, new PlayerShearEntityEvent(p, a.other, a.item(), a.hand(), new ArrayList<>()));
             }
-            case HybridEvents.gameplay_action.LEASH_ENTITY -> {
-                Entity holder = EntityEvents.entity(e, HybridEvents.ActionEvent.holder);
+            case SoulEvents.gameplay_action.LEASH_ENTITY -> {
+                Entity holder = EntityEvents.entity(e, SoulEvents.ActionEvent.holder);
                 if (!Events.listens(PlayerLeashEntityEvent.class) || !(a.other instanceof Player p) || holder == null) {
                     yield null;
                 }
                 yield EventStates.Fire.of(e, new PlayerLeashEntityEvent(a.entity, holder, p, a.hand()));
             }
-            case HybridEvents.gameplay_action.UNLEASH_ENTITY -> unleash(a);
-            case HybridEvents.gameplay_action.CLIENT_TICK_END,
-                    HybridEvents.gameplay_action.ENTITY_MOVE,
-                    HybridEvents.gameplay_action.PLAYER_CHUNK_LOAD,
-                    HybridEvents.gameplay_action.PLAYER_CHUNK_UNLOAD,
-                    HybridEvents.gameplay_action.ENTITY_COLLIDE,
-                    HybridEvents.gameplay_action.EFFECT_TICK,
-                    HybridEvents.gameplay_action.ENTITY_JUMP,
-                    HybridEvents.gameplay_action.ENTITY_PATHFIND,
-                    HybridEvents.gameplay_action.PLAYER_VELOCITY,
-                    HybridEvents.gameplay_action.FAIL_MOVE,
+            case SoulEvents.gameplay_action.UNLEASH_ENTITY -> unleash(a);
+            case SoulEvents.gameplay_action.CLIENT_TICK_END,
+                    SoulEvents.gameplay_action.ENTITY_MOVE,
+                    SoulEvents.gameplay_action.PLAYER_CHUNK_LOAD,
+                    SoulEvents.gameplay_action.PLAYER_CHUNK_UNLOAD,
+                    SoulEvents.gameplay_action.ENTITY_COLLIDE,
+                    SoulEvents.gameplay_action.EFFECT_TICK,
+                    SoulEvents.gameplay_action.ENTITY_JUMP,
+                    SoulEvents.gameplay_action.ENTITY_PATHFIND,
+                    SoulEvents.gameplay_action.PLAYER_VELOCITY,
+                    SoulEvents.gameplay_action.FAIL_MOVE,
                     TickActionEvents.ENDERMAN_ATTACK_PLAYER,
                     TickActionEvents.SPIN_ATTACK,
                     TickActionEvents.INSIDE_BLOCK,
@@ -424,10 +424,10 @@ final class ActionEvents {
             return null;
         }
         EntityUnleashEvent.UnleashReason reason = switch (a.cause) {
-            case HybridEvents.unleash_reason.HOLDER_GONE -> EntityUnleashEvent.UnleashReason.HOLDER_GONE;
-            case HybridEvents.unleash_reason.DISTANCE -> EntityUnleashEvent.UnleashReason.DISTANCE;
-            case HybridEvents.unleash_reason.LEASHED_GONE -> EntityUnleashEvent.UnleashReason.LEASHED_GONE;
-            case HybridEvents.unleash_reason.PLAYER_UNLEASH -> EntityUnleashEvent.UnleashReason.PLAYER_UNLEASH;
+            case SoulEvents.unleash_reason.HOLDER_GONE -> EntityUnleashEvent.UnleashReason.HOLDER_GONE;
+            case SoulEvents.unleash_reason.DISTANCE -> EntityUnleashEvent.UnleashReason.DISTANCE;
+            case SoulEvents.unleash_reason.LEASHED_GONE -> EntityUnleashEvent.UnleashReason.LEASHED_GONE;
+            case SoulEvents.unleash_reason.PLAYER_UNLEASH -> EntityUnleashEvent.UnleashReason.PLAYER_UNLEASH;
             default -> EntityUnleashEvent.UnleashReason.UNKNOWN;
         };
         EntityUnleashEvent ev = new EntityUnleashEvent(a.entity, reason, drop);

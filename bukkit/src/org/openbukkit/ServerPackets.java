@@ -28,7 +28,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import org.bukkit.Bukkit;
-import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerCommandSendEvent;
 import org.bukkit.util.CachedServerIcon;
@@ -41,7 +40,7 @@ import org.openbukkit.jvm.Native;
  * server list ping ({@link PaperServerListPingEvent}) from the status response. A packet
  * listener is only installed when a plugin jar refers to one of these events.
  */
-final class ServerPackets {
+public final class ServerPackets {
     private ServerPackets() {}
 
     /** Paper's {@code PlayerUntrackEntityEvent} (internal name). */
@@ -66,6 +65,8 @@ final class ServerPackets {
             UNTRACK,
             CONDUCT,
             RECONFIGURE,
+            ConfigurePhase.EVENT,
+            ClientEvents.VALIDATE,
             "com/destroystokyo/paper/event/server/PaperServerListPingEvent",
             "com/destroystokyo/paper/event/server/AsyncTabCompleteEvent");
 
@@ -91,41 +92,53 @@ final class ServerPackets {
     static void install(Set<String> referred) {
         if (referred.contains("org/bukkit/event/player/PlayerCommandSendEvent") || referred.contains(SEND_COMMANDS)) {
             listen(
-                    HybridNetwork.packet_state.PLAY,
-                    HybridNetwork.packet_direction.CLIENTBOUND,
+                    SoulNetwork.packet_state.PLAY,
+                    SoulNetwork.packet_direction.CLIENTBOUND,
                     "minecraft:commands",
                     ServerPackets::commands);
         }
         boolean track = referred.contains("io/papermc/paper/event/player/PlayerTrackEntityEvent");
         recordTracked = referred.contains(UNTRACK);
-        if (track || recordTracked) {
-            listen(
-                    HybridNetwork.packet_state.PLAY,
-                    HybridNetwork.packet_direction.CLIENTBOUND,
-                    "minecraft:add_entity",
-                    ServerPackets::track);
+        if ((track || recordTracked)
+                && listen(
+                        SoulNetwork.packet_state.PLAY,
+                        SoulNetwork.packet_direction.CLIENTBOUND,
+                        "minecraft:add_entity",
+                        ServerPackets::track,
+                        false)) {
+            addEntityId = packetId(
+                    SoulNetwork.packet_state.PLAY, SoulNetwork.packet_direction.CLIENTBOUND, "minecraft:add_entity");
         }
         if (recordTracked) {
             listen(
-                    HybridNetwork.packet_state.PLAY,
-                    HybridNetwork.packet_direction.CLIENTBOUND,
+                    SoulNetwork.packet_state.PLAY,
+                    SoulNetwork.packet_direction.CLIENTBOUND,
                     "minecraft:remove_entities",
                     ServerPackets::untrack);
         }
         if (referred.contains(CONDUCT)) {
             listen(
-                    HybridNetwork.packet_state.CONFIGURATION,
-                    HybridNetwork.packet_direction.CLIENTBOUND,
+                    SoulNetwork.packet_state.CONFIGURATION,
+                    SoulNetwork.packet_direction.CLIENTBOUND,
                     "minecraft:code_of_conduct",
                     ServerPackets::conduct);
         }
         if (referred.contains(RECONFIGURE)) {
             listen(
-                    HybridNetwork.packet_state.PLAY,
-                    HybridNetwork.packet_direction.SERVERBOUND,
+                    SoulNetwork.packet_state.PLAY,
+                    SoulNetwork.packet_direction.SERVERBOUND,
                     "minecraft:configuration_acknowledged",
                     ServerPackets::reconfigured);
             reconfigureListened = true;
+        }
+        ConfigurePhase.install(referred);
+        if (referred.contains(ClientEvents.VALIDATE)) {
+            listen(
+                    SoulNetwork.packet_state.CONFIGURATION,
+                    SoulNetwork.packet_direction.SERVERBOUND,
+                    "minecraft:finish_configuration",
+                    ClientEvents::configured,
+                    false);
         }
         if (referred.contains("com/destroystokyo/paper/event/server/AsyncTabCompleteEvent")) {
             TabCompletes.subscribe();
@@ -135,47 +148,66 @@ final class ServerPackets {
                 // The server's own ping event where it has one, else the status packets.
                 && !(ServerPing.supported() && ServerPing.subscribe())) {
             listen(
-                    HybridNetwork.packet_state.HANDSHAKE,
-                    HybridNetwork.packet_direction.SERVERBOUND,
+                    SoulNetwork.packet_state.HANDSHAKE,
+                    SoulNetwork.packet_direction.SERVERBOUND,
                     "minecraft:intention",
                     ServerPackets::hello);
             listen(
-                    HybridNetwork.packet_state.STATUS,
-                    HybridNetwork.packet_direction.CLIENTBOUND,
+                    SoulNetwork.packet_state.STATUS,
+                    SoulNetwork.packet_direction.CLIENTBOUND,
                     "minecraft:status_response",
                     ServerPackets::status);
         }
     }
 
     static void listen(int state, int direction, String name, Handler handler) {
-        var s = Native.scratch();
-        MemorySegment idOut = s.alloc(4);
-        if (HybridNetwork.packet_id(Native.plugin, state, direction, s.str(name), idOut) != HybridCore.status.OK) {
+        listen(state, direction, name, handler, false);
+    }
+
+    /**
+     * Listens to a packet; {@code concurrent}: the handler runs on the network threads without
+     * the layer's lock and without a callback context (it must be thread-safe and must not wait).
+     * Whether the server took the listener.
+     */
+    static boolean listen(int state, int direction, String name, Handler handler, boolean concurrent) {
+        int id = packetId(state, direction, name);
+        if (id < 0) {
             Native.log(
-                    HybridCore.log_level.WARN,
+                    SoulCore.log_level.WARN,
                     "The server has no packet " + name + "; its Bukkit event is not delivered");
-            return;
+            return false;
         }
-        int id = idOut.get(JAVA_INT, 0);
+        var s = Native.scratch();
         HANDLERS.add(handler);
-        MemorySegment spec = s.alloc(HybridNetwork.PacketSpec.SIZE);
+        MemorySegment spec = s.alloc(SoulNetwork.PacketSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, HybridNetwork.PacketSpec.size, (int) HybridNetwork.PacketSpec.SIZE);
-        spec.set(JAVA_INT, HybridNetwork.PacketSpec.direction, direction);
-        spec.set(JAVA_INT, HybridNetwork.PacketSpec.state, state);
-        spec.set(JAVA_INT, HybridNetwork.PacketSpec.id, id);
-        spec.set(JAVA_INT, HybridNetwork.PacketSpec.priority, HybridCore.priority.NORMAL);
-        spec.set(JAVA_INT, HybridNetwork.PacketSpec.flags, 0);
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.size, (int) SoulNetwork.PacketSpec.SIZE);
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.direction, direction);
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.state, state);
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.id, id);
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.priority, SoulCore.priority.NORMAL);
+        spec.set(JAVA_INT, SoulNetwork.PacketSpec.flags, concurrent ? SoulNetwork.packet_listen.CONCURRENT : 0);
         spec.set(
                 ADDRESS,
-                HybridNetwork.PacketSpec.run,
-                Native.upcall(ServerPackets.class, "run", HybridNetwork.Fn.PacketFn));
-        spec.set(ADDRESS, HybridNetwork.PacketSpec.drop, MemorySegment.NULL);
-        spec.set(ADDRESS, HybridNetwork.PacketSpec.user, MemorySegment.ofAddress(HANDLERS.size()));
-        int status = HybridNetwork.subscribe(Native.plugin, spec, s.alloc(8));
-        if (status != HybridCore.status.OK) {
-            Native.log(HybridCore.log_level.ERROR, "Could not listen to " + name + " (status " + status + ")");
+                SoulNetwork.PacketSpec.run,
+                Native.upcall(ServerPackets.class, concurrent ? "runConcurrent" : "run", SoulNetwork.Fn.PacketFn));
+        spec.set(ADDRESS, SoulNetwork.PacketSpec.drop, MemorySegment.NULL);
+        spec.set(ADDRESS, SoulNetwork.PacketSpec.user, MemorySegment.ofAddress(HANDLERS.size()));
+        int status = SoulNetwork.subscribe(Native.plugin, spec, s.alloc(8));
+        if (status != SoulCore.status.OK) {
+            Native.log(SoulCore.log_level.ERROR, "Could not listen to " + name + " (status " + status + ")");
+            return false;
         }
+        return true;
+    }
+
+    /** A packet's id, -1 where the server has none of that name. */
+    private static int packetId(int state, int direction, String name) {
+        var s = Native.scratch();
+        MemorySegment idOut = s.alloc(4);
+        return SoulNetwork.packet_id(Native.plugin, state, direction, s.str(name), idOut) == SoulCore.status.OK
+                ? idOut.get(JAVA_INT, 0)
+                : -1;
     }
 
     @SuppressWarnings("unused")
@@ -184,55 +216,68 @@ final class ServerPackets {
         Ctx.set(ctx);
         Native.epoch++;
         try {
-            int index = (int) user.address() - 1;
-            if (index < 0 || index >= HANDLERS.size()) {
-                return HybridCore.status.OK;
-            }
-            MemorySegment ev = event.reinterpret(HybridNetwork.PacketEvent.SIZE);
-            if (ev.get(JAVA_INT, HybridNetwork.PacketEvent.cancelled) != 0) {
-                return HybridCore.status.OK;
-            }
-            long len = ev.get(JAVA_LONG, HybridNetwork.PacketEvent.body + HybridCore.Bytes.len);
-            byte[] body = ev.get(ADDRESS, HybridNetwork.PacketEvent.body + HybridCore.Bytes.ptr)
-                    .reinterpret(len)
-                    .toArray(JAVA_BYTE);
-            UUID player = Native.uuid(ev.asSlice(HybridNetwork.PacketEvent.player, HybridCore.Uuid.SIZE));
-            long connection = ev.get(JAVA_LONG, HybridNetwork.PacketEvent.connection);
-            String address = Native.string(ev.asSlice(HybridNetwork.PacketEvent.address, HybridCore.Str.SIZE));
-            byte[] out = HANDLERS.get(index).handle(connection, player, address, body);
-            if (out == CANCEL) {
-                ev.set(JAVA_INT, HybridNetwork.PacketEvent.cancelled, 1);
-            } else if (out != null) {
-                replace(ev, out);
-            }
-        } catch (Throwable t) {
-            RepeatedErrors.log(HybridCore.log_level.ERROR, "A Bukkit network event failed", t);
+            dispatch(user, event);
         } finally {
             Ctx.set(previous);
             Native.epoch++;
         }
-        return HybridCore.status.OK;
+        return SoulCore.status.OK;
+    }
+
+    /** A concurrent listener's call: no context, the layer's epoch left alone (other threads run). */
+    @SuppressWarnings("unused")
+    private static int runConcurrent(MemorySegment user, MemorySegment ctx, MemorySegment event) {
+        dispatch(user, event);
+        return SoulCore.status.OK;
+    }
+
+    private static void dispatch(MemorySegment user, MemorySegment event) {
+        try {
+            int index = (int) user.address() - 1;
+            if (index < 0 || index >= HANDLERS.size()) {
+                return;
+            }
+            MemorySegment ev = event.reinterpret(SoulNetwork.PacketEvent.SIZE);
+            if (ev.get(JAVA_INT, SoulNetwork.PacketEvent.cancelled) != 0) {
+                return;
+            }
+            long len = ev.get(JAVA_LONG, SoulNetwork.PacketEvent.body + SoulCore.Bytes.len);
+            byte[] body = ev.get(ADDRESS, SoulNetwork.PacketEvent.body + SoulCore.Bytes.ptr)
+                    .reinterpret(len)
+                    .toArray(JAVA_BYTE);
+            UUID player = Native.uuid(ev.asSlice(SoulNetwork.PacketEvent.player, SoulCore.Uuid.SIZE));
+            long connection = ev.get(JAVA_LONG, SoulNetwork.PacketEvent.connection);
+            String address = Native.string(ev.asSlice(SoulNetwork.PacketEvent.address, SoulCore.Str.SIZE));
+            byte[] out = HANDLERS.get(index).handle(connection, player, address, body);
+            if (out == CANCEL) {
+                ev.set(JAVA_INT, SoulNetwork.PacketEvent.cancelled, 1);
+            } else if (out != null) {
+                replace(ev, out);
+            }
+        } catch (Throwable t) {
+            RepeatedErrors.log(SoulCore.log_level.ERROR, "A Bukkit network event failed", t);
+        }
     }
 
     static void replace(MemorySegment ev, byte[] body) throws Throwable {
-        MemorySegment out = ev.get(ADDRESS, HybridNetwork.PacketEvent.out).reinterpret(HybridNetwork.PacketOut.SIZE);
-        long fn = out.get(ADDRESS, HybridNetwork.PacketOut.set).address();
+        MemorySegment out = ev.get(ADDRESS, SoulNetwork.PacketEvent.out).reinterpret(SoulNetwork.PacketOut.SIZE);
+        long fn = out.get(ADDRESS, SoulNetwork.PacketOut.set).address();
         SetBody cached = setBody;
         if (cached == null || cached.address != fn) {
             cached = new SetBody(
-                    fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), HybridNetwork.Fn.PacketSetFn));
+                    fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), SoulNetwork.Fn.PacketSetFn));
             setBody = cached;
         }
         MethodHandle set = cached.handle;
         var s = Native.scratch();
         MemorySegment data = s.alloc(Math.max(body.length, 1));
         MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
-        MemorySegment bytes = s.alloc(HybridCore.Bytes.SIZE);
-        bytes.set(ADDRESS, HybridCore.Bytes.ptr, data);
-        bytes.set(JAVA_LONG, HybridCore.Bytes.len, body.length);
-        int status = (int) set.invokeExact(out.get(ADDRESS, HybridNetwork.PacketOut.state), bytes);
-        if (status != HybridCore.status.OK) {
-            Native.log(HybridCore.log_level.WARN, "The server refused a changed packet (status " + status + ")");
+        MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
+        bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, SoulCore.Bytes.len, body.length);
+        int status = (int) set.invokeExact(out.get(ADDRESS, SoulNetwork.PacketOut.state), bytes);
+        if (status != SoulCore.status.OK) {
+            Native.log(SoulCore.log_level.WARN, "The server refused a changed packet (status " + status + ")");
         }
     }
 
@@ -243,29 +288,29 @@ final class ServerPackets {
      * false where the server cannot (not a clientbound play packet).
      */
     static boolean insert(MemorySegment ev, boolean after, byte[] body) {
-        MemorySegment out = ev.get(ADDRESS, HybridNetwork.PacketEvent.out).reinterpret(HybridNetwork.PacketOut.SIZE);
-        long fn = out.get(ADDRESS, HybridNetwork.PacketOut.insert).address();
+        MemorySegment out = ev.get(ADDRESS, SoulNetwork.PacketEvent.out).reinterpret(SoulNetwork.PacketOut.SIZE);
+        long fn = out.get(ADDRESS, SoulNetwork.PacketOut.insert).address();
         if (fn == 0) {
             return false;
         }
         SetBody cached = insertBody;
         if (cached == null || cached.address != fn) {
             cached = new SetBody(
-                    fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), HybridNetwork.Fn.PacketInsertFn));
+                    fn, Native.LINKER.downcallHandle(MemorySegment.ofAddress(fn), SoulNetwork.Fn.PacketInsertFn));
             insertBody = cached;
         }
         var s = Native.scratch();
         MemorySegment data = s.alloc(Math.max(body.length, 1));
         MemorySegment.copy(body, 0, data, JAVA_BYTE, 0, body.length);
-        MemorySegment bytes = s.alloc(HybridCore.Bytes.SIZE);
-        bytes.set(ADDRESS, HybridCore.Bytes.ptr, data);
-        bytes.set(JAVA_LONG, HybridCore.Bytes.len, body.length);
+        MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
+        bytes.set(ADDRESS, SoulCore.Bytes.ptr, data);
+        bytes.set(JAVA_LONG, SoulCore.Bytes.len, body.length);
         try {
             return (int) cached.handle.invokeExact(
-                            out.get(ADDRESS, HybridNetwork.PacketOut.state),
-                            after ? HybridNetwork.packet_place.AFTER : HybridNetwork.packet_place.BEFORE,
+                            out.get(ADDRESS, SoulNetwork.PacketOut.state),
+                            after ? SoulNetwork.packet_place.AFTER : SoulNetwork.packet_place.BEFORE,
                             bytes)
-                    == HybridCore.status.OK;
+                    == SoulCore.status.OK;
         } catch (Throwable t) {
             return false;
         }
@@ -273,200 +318,168 @@ final class ServerPackets {
 
     // ----- PlayerTrackEntityEvent
 
-    /** The fields of a {@code minecraft:add_entity} body the track events need. */
-    record Spawn(int networkId, UUID id, int typeId, double x, double y, double z, float yaw, float pitch) {}
-
-    /**
-     * Parses a {@code minecraft:add_entity} body; null when it is empty, too short or cannot be
-     * read (a plugin may have replaced or dropped the packet). Never throws on malformed input.
-     * Layout: packet id, entity id, UUID, entity type, x, y, z, movement ({@code LpVec3}),
-     * pitch, yaw, head yaw, data.
-     */
-    static Spawn parseSpawn(byte[] body) {
-        if (body == null || body.length < 48) {
-            return null;
-        }
-        try {
-            Reader r = new Reader(body);
-            r.varInt(); // packet id
-            int networkId = r.varInt();
-            UUID id = new UUID(r.u64(), r.u64());
-            int typeId = r.varInt();
-            if (networkId < 0 || typeId < 0) {
-                return null;
-            }
-            double x = r.f64();
-            double y = r.f64();
-            double z = r.f64();
-            // Movement: LpVec3, a zero byte or six bytes (plus a VarInt length when the flag is set).
-            int flags = r.u8();
-            if (flags != 0) {
-                r.u8();
-                r.u32();
-                if ((flags & 4) != 0) {
-                    r.varInt();
-                }
-            }
-            float pitch = r.i8() * 360.0f / 256.0f;
-            float yaw = r.i8() * 360.0f / 256.0f;
-            return new Spawn(networkId, id, typeId, x, y, z, yaw, pitch);
-        } catch (RuntimeException e) {
-            return null;
-        }
-    }
-
-    /**
-     * The entity of a spawn packet for the track events, built from the packet itself: the
-     * listeners run on the network thread, where asking the server for an entity's location is
-     * not allowed. A player is the online player; any other entity gets its type, network id
-     * and position from the packet, so the listeners' reads need no server call.
-     */
-    static org.bukkit.entity.Entity entityFor(
-            VPlayer viewer,
-            UUID id,
-            int networkId,
-            int typeId,
-            VWorld world,
-            double x,
-            double y,
-            double z,
-            float yaw,
-            float pitch) {
-        VPlayer online = Layer.server.players.get(id);
-        if (online != null && !online.leaving && !online.disconnected) {
-            return online;
-        }
-        if (world == null) {
-            try {
-                world = (VWorld) viewer.getWorld();
-            } catch (RuntimeException e) {
-                return null;
-            }
-        }
-        if (world == null) {
-            return null;
-        }
-        org.bukkit.entity.EntityType type = NmsMode.entityType(typeId);
-        org.bukkit.entity.Entity entity = type == null || type == org.bukkit.entity.EntityType.UNKNOWN
-                ? VEntity.create(world, id)
-                : VEntity.create(world, id, type);
-        if (entity instanceof VEntityBase base) {
-            base.knownType = type == null ? org.bukkit.entity.EntityType.UNKNOWN : type;
-            base.pinLocation(networkId, new Location(world, x, y, z, yaw, pitch));
-        }
-        return entity;
-    }
-
     /**
      * Paper's {@code PlayerTrackEntityEvent} from the entity spawn a player is sent: the player
      * starts to see the entity. Cancelled, the player is not sent the spawn.
      */
-    static byte[] track(long connection, UUID uuid, String address, byte[] body) {
-        VPlayer player = Layer.server.players.get(uuid);
+    private static byte[] track(long connection, UUID uuid, String address, byte[] body) {
+        Player player = Bukkit.getPlayer(uuid);
         if (player == null) {
             return null;
         }
-        Spawn spawn = parseSpawn(body);
-        if (spawn == null) {
+        org.bukkit.World world;
+        try {
+            world = player.getWorld();
+        } catch (IllegalStateException leaving) {
             return null;
         }
-        VWorld world = null;
-        try {
-            world = (VWorld) player.getWorld();
-        } catch (RuntimeException ignored) {
-            // not in a loaded world: the event only needs the entity
+        return world instanceof VWorld w ? track(player, w, body) : null;
+    }
+
+    /**
+     * {@link #track} for a receiver in {@code world}. The listener runs on a network thread whose
+     * context owns no world, so the entity is not looked up there (that read is refused): the
+     * spawn itself names it, its type and the receiver's world, and its network id and position
+     * (yaw and pitch in the packet's 256 steps) answer the event's reads of them, as Paper's
+     * listeners read the entity where the tracker sends the spawn ({@code getLocation},
+     * {@code getEntityId}, {@code CraftEntity.getHandle()}). A spawn a plugin sent shows no
+     * entity of the server's tracking and fires nothing, as on Paper.
+     */
+    static byte[] track(Player player, VWorld world, byte[] body) {
+        Reader r = new Reader(body);
+        r.varInt();
+        int networkId = r.varInt();
+        UUID id = new UUID(r.u64(), r.u64());
+        int type = r.varInt();
+        if (pluginSpawn(player.getUniqueId(), id)) {
+            return null;
+        }
+        org.bukkit.entity.Entity entity = Layer.server.players.get(id);
+        if (entity == null) {
+            org.bukkit.NamespacedKey key = VMenuViews.registryKey("minecraft:entity_type", type);
+            if (key == null) {
+                return null;
+            }
+            entity = VEntity.create(world, id, VEntity.typeOf(key.toString()));
         }
         if (Events.listens(io.papermc.paper.event.player.PlayerTrackEntityEvent.class)) {
-            org.bukkit.entity.Entity entity = entityFor(
-                    player,
-                    spawn.id(),
-                    spawn.networkId(),
-                    spawn.typeId(),
-                    world,
-                    spawn.x(),
-                    spawn.y(),
-                    spawn.z(),
-                    spawn.yaw(),
-                    spawn.pitch());
-            if (entity == null) {
-                return null;
+            if (entity instanceof VEntityBase v && Ctx.mine()) {
+                double x = Double.longBitsToDouble(r.u64());
+                double y = Double.longBitsToDouble(r.u64());
+                double z = Double.longBitsToDouble(r.u64());
+                r.lpVec3();
+                float pitch = (byte) r.u8() * 360 / 256.0F;
+                float yaw = (byte) r.u8() * 360 / 256.0F;
+                v.spawnSent(networkId, world, x, y, z, yaw, pitch);
             }
             if (!new io.papermc.paper.event.player.PlayerTrackEntityEvent(player, entity).callEvent()) {
                 return CANCEL;
             }
         }
         if (recordTracked) {
-            Map<Integer, Tracked> seen = TRACKED.computeIfAbsent(uuid, k -> new ConcurrentHashMap<>());
+            Map<Integer, org.bukkit.entity.Entity> seen =
+                    TRACKED.computeIfAbsent(player.getUniqueId(), k -> new ConcurrentHashMap<>());
             if (seen.size() >= MAX_TRACKED) {
                 // Entities the client forgot without a removal (respawn, world change).
                 seen.clear();
             }
-            seen.put(
-                    spawn.networkId(),
-                    new Tracked(
-                            spawn.id(),
-                            spawn.typeId(),
-                            world,
-                            spawn.x(),
-                            spawn.y(),
-                            spawn.z(),
-                            spawn.yaw(),
-                            spawn.pitch()));
+            seen.put(networkId, entity);
         }
         return null;
+    }
+
+    /** The {@code add_entity} packet id while {@link #track} listens, else -1. */
+    static volatile int addEntityId = -1;
+
+    private record SentSpawn(UUID player, UUID entity) {}
+
+    /** Spawns plugins sent through the packet listeners that {@link #track} has not seen yet, by count. */
+    private static final Map<SentSpawn, Integer> PLUGIN_SPAWNS = new ConcurrentHashMap<>();
+
+    /**
+     * A play packet body a plugin sends {@code player} with {@code SoulNetwork.send} flags: a spawn
+     * passing the packet listeners shows no entity of the server's tracking (a hologram, a client
+     * side NPC), so it fires no {@code PlayerTrackEntityEvent}. Call before the send, and
+     * {@link #pluginSendFailed} when the server refused it.
+     */
+    public static void pluginSends(UUID player, byte[] body, int flags) {
+        countPluginSpawn(player, body, flags, 1);
+    }
+
+    /** Undoes {@link #pluginSends} for a packet the server refused. */
+    public static void pluginSendFailed(UUID player, byte[] body, int flags) {
+        countPluginSpawn(player, body, flags, -1);
+    }
+
+    private static void countPluginSpawn(UUID player, byte[] body, int flags, int delta) {
+        int id = addEntityId;
+        if (id < 0 || player == null || body == null || (flags & SoulNetwork.packet_send.SKIP_LISTENERS) != 0) {
+            return;
+        }
+        try {
+            Reader r = new Reader(body);
+            if (r.varInt() != id) {
+                return;
+            }
+            r.varInt();
+            SentSpawn key = new SentSpawn(player, new UUID(r.u64(), r.u64()));
+            if (delta > 0 && PLUGIN_SPAWNS.size() >= MAX_TRACKED) {
+                // Spawns of players who never received them.
+                PLUGIN_SPAWNS.clear();
+            }
+            PLUGIN_SPAWNS.compute(key, (k, n) -> {
+                int count = (n == null ? 0 : n) + delta;
+                return count > 0 ? count : null;
+            });
+        } catch (IllegalArgumentException malformed) {
+            // the server refuses it
+        }
+    }
+
+    /** Whether a plugin sent this spawn (counted once). */
+    private static boolean pluginSpawn(UUID player, UUID entity) {
+        if (PLUGIN_SPAWNS.isEmpty()) {
+            return false;
+        }
+        boolean[] sent = {false};
+        PLUGIN_SPAWNS.computeIfPresent(new SentSpawn(player, entity), (k, n) -> {
+            sent[0] = true;
+            return n > 1 ? n - 1 : null;
+        });
+        return sent[0];
     }
 
     // ----- PlayerUntrackEntityEvent
 
     /** Whether a plugin refers to {@code PlayerUntrackEntityEvent}: the spawns sent are remembered. */
-    private static volatile boolean recordTracked;
-
-    /** An entity spawn remembered for {@code PlayerUntrackEntityEvent}. */
-    private record Tracked(
-            UUID id, int typeId, VWorld world, double x, double y, double z, float yaw, float pitch) {}
-
-    /** Per player: the network ids of the entities it was sent → their spawn fields. */
-    private static final Map<UUID, Map<Integer, Tracked>> TRACKED = new ConcurrentHashMap<>();
+    static volatile boolean recordTracked;
+    /**
+     * Per player: the entities it was sent by network id, as {@link #track} made them; the removal
+     * names the same entity, which may have left its world by then.
+     */
+    private static final Map<UUID, Map<Integer, org.bukkit.entity.Entity>> TRACKED = new ConcurrentHashMap<>();
 
     private static final int MAX_TRACKED = 1 << 16;
 
     /** Paper's {@code PlayerUntrackEntityEvent} from the entity removals a player is sent. */
     private static byte[] untrack(long connection, UUID uuid, String address, byte[] body) {
-        VPlayer player = Layer.server.players.get(uuid);
-        Map<Integer, Tracked> seen = TRACKED.get(uuid);
-        if (player == null || seen == null || body == null || body.length < 2) {
+        Player player = Bukkit.getPlayer(uuid);
+        return player == null ? null : untrack(player, body);
+    }
+
+    static byte[] untrack(Player player, byte[] body) {
+        Map<Integer, org.bukkit.entity.Entity> seen = TRACKED.get(player.getUniqueId());
+        if (seen == null) {
             return null;
         }
-        try {
-            Reader r = new Reader(body);
-            r.varInt(); // packet id
-            int count = r.varInt();
-            if (count < 0 || count > 1 << 20) {
-                return null;
+        Reader r = new Reader(body);
+        r.varInt();
+        int count = r.varInt();
+        for (int i = 0; i < count; i++) {
+            org.bukkit.entity.Entity entity = seen.remove(r.varInt());
+            if (entity != null) {
+                new io.papermc.paper.event.player.PlayerUntrackEntityEvent(player, entity).callEvent();
             }
-            for (int i = 0; i < count; i++) {
-                int networkId = r.varInt();
-                Tracked tracked = seen.remove(networkId);
-                if (tracked == null) {
-                    continue;
-                }
-                org.bukkit.entity.Entity entity = entityFor(
-                        player,
-                        tracked.id(),
-                        networkId,
-                        tracked.typeId(),
-                        tracked.world(),
-                        tracked.x(),
-                        tracked.y(),
-                        tracked.z(),
-                        tracked.yaw(),
-                        tracked.pitch());
-                if (entity != null) {
-                    new io.papermc.paper.event.player.PlayerUntrackEntityEvent(player, entity).callEvent();
-                }
-            }
-        } catch (RuntimeException ignored) {
-            // short or malformed remove_entities body: drop the unreadable remainder
         }
         return null;
     }
@@ -474,6 +487,7 @@ final class ServerPackets {
     /** Forgets what a player who left was sent. */
     static void forget(UUID player) {
         TRACKED.remove(player);
+        PLUGIN_SPAWNS.keySet().removeIf(k -> k.player().equals(player));
     }
 
     // ----- PlayerCodeOfConductSendEvent
@@ -550,9 +564,9 @@ final class ServerPackets {
 
     /** Releases the layer's hold on a connection sent back to configuration: the client joins again. */
     static void releaseReconfiguration(long connection) {
-        if (!Native.table(HybridNetwork.NAME, HybridNetwork.MAJOR, 1).equals(MemorySegment.NULL)) {
+        if (!Native.table(SoulNetwork.NAME, SoulNetwork.MAJOR, 1).equals(MemorySegment.NULL)) {
             // NOT_FOUND: the client left meanwhile; a second release changes nothing.
-            HybridNetwork.release_configuration(Native.plugin, connection);
+            SoulNetwork.release_configuration(Native.plugin, connection);
         }
     }
 
@@ -714,7 +728,10 @@ final class ServerPackets {
                 address(address.isEmpty() && hello != null ? hello.address() : address),
                 hello == null ? protocol : hello.protocol(),
                 hello == null ? null : InetSocketAddress.createUnresolved(hello.host(), hello.port()));
-        Ping ping = new Ping(client, motd, online, max, versionName, protocol, icon);
+        String contact = json.has("contact")
+                ? json.get("contact").getAsString()
+                : Bukkit.getServer().getContact();
+        Ping ping = new Ping(client, motd, online, max, versionName, protocol, icon, contact);
         if (players != null && players.has("sample")) {
             for (JsonElement e : players.getAsJsonArray("sample")) {
                 JsonObject p = e.getAsJsonObject();
@@ -753,10 +770,14 @@ final class ServerPackets {
         if (ping.getServerIcon() instanceof VServerIcon i && i.getData() != null) {
             out.addProperty("favicon", i.getData());
         }
+        if (ping.getContact() != null) {
+            out.addProperty("contact", ping.getContact());
+        }
         for (Map.Entry<String, JsonElement> e : json.entrySet()) {
             if (!out.has(e.getKey())
                     && !e.getKey().equals("players")
-                    && !e.getKey().equals("favicon")) {
+                    && !e.getKey().equals("favicon")
+                    && !e.getKey().equals("contact")) {
                 out.add(e.getKey(), e.getValue());
             }
         }
@@ -817,8 +838,9 @@ final class ServerPackets {
                 int max,
                 String version,
                 int protocol,
-                CachedServerIcon icon) {
-            super(client, motd, online, max, version, protocol, icon);
+                CachedServerIcon icon,
+                String contact) {
+            super(client, motd, online, max, version, protocol, icon, contact);
         }
 
         @Override
@@ -861,20 +883,18 @@ final class ServerPackets {
             return value;
         }
 
-        long u32() {
-            long value = 0;
-            for (int i = 0; i < 4; i++) {
-                value = (value << 8) | u8();
+        /** Skips a velocity in Mojang's packed form ({@code LpVec3}). */
+        void lpVec3() {
+            int lowest = u8();
+            if (lowest == 0) {
+                return;
             }
-            return value;
-        }
-
-        double f64() {
-            return Double.longBitsToDouble(u64());
-        }
-
-        int i8() {
-            return (byte) u8();
+            for (int i = 0; i < 5; i++) {
+                u8();
+            }
+            if ((lowest & 4) != 0) {
+                varInt();
+            }
         }
 
         int varInt() {

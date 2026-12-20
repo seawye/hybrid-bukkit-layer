@@ -9,6 +9,7 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
+import org.openbukkit.jvm.Native;
 
 /**
  * The inventory of a container block (a chest, a furnace, a jukebox, ...): its items are the
@@ -30,8 +31,25 @@ public abstract class VBlockInventory extends VInventory {
     private final VTileState snapshot;
 
     private VTileState bound;
+    /** See {@link #holder}. */
+    private final NativeBatch.Holder liveHolder;
+    /**
+     * The live slots as the callback's thread last read them, never handed out (callers get
+     * copies), and the read epoch they were read in: no host call and no callback ran since
+     * while {@link Native#epoch} is unchanged, so nothing can have changed the block entity
+     * (#1413: never kept past that). Only that thread reads and writes them.
+     */
+    private VItemStack[] liveRead;
+
+    private long liveEpoch;
     private volatile VCustomInventory reserve;
     private volatile boolean removed;
+    /**
+     * The block entity this live inventory was made for, once its block is gone from its loaded
+     * chunk: as Paper, later writes land in the removed block entity, never in the world. Empty at
+     * first (breaking the block dropped its items); null while the block entity is there.
+     */
+    private volatile VCustomInventory removedEntity;
 
     synchronized VCustomInventory reserve(long handle, int identity) {
         if (reserve == null)
@@ -44,10 +62,10 @@ public abstract class VBlockInventory extends VInventory {
         VCustomInventory store = reserve;
         if (store == null) {
             if (bound != null) bound.requireTarget();
-            return null;
+            return removedEntity;
         }
         if (!removed && !VMenuTarget.original(store.block)) removed = true;
-        return removed ? store : null;
+        return removed ? store : removedEntity;
     }
 
     String menuType() {
@@ -78,6 +96,8 @@ public abstract class VBlockInventory extends VInventory {
         this.size = size;
         this.single = single;
         this.snapshot = snapshot;
+        this.liveHolder =
+                snapshot == null && !"Book".equals(single) ? NativeBatch.Holder.blockEntity(world, x, y, z) : null;
     }
 
     /** The inventory of a block entity kind (its id, e.g. {@code minecraft:furnace}); null for a kind without one. */
@@ -189,13 +209,41 @@ public abstract class VBlockInventory extends VInventory {
         return snapshot != null ? snapshot.nbt() : NativeAccess.blockEntityData(world, x, y, z);
     }
 
-    private void write(String key, Object value) {
-        if (snapshot != null) {
-            snapshot.put(key, value);
-        } else {
-            if (!NativeAccess.mergeBlockEntityData(world, x, y, z, Map.of(key, value)))
-                throw new IllegalStateException("Cannot write block inventory");
+    /** False when the server refused a live write. */
+    private boolean write(String key, Object value) {
+        if (snapshot == null) return NativeAccess.mergeBlockEntityData(world, x, y, z, Map.of(key, value));
+        snapshot.put(key, value);
+        return true;
+    }
+
+    /** A live write the server refused: to the removed block entity when the block is gone, else an error. */
+    private void refused(int first, ItemStack[] stacks) {
+        if (!toRemoved(first, stacks)) throw new IllegalStateException("Cannot write block inventory");
+    }
+
+    /**
+     * Writes to the removed block entity when the block is gone from its loaded chunk (broken, or
+     * replaced by a block without block entity): Paper writes there without an error. An unloaded
+     * chunk or world keeps the server's answer.
+     */
+    private boolean toRemoved(int first, ItemStack[] stacks) {
+        if (bound != null || !removedFromLoadedChunk()) return false;
+        VCustomInventory store;
+        synchronized (this) {
+            if (removedEntity == null) removedEntity = VCustomInventory.create(type, size, null, null);
+            store = removedEntity;
         }
+        for (int i = 0; i < stacks.length; i++) store.setItem(first + i, stacks[i]);
+        return true;
+    }
+
+    private boolean removedFromLoadedChunk() {
+        if (snapshot != null || Layer.server.world(world.id) != world || !world.isChunkLoaded(x >> 4, z >> 4))
+            return false;
+        int state = NativeAccess.state(world, x, y, z);
+        return state >= 0
+                && !(Materials.of(state).asBlockType() instanceof org.openbukkit.registry.VBlockType t
+                        && t.hasBlockEntity());
     }
 
     /**
@@ -203,7 +251,7 @@ public abstract class VBlockInventory extends VInventory {
      * snapshot's inventory.
      */
     private NativeBatch.Holder holder() {
-        return snapshot == null && !"Book".equals(single) ? NativeBatch.Holder.blockEntity(world, x, y, z) : null;
+        return liveHolder;
     }
 
     /**
@@ -218,30 +266,106 @@ public abstract class VBlockInventory extends VInventory {
         }
         int status = NativeBatch.setSlots(h, first, stacks);
         if (bound != null && status != NativeBatch.MISSING) Ctx.check(status, "Live block slots");
-        if (status == org.openbukkit.abi.HybridCore.status.WRONG_OWNER) {
+        if (status == org.openbukkit.abi.SoulCore.status.WRONG_OWNER) {
             ItemStack[] copy = new ItemStack[stacks.length];
             for (int i = 0; i < stacks.length; i++) {
                 copy[i] = stacks[i] == null ? null : stacks[i].clone();
             }
             return NativeAccess.deferBlock(world, x, y, z, status, () -> {
                 if (independent() != null) return;
-                Ctx.check(NativeBatch.setSlots(h, first, copy), "deferred block slots");
+                int done = NativeBatch.setSlots(h, first, copy);
+                if (done != org.openbukkit.abi.SoulCore.status.NOT_FOUND || !toRemoved(first, copy))
+                    Ctx.check(done, "deferred block slots");
             });
         }
-        return status == org.openbukkit.abi.HybridCore.status.OK;
+        return status == org.openbukkit.abi.SoulCore.status.OK;
     }
 
-    /** All slots at once (one read of the block entity). */
-    private VItemStack[] all() {
-        VItemStack[] out = new VItemStack[size];
+    /**
+     * Paper's {@code maxStack} of a chest, barrel, shulker box, dispenser or dropper: the
+     * server keeps it with the block entity (setItem, menu slots and comparators follow it).
+     * Other containers and snapshots keep it here.
+     */
+    @Override
+    public int getMaxStackSize() {
+        if (liveAsync()) {
+            return Layer.server.scheduler.onWorldAndWait(world.id, this::getMaxStackSize);
+        }
         NativeBatch.Holder h = holder();
-        String[] slots = h == null ? null : NativeBatch.slots(h, size);
-        if (slots != null) {
+        int max = h == null ? -1 : NativeBatch.maxStack(h);
+        return max >= 0 ? max : super.getMaxStackSize();
+    }
+
+    @Override
+    public void setMaxStackSize(int size) {
+        super.setMaxStackSize(size);
+        if (liveAsync()) {
+            Layer.server.scheduler.onWorldAndWait(world.id, () -> {
+                setLiveMaxStack(size);
+                return null;
+            });
+            return;
+        }
+        setLiveMaxStack(size);
+    }
+
+    private void setLiveMaxStack(int size) {
+        NativeBatch.Holder h = holder();
+        if (h != null) {
+            int status = NativeBatch.setMaxStack(h, size);
+            if (status == org.openbukkit.abi.SoulCore.status.NOT_FOUND && bound == null && removedFromLoadedChunk())
+                return;
+            if (status != NativeBatch.MISSING && status != org.openbukkit.abi.SoulCore.status.UNSUPPORTED) {
+                Ctx.check(status, "Inventory.setMaxStackSize");
+            }
+        }
+    }
+
+    /** As Paper, the live contents are read from any thread: here on the world's owner. */
+    private boolean liveAsync() {
+        return snapshot == null && world != null && Ctx.asyncTask();
+    }
+
+    /**
+     * The live slots (one read of the block entity, or the read of the current read epoch on the
+     * callback's thread), null for an empty slot; null when the server refused. Shared: copy a
+     * stack ({@link VItemStack#copyRead}) before handing it out.
+     */
+    private VItemStack[] liveSlots(NativeBatch.Holder h) {
+        boolean mine = Ctx.mine();
+        if (mine && liveRead != null && liveEpoch == Native.epoch) {
+            return liveRead;
+        }
+        VItemStack[] stacks = NativeBatch.stacks(h, 0, size);
+        if (stacks != null) {
+            for (int i = 0; i < stacks.length; i++) {
+                if (stacks[i] != null && stacks[i].isEmpty()) stacks[i] = null;
+            }
+        }
+        if (mine) {
+            liveRead = stacks;
+            liveEpoch = Native.epoch;
+        }
+        return stacks;
+    }
+
+    /** All slots at once, new copies (one read of the block entity). */
+    private VItemStack[] all() {
+        NativeBatch.Holder h = holder();
+        VItemStack[] stacks = h == null ? null : liveSlots(h);
+        if (stacks != null) {
+            VItemStack[] out = new VItemStack[size];
             for (int i = 0; i < size; i++) {
-                out[i] = slots[i].isEmpty() ? null : VItemStack.fromSnbt(slots[i]);
+                out[i] = stacks[i] == null ? null : stacks[i].copyRead();
             }
             return out;
         }
+        return fromData();
+    }
+
+    /** All slots read from the block entity's data (a snapshot, a lectern, a server without holder calls). */
+    private VItemStack[] fromData() {
+        VItemStack[] out = new VItemStack[size];
         Map<String, Object> d = data();
         if (single != null) {
             if (d.get(single) instanceof Map<?, ?> m && !m.isEmpty()) {
@@ -267,7 +391,7 @@ public abstract class VBlockInventory extends VInventory {
             return;
         }
         if (single != null) {
-            write(single, VTileState.itemNbt(items[0]));
+            if (!write(single, VTileState.itemNbt(items[0]))) refused(0, items);
             return;
         }
         List<Object> list = new ArrayList<>();
@@ -279,7 +403,7 @@ public abstract class VBlockInventory extends VInventory {
                 list.add(item);
             }
         }
-        write("Items", list);
+        if (!write("Items", list)) refused(0, items);
     }
 
     @Override
@@ -287,10 +411,16 @@ public abstract class VBlockInventory extends VInventory {
         if (index < 0 || index >= size) {
             throw new ArrayIndexOutOfBoundsException(index);
         }
+        if (liveAsync()) {
+            return Layer.server.scheduler.onWorldAndWait(world.id, () -> slot(index));
+        }
         VCustomInventory store = independent();
         if (store != null) return store.slot(index);
-        VItemStack v = all()[index];
-        return v == null || v.isEmpty() ? null : v.mirror(this, index);
+        NativeBatch.Holder h = holder();
+        VItemStack[] stacks = h == null ? null : liveSlots(h);
+        VItemStack v = stacks != null ? stacks[index] : fromData()[index];
+        if (v == null || v.isEmpty()) return null;
+        return (stacks != null ? v.copyRead() : v).mirror(this, index);
     }
 
     @Override
@@ -307,7 +437,7 @@ public abstract class VBlockInventory extends VInventory {
             return;
         }
         if (single != null) {
-            write(single, VTileState.itemNbt(stack));
+            if (!write(single, VTileState.itemNbt(stack))) refused(index, new ItemStack[] {stack});
             return;
         }
         // The other slots stay as the block entity holds them: only the changed one is encoded.
@@ -332,17 +462,27 @@ public abstract class VBlockInventory extends VInventory {
         if (item != null) {
             list.add(item);
         }
-        write("Items", list);
+        if (!write("Items", list)) refused(index, new ItemStack[] {stack});
     }
 
     @Override
     public ItemStack[] getContents() {
+        if (liveAsync()) {
+            return Layer.server.scheduler.onWorldAndWait(world.id, this::getContents);
+        }
         VCustomInventory store = independent();
         if (store != null) return store.getContents();
-        VItemStack[] items = all();
+        NativeBatch.Holder h = holder();
+        VItemStack[] stacks = h == null ? null : liveSlots(h);
+        VItemStack[] items = stacks != null ? stacks : fromData();
         ItemStack[] out = new ItemStack[size];
         for (int i = 0; i < size; i++) {
-            out[i] = items[i] == null || items[i].isEmpty() ? null : items[i].mirror(this, i);
+            VItemStack v = items[i];
+            if (stacks != null) {
+                if (v != null) out[i] = v.copyRead().mirror(this, i);
+            } else if (v != null && !v.isEmpty()) {
+                out[i] = v.mirror(this, i);
+            }
         }
         return out;
     }

@@ -13,8 +13,8 @@ import org.bukkit.block.TileState;
 import org.bukkit.entity.Creaking;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.openbukkit.abi.HybridBlocks;
-import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.SoulBlocks;
+import org.openbukkit.abi.SoulCore;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -45,7 +45,7 @@ final class VBlockRound3 {
     /** Whether the server has blocks 1.7 (asked once). */
     private static final class On {
         static final boolean ON =
-                !Native.table(HybridBlocks.NAME, HybridBlocks.MAJOR, 7).equals(MemorySegment.NULL);
+                !Native.table(SoulBlocks.NAME, SoulBlocks.MAJOR, 7).equals(MemorySegment.NULL);
     }
 
     static void need(String what) {
@@ -95,26 +95,26 @@ final class VBlockRound3 {
                     ((VWorld) s.getWorld()).id, () -> act(s, action, arg, target, at, what));
         }
         var n = Native.scratch();
-        MemorySegment spec = n.alloc(HybridBlocks.BlockActionSpec.SIZE);
+        MemorySegment spec = n.alloc(SoulBlocks.BlockActionSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, HybridBlocks.BlockActionSpec.size, (int) HybridBlocks.BlockActionSpec.SIZE);
-        spec.set(JAVA_INT, HybridBlocks.BlockActionSpec.action, action);
-        spec.set(JAVA_LONG, HybridBlocks.BlockActionSpec.arg, arg);
+        spec.set(JAVA_INT, SoulBlocks.BlockActionSpec.size, (int) SoulBlocks.BlockActionSpec.SIZE);
+        spec.set(JAVA_INT, SoulBlocks.BlockActionSpec.action, action);
+        spec.set(JAVA_LONG, SoulBlocks.BlockActionSpec.arg, arg);
         if (target != null) {
-            MemorySegment.copy(n.uuid(target), 0, spec, HybridBlocks.BlockActionSpec.target, HybridCore.Uuid.SIZE);
+            MemorySegment.copy(n.uuid(target), 0, spec, SoulBlocks.BlockActionSpec.target, SoulCore.Uuid.SIZE);
         }
         if (at != null) {
             MemorySegment.copy(
-                    n.pos(at[0], at[1], at[2]), 0, spec, HybridBlocks.BlockActionSpec.at, HybridCore.BlockPos.SIZE);
+                    n.pos(at[0], at[1], at[2]), 0, spec, SoulBlocks.BlockActionSpec.at, SoulCore.BlockPos.SIZE);
         }
-        MemorySegment out = n.alloc(HybridCore.Value.SIZE);
-        int status = HybridBlocks.act(
+        MemorySegment out = n.alloc(SoulCore.Value.SIZE);
+        int status = SoulBlocks.act(
                 Ctx.current(),
                 n.world(Api.handle(((VWorld) s.getWorld()).id)),
                 n.pos(s.getX(), s.getY(), s.getZ()),
                 spec,
                 out);
-        if (status == HybridCore.status.INVALID_ARGUMENT) {
+        if (status == SoulCore.status.INVALID_ARGUMENT) {
             throw new IllegalStateException(what + ": the block is not of this kind any more");
         }
         Ctx.check(status, what);
@@ -122,7 +122,7 @@ final class VBlockRound3 {
     }
 
     static boolean actFlag(TileState s, int action, long arg, UUID target, int[] at, String what) {
-        return act(s, action, arg, target, at, what).get(JAVA_LONG, HybridCore.Value.i) != 0;
+        return act(s, action, arg, target, at, what).get(JAVA_LONG, SoulCore.Value.i) != 0;
     }
 
     // ----- Paper's block entity settings
@@ -359,7 +359,7 @@ final class VBlockRound3 {
         @Override
         default Creaking spawnCreaking() {
             MemorySegment v = act(this, CREAKING_HEART_SPAWN, 0, null, null, "CreakingHeart.spawnCreaking");
-            if (v.get(JAVA_INT, HybridCore.Value.tag) != HybridCore.value_tag.UUID) {
+            if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.value_tag.UUID) {
                 return null;
             }
             UUID id = NativeProps.uuidOf(v);
@@ -370,14 +370,14 @@ final class VBlockRound3 {
         @Override
         default Location spreadResin() {
             MemorySegment v = act(this, CREAKING_HEART_SPREAD, 0, null, null, "CreakingHeart.spreadResin");
-            if (v.get(JAVA_INT, HybridCore.Value.tag) != HybridCore.value_tag.VEC3) {
+            if (v.get(JAVA_INT, SoulCore.Value.tag) != SoulCore.value_tag.VEC3) {
                 return null;
             }
             return new Location(
                     getWorld(),
-                    v.get(JAVA_DOUBLE, HybridCore.Value.v + HybridCore.Vec3.x),
-                    v.get(JAVA_DOUBLE, HybridCore.Value.v + HybridCore.Vec3.y),
-                    v.get(JAVA_DOUBLE, HybridCore.Value.v + HybridCore.Vec3.z));
+                    v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.x),
+                    v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.y),
+                    v.get(JAVA_DOUBLE, SoulCore.Value.v + SoulCore.Vec3.z));
         }
     }
 

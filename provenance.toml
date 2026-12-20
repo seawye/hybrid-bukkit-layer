@@ -11,7 +11,7 @@ modulo = 6
 min_tokens = 50
 min_distinct = 15
 max_common = 40
-own_urls = ["https://github.com/seawye/"]
+own_urls = ["https://github.com/hthoene/"]
 
 # Allowed SPDX identifiers per path prefix (the longest prefix wins): the JVM host, nms/ and
 # scripts/ are Apache-2.0 and must not contain GPL code; the Open Bukkit Layer is GPL-3.0.

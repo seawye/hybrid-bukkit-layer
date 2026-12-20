@@ -44,15 +44,9 @@ final class ShadowPlayerList extends DedicatedPlayerList {
      */
     @Override
     public void sendLevelInfo(ServerPlayer player, net.minecraft.server.level.ServerLevel level) {
-        if (player == null) {
-            return;
-        }
         if (Mirrors.byUuid(player.getUUID()) == player) {
             Nms.host().resendState(player.getUUID());
-        } else if (!(player.connection instanceof ShadowListener)
-                && !(player.level() instanceof ShadowLevel)
-                && level != null
-                && player.connection != null) {
+        } else {
             super.sendLevelInfo(player, level);
         }
     }
@@ -60,23 +54,15 @@ final class ShadowPlayerList extends DedicatedPlayerList {
     /** The player's inventory, selected slot and health from Hybrid (the mirror's may lag behind), as {@link #sendLevelInfo}. */
     @Override
     public void sendAllPlayerInfo(ServerPlayer player) {
-        if (player == null) {
-            return;
-        }
         if (Mirrors.byUuid(player.getUUID()) == player) {
             Nms.host().resendState(player.getUUID());
-        } else if (!(player.connection instanceof ShadowListener)
-                && !(player.level() instanceof ShadowLevel)
-                && player.connection != null) {
+        } else {
             super.sendAllPlayerInfo(player);
         }
     }
 
     @Override
     public boolean isOp(net.minecraft.server.players.NameAndId nameAndId) {
-        if (nameAndId == null || nameAndId.id() == null) {
-            return false;
-        }
         return Nms.host().opLevel(nameAndId.id()) > 0;
     }
 

@@ -32,15 +32,16 @@ public abstract class VWorldActions extends VWorldRules {
     /** A bolt that only flashes and sounds: no fire, no damage ({@code LightningBolt.setVisualOnly}). */
     @Override
     public org.bukkit.entity.LightningStrike strikeLightningEffect(Location loc) {
-        return strike(loc, HybridWorlds.lightning_flag.VISUAL_ONLY, "World.strikeLightningEffect");
+        return strike(loc, SoulWorlds.lightning_flag.VISUAL_ONLY, "World.strikeLightningEffect");
     }
 
     /** A bolt a plugin strikes (the strike event's cause is {@code CUSTOM}, as in Paper). */
     private org.bukkit.entity.LightningStrike strike(Location loc, int flags, String what) {
+        VEntityKinds.notNull(loc, "Location");
         var s = Native.scratch();
-        MemorySegment out = s.alloc(HybridCore.Uuid.SIZE);
+        MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
         Ctx.check(
-                HybridWorlds.strike_lightning(
+                SoulWorlds.strike_lightning(
                         Ctx.current(), nativeWorld(), s.vec3(loc.getX(), loc.getY(), loc.getZ()), flags, out),
                 what);
         return (org.bukkit.entity.LightningStrike)
@@ -60,7 +61,7 @@ public abstract class VWorldActions extends VWorldRules {
             throw new IllegalArgumentException("Cannot spawn an entity of type " + type);
         }
         Spawned spawned = spawnNow(loc, type, nbt, null, 0);
-        if (spawned.status != HybridCore.status.OK && WorldEvents.spawnCancelled()) {
+        if (spawned.status != SoulCore.status.OK && WorldEvents.spawnCancelled()) {
             // Paper: a spawn a listener cancelled still returns the entity, never added (isValid false).
             return VWorldGaps.Unspawned.create(
                     (VWorld) this, type, loc, nbt.isEmpty() ? java.util.Map.of() : Snbt.compound(nbt));
@@ -71,16 +72,17 @@ public abstract class VWorldActions extends VWorldRules {
 
     record DropSource(VPlayer player, int slot, String expected, int count) {}
 
-    boolean addDraft(Location loc, Entity entity, String nbt, DropSource source, long prepared) {
+    /** Adds an entity made outside the world; the server's status (OK once it is in the world). */
+    int addDraft(Location loc, Entity entity, String nbt, DropSource source, long prepared) {
         Spawned spawned = spawnNow(loc, entity.getType(), nbt, source, prepared);
-        if (spawned.status != HybridCore.status.OK) return false;
+        if (spawned.status != SoulCore.status.OK) return spawned.status;
         if (!entity.getUniqueId().equals(spawned.uuid)) {
             Ctx.check(
-                    HybridEntities.remove(Ctx.current(), Native.scratch().uuid(spawned.uuid)),
+                    SoulEntities.remove(Ctx.current(), Native.scratch().uuid(spawned.uuid)),
                     "Discard mismatched spawn");
             throw new IllegalStateException("Spawn returned a different UUID");
         }
-        return true;
+        return SoulCore.status.OK;
     }
 
     private Spawned spawnNow(
@@ -129,26 +131,26 @@ public abstract class VWorldActions extends VWorldRules {
     /** Spawns an entity of a kind with its data as SNBT. */
     private Spawned spawnNative(Location loc, int kind, String nbt, DropSource source, long prepared) {
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(HybridEntities.SpawnSpec.SIZE);
-        spec.set(JAVA_INT, HybridEntities.SpawnSpec.size, (int) HybridEntities.SpawnSpec.SIZE);
-        spec.set(JAVA_INT, HybridEntities.SpawnSpec.kind, kind);
-        spec.set(JAVA_DOUBLE, HybridEntities.SpawnSpec.pos + HybridCore.Vec3.x, loc.getX());
-        spec.set(JAVA_DOUBLE, HybridEntities.SpawnSpec.pos + HybridCore.Vec3.y, loc.getY());
-        spec.set(JAVA_DOUBLE, HybridEntities.SpawnSpec.pos + HybridCore.Vec3.z, loc.getZ());
-        spec.set(JAVA_FLOAT, HybridEntities.SpawnSpec.yaw, loc.getYaw());
-        spec.set(JAVA_FLOAT, HybridEntities.SpawnSpec.pitch, loc.getPitch());
-        MemorySegment.copy(s.str(nbt), 0, spec, HybridEntities.SpawnSpec.nbt, HybridCore.Str.SIZE);
-        MemorySegment out = s.alloc(HybridCore.Uuid.SIZE);
+        MemorySegment spec = s.alloc(SoulEntities.SpawnSpec.SIZE);
+        spec.set(JAVA_INT, SoulEntities.SpawnSpec.size, (int) SoulEntities.SpawnSpec.SIZE);
+        spec.set(JAVA_INT, SoulEntities.SpawnSpec.kind, kind);
+        spec.set(JAVA_DOUBLE, SoulEntities.SpawnSpec.pos + SoulCore.Vec3.x, loc.getX());
+        spec.set(JAVA_DOUBLE, SoulEntities.SpawnSpec.pos + SoulCore.Vec3.y, loc.getY());
+        spec.set(JAVA_DOUBLE, SoulEntities.SpawnSpec.pos + SoulCore.Vec3.z, loc.getZ());
+        spec.set(JAVA_FLOAT, SoulEntities.SpawnSpec.yaw, loc.getYaw());
+        spec.set(JAVA_FLOAT, SoulEntities.SpawnSpec.pitch, loc.getPitch());
+        MemorySegment.copy(s.str(nbt), 0, spec, SoulEntities.SpawnSpec.nbt, SoulCore.Str.SIZE);
+        MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
         int status;
         if (prepared != 0) {
-            status = HybridEntities.spawn_prepared(Ctx.current(), nativeWorld(), prepared, spec, out);
+            status = SoulEntities.spawn_prepared(Ctx.current(), nativeWorld(), prepared, spec, out);
         } else if (source == null) {
-            status = HybridEntities.spawn(Ctx.current(), nativeWorld(), spec, out);
+            status = SoulEntities.spawn(Ctx.current(), nativeWorld(), spec, out);
         } else {
             ((VEntity) source.player).checkSession();
             long expected = Api.inventoryStack(source.expected);
             try {
-                status = HybridEntities.drop_slot(
+                status = SoulEntities.drop_slot(
                         Ctx.current(),
                         s.uuid(source.player.getUniqueId()),
                         source.slot,
@@ -160,7 +162,7 @@ public abstract class VWorldActions extends VWorldRules {
                 Api.release(expected);
             }
         }
-        return new Spawned(status, status == HybridCore.status.OK ? Native.uuid(out) : null);
+        return new Spawned(status, status == SoulCore.status.OK ? Native.uuid(out) : null);
     }
 
     /** Entity data as SNBT with its {@code UUID} set (as {@code /summon} takes it). */
@@ -241,23 +243,23 @@ public abstract class VWorldActions extends VWorldRules {
     private boolean explode(
             double x, double y, double z, float power, boolean fire, boolean breakBlocks, Entity source) {
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(HybridWorlds.ExplosionSpec.SIZE);
-        spec.set(JAVA_INT, HybridWorlds.ExplosionSpec.size, (int) HybridWorlds.ExplosionSpec.SIZE);
-        spec.set(JAVA_DOUBLE, HybridWorlds.ExplosionSpec.center + HybridCore.Vec3.x, x);
-        spec.set(JAVA_DOUBLE, HybridWorlds.ExplosionSpec.center + HybridCore.Vec3.y, y);
-        spec.set(JAVA_DOUBLE, HybridWorlds.ExplosionSpec.center + HybridCore.Vec3.z, z);
-        spec.set(JAVA_FLOAT, HybridWorlds.ExplosionSpec.radius, power);
+        MemorySegment spec = s.alloc(SoulWorlds.ExplosionSpec.SIZE);
+        spec.set(JAVA_INT, SoulWorlds.ExplosionSpec.size, (int) SoulWorlds.ExplosionSpec.SIZE);
+        spec.set(JAVA_DOUBLE, SoulWorlds.ExplosionSpec.center + SoulCore.Vec3.x, x);
+        spec.set(JAVA_DOUBLE, SoulWorlds.ExplosionSpec.center + SoulCore.Vec3.y, y);
+        spec.set(JAVA_DOUBLE, SoulWorlds.ExplosionSpec.center + SoulCore.Vec3.z, z);
+        spec.set(JAVA_FLOAT, SoulWorlds.ExplosionSpec.radius, power);
         spec.set(
                 JAVA_INT,
-                HybridWorlds.ExplosionSpec.flags,
-                (breakBlocks ? HybridWorlds.explode_flag.BREAK_BLOCKS : 0) | (fire ? HybridWorlds.explode_flag.FIRE : 0));
+                SoulWorlds.ExplosionSpec.flags,
+                (breakBlocks ? SoulWorlds.explode_flag.BREAK_BLOCKS : 0) | (fire ? SoulWorlds.explode_flag.FIRE : 0));
         MemorySegment.copy(
                 s.uuid(source == null ? new UUID(0, 0) : source.getUniqueId()),
                 0,
                 spec,
-                HybridWorlds.ExplosionSpec.source,
-                HybridCore.Uuid.SIZE);
-        return HybridWorlds.explode(Ctx.current(), nativeWorld(), spec) == HybridCore.status.OK;
+                SoulWorlds.ExplosionSpec.source,
+                SoulCore.Uuid.SIZE);
+        return SoulWorlds.explode(Ctx.current(), nativeWorld(), spec) == SoulCore.status.OK;
     }
 
     @Override
@@ -304,11 +306,11 @@ public abstract class VWorldActions extends VWorldRules {
             return null;
         }
         org.bukkit.util.Vector dir = direction.clone().normalize();
-        int flags = HybridWorlds.raytrace_flag.BLOCKS | (ignorePassableBlocks ? 0 : HybridWorlds.raytrace_flag.OUTLINE);
+        int flags = SoulWorlds.raytrace_flag.BLOCKS | (ignorePassableBlocks ? 0 : SoulWorlds.raytrace_flag.OUTLINE);
         if (fluidCollisionMode == org.bukkit.FluidCollisionMode.ALWAYS) {
-            flags |= HybridWorlds.raytrace_flag.FLUIDS;
+            flags |= SoulWorlds.raytrace_flag.FLUIDS;
         } else if (fluidCollisionMode == org.bukkit.FluidCollisionMode.SOURCE_ONLY) {
-            flags |= HybridWorlds.raytrace_flag.FLUIDS | HybridWorlds.raytrace_flag.SOURCE_FLUIDS;
+            flags |= SoulWorlds.raytrace_flag.FLUIDS | SoulWorlds.raytrace_flag.SOURCE_FLUIDS;
         }
         double x = start.x();
         double y = start.y();
@@ -369,31 +371,31 @@ public abstract class VWorldActions extends VWorldRules {
             return Layer.server.scheduler.onWorldAndWait(id, () -> rayTraceOnce(x, y, z, dir, length, flags));
         }
         var s = Native.scratch();
-        MemorySegment ray = s.alloc(HybridWorlds.RaySpec.SIZE);
+        MemorySegment ray = s.alloc(SoulWorlds.RaySpec.SIZE);
         ray.fill((byte) 0);
-        ray.set(JAVA_INT, HybridWorlds.RaySpec.size, (int) HybridWorlds.RaySpec.SIZE);
-        ray.set(JAVA_DOUBLE, HybridWorlds.RaySpec.from + HybridCore.Vec3.x, x);
-        ray.set(JAVA_DOUBLE, HybridWorlds.RaySpec.from + HybridCore.Vec3.y, y);
-        ray.set(JAVA_DOUBLE, HybridWorlds.RaySpec.from + HybridCore.Vec3.z, z);
-        ray.set(JAVA_DOUBLE, HybridWorlds.RaySpec.to + HybridCore.Vec3.x, x + dir.getX() * length);
-        ray.set(JAVA_DOUBLE, HybridWorlds.RaySpec.to + HybridCore.Vec3.y, y + dir.getY() * length);
-        ray.set(JAVA_DOUBLE, HybridWorlds.RaySpec.to + HybridCore.Vec3.z, z + dir.getZ() * length);
-        ray.set(JAVA_INT, HybridWorlds.RaySpec.flags, flags);
-        MemorySegment hit = s.alloc(HybridWorlds.RayHit.SIZE);
-        hit.set(JAVA_INT, HybridWorlds.RayHit.size, (int) HybridWorlds.RayHit.SIZE);
-        Ctx.check(HybridWorlds.raytrace(Ctx.current(), nativeWorld(), ray, hit), "World.rayTraceBlocks");
-        if (hit.get(JAVA_INT, HybridWorlds.RayHit.kind) != HybridWorlds.ray_hit.BLOCK) {
+        ray.set(JAVA_INT, SoulWorlds.RaySpec.size, (int) SoulWorlds.RaySpec.SIZE);
+        ray.set(JAVA_DOUBLE, SoulWorlds.RaySpec.from + SoulCore.Vec3.x, x);
+        ray.set(JAVA_DOUBLE, SoulWorlds.RaySpec.from + SoulCore.Vec3.y, y);
+        ray.set(JAVA_DOUBLE, SoulWorlds.RaySpec.from + SoulCore.Vec3.z, z);
+        ray.set(JAVA_DOUBLE, SoulWorlds.RaySpec.to + SoulCore.Vec3.x, x + dir.getX() * length);
+        ray.set(JAVA_DOUBLE, SoulWorlds.RaySpec.to + SoulCore.Vec3.y, y + dir.getY() * length);
+        ray.set(JAVA_DOUBLE, SoulWorlds.RaySpec.to + SoulCore.Vec3.z, z + dir.getZ() * length);
+        ray.set(JAVA_INT, SoulWorlds.RaySpec.flags, flags);
+        MemorySegment hit = s.alloc(SoulWorlds.RayHit.SIZE);
+        hit.set(JAVA_INT, SoulWorlds.RayHit.size, (int) SoulWorlds.RayHit.SIZE);
+        Ctx.check(SoulWorlds.raytrace(Ctx.current(), nativeWorld(), ray, hit), "World.rayTraceBlocks");
+        if (hit.get(JAVA_INT, SoulWorlds.RayHit.kind) != SoulWorlds.ray_hit.BLOCK) {
             return null;
         }
         org.bukkit.util.Vector point = new org.bukkit.util.Vector(
-                hit.get(JAVA_DOUBLE, HybridWorlds.RayHit.pos + HybridCore.Vec3.x),
-                hit.get(JAVA_DOUBLE, HybridWorlds.RayHit.pos + HybridCore.Vec3.y),
-                hit.get(JAVA_DOUBLE, HybridWorlds.RayHit.pos + HybridCore.Vec3.z));
+                hit.get(JAVA_DOUBLE, SoulWorlds.RayHit.pos + SoulCore.Vec3.x),
+                hit.get(JAVA_DOUBLE, SoulWorlds.RayHit.pos + SoulCore.Vec3.y),
+                hit.get(JAVA_DOUBLE, SoulWorlds.RayHit.pos + SoulCore.Vec3.z));
         Block block = getBlockAt(
-                hit.get(JAVA_INT, HybridWorlds.RayHit.block + HybridCore.BlockPos.x),
-                hit.get(JAVA_INT, HybridWorlds.RayHit.block + HybridCore.BlockPos.y),
-                hit.get(JAVA_INT, HybridWorlds.RayHit.block + HybridCore.BlockPos.z));
-        org.bukkit.block.BlockFace face = switch (hit.get(JAVA_INT, HybridWorlds.RayHit.face)) {
+                hit.get(JAVA_INT, SoulWorlds.RayHit.block + SoulCore.BlockPos.x),
+                hit.get(JAVA_INT, SoulWorlds.RayHit.block + SoulCore.BlockPos.y),
+                hit.get(JAVA_INT, SoulWorlds.RayHit.block + SoulCore.BlockPos.z));
+        org.bukkit.block.BlockFace face = switch (hit.get(JAVA_INT, SoulWorlds.RayHit.face)) {
             case 0 -> org.bukkit.block.BlockFace.DOWN;
             case 1 -> org.bukkit.block.BlockFace.UP;
             case 2 -> org.bukkit.block.BlockFace.NORTH;
@@ -499,9 +501,12 @@ public abstract class VWorldActions extends VWorldRules {
                                 : org.bukkit.entity.Arrow.class;
         java.util.Random random = java.util.concurrent.ThreadLocalRandom.current();
         double deviation = 0.0172275 * spread;
-        org.bukkit.util.Vector motion = direction
-                .clone()
-                .normalize()
+        // Vanilla's Vec3.normalize: a direction shorter than 1.0E-5 is none
+        double length = direction.length();
+        org.bukkit.util.Vector motion = (length < 1.0E-5F
+                        ? new org.bukkit.util.Vector()
+                        : new org.bukkit.util.Vector(
+                                direction.getX() / length, direction.getY() / length, direction.getZ() / length))
                 .add(new org.bukkit.util.Vector(
                         deviation * (random.nextDouble() - random.nextDouble()),
                         deviation * (random.nextDouble() - random.nextDouble()),

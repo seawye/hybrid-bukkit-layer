@@ -11,8 +11,12 @@ Steps (besides those of scenario_test.py: con, a, b, wait, chat):
   {eid:<name>}        in a bot step: the entity id of a test entity (pig, zombie, villager, stand,
                       cart, item) or a bot on that server
 Policies: cancel, uncancel, set:<setter>:<pool index>, fuzz:<seed>:<calls> (random API calls inside
-the next handler of that event).
+the next handler of that event), call:<target>:<method>[:<arg>...] (one call inside the next handler).
+
+Besides the fixed scenarios, stories(seed, count) makes seeded connected ones (story-<seed>-<n>).
 """
+
+import random
 
 
 def give(material, slot=0):
@@ -65,6 +69,8 @@ SCENARIOS = [
     {"name": "bucket-empty", "steps": [give("WATER_BUCKET"), "a !use 1 199 1 1", "wait 1"]},
     {"name": "bucket-empty-cancel", "steps": [give("LAVA_BUCKET"), "bh policy PlayerBucketEmptyEvent cancel",
                                               "a !use 1 199 1 1"]},
+    # The source block right in front of the bot's eyes: a click into the air fills the bucket.
+    {"name": "bucket-fill", "steps": ["con setblock 0 201 1 water", give("BUCKET"), "a !useitem", "wait 1"]},
     {"name": "lever", "steps": ["con setblock -6 200 -6 lever[face=floor]", "con setblock -6 200 -5 redstone_lamp",
                                 "a !use -6 200 -6 1", "wait 1", "a !use -6 200 -6 1"]},
     {"name": "piston", "steps": ["con setblock -6 200 4 piston[facing=up]", "con setblock -6 201 4 stone",
@@ -102,6 +108,13 @@ SCENARIOS = [
     {"name": "held-slot", "steps": ["a !slot 4", "a !slot 8", "a !slot 0"]},
     {"name": "held-slot-cancel", "steps": ["bh policy PlayerItemHeldEvent cancel", "a !slot 4"]},
     {"name": "chest-open", "steps": ["a !use 2 200 2 1", "wait 1", "a !click 0", "a !click 40", "a !close"]},
+    # Workstations a player opens by a click (the prepare events of their result slot).
+    {"name": "station-open", "steps": ["con setblock 1 200 1 anvil", "a !use 1 200 1 1", "wait 1", "a !close",
+                                       "con setblock 1 200 1 smithing_table", "a !use 1 200 1 1", "wait 1", "a !close",
+                                       "con setblock 1 200 1 stonecutter", "a !use 1 200 1 1", "wait 1", "a !close",
+                                       "con setblock 1 200 1 grindstone[face=floor]", "a !use 1 200 1 1", "wait 1", "a !close",
+                                       "con setblock 1 200 1 cartography_table", "a !use 1 200 1 1", "wait 1", "a !close",
+                                       "con setblock 1 200 1 loom", "a !use 1 200 1 1", "wait 1", "a !close"]},
     {"name": "chest-open-cancel", "steps": ["bh policy InventoryOpenEvent cancel", "a !use 2 200 2 1", "wait 1"]},
     {"name": "custom-inventory", "steps": ["bh call playerA openInventory @inventory", "wait 1", "a !click 0",
                                            "a !click 0", "a !click 4", "a !click 30", "a !close"]},
@@ -124,7 +137,7 @@ SCENARIOS = [
     # ---------------------------------------------------------------- player
     {"name": "sneak-sprint", "steps": ["a !sneak", "a !unsneak", "a !sprint", "a !unsprint"]},
     {"name": "sneak-cancel", "steps": ["bh policy PlayerToggleSneakEvent cancel", "a !sneak", "a !unsneak"]},
-    {"name": "move", "steps": ["a !move 1.5 200 0.5 90 0", "a !move 2.5 200 0.5 90 0", "wait 1"]},
+    {"name": "move", "steps": ["a !move 1.5 200 0.5 90 0", "wait 1", "a !move 2.5 200 0.5 90 0", "wait 1"]},
     {"name": "move-cancel", "steps": ["bh policy PlayerMoveEvent cancel", "a !move 1.5 200 0.5 90 0", "wait 1"]},
     {"name": "swing", "steps": ["a !swing", "a !swing"]},
     {"name": "death", "steps": [survival(), give("STONEx5"), "bh call playerA damage 100", "wait 2"]},
@@ -135,9 +148,32 @@ SCENARIOS = [
     {"name": "teleport-api", "steps": ["bh call playerA teleport 5.5,200,5.5", "bh call playerA teleport @pig"]},
     {"name": "teleport-cancel", "steps": ["bh policy PlayerTeleportEvent cancel", "bh call playerA teleport 5.5,200,5.5",
                                           "con tp pt00000 4 200 4"]},
+    # The client loads the new world after each change of world (PlayerClientLoadedWorldEvent, at the latest
+    # after Paper's 60 ticks of waiting for it).
+    {"name": "teleport-nether-loaded", "steps": ["bh call playerA teleport 0.5,120,0.5,world_nether", "wait 4",
+                                                 "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
     {"name": "teleport-command", "steps": ["con tp pt00000 4.5 200 4.5", "con tp pt00001 pt00000"]},
     {"name": "teleport-nether", "steps": ["bh call playerA teleport 0.5,120,0.5,world_nether", "wait 2",
                                           "bh call playerA teleport 0.5,200,0.5,world", "wait 1"]},
+    {"name": "teleport-nether-in-event", "steps": [
+        "bh policy PlayerCommandPreprocessEvent call:playerA:teleport:0.5,120,0.5,world_nether", "a /me goes",
+        "wait 4", "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
+    {"name": "teleport-nether-in-swing", "steps": [
+        "bh policy PlayerArmSwingEvent call:playerA:teleport:0.5,120,0.5,world_nether", "a !swing", "wait 4",
+        "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
+    {"name": "teleport-nether-async", "steps": ["bh call playerA teleportAsync 0.5,120,0.5,world_nether", "wait 2",
+                                                "bh call playerA teleportAsync 0.5,200,0.5,world", "wait 1"]},
+    {"name": "teleport-nether-async-in-event", "steps": [
+        "bh policy PlayerCommandPreprocessEvent call:playerA:teleportAsync:0.5,120,0.5,world_nether", "a /me goes",
+        "wait 4", "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
+    {"name": "teleport-nether-async-in-swing", "steps": [
+        "bh policy PlayerArmSwingEvent call:playerA:teleportAsync:0.5,120,0.5,world_nether", "a !swing", "wait 4",
+        "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
+    {"name": "read-other-world-in-event", "steps": [
+        "bh call playerB teleport 0.5,120,0.5,world_nether", survival(), "bh call playerA setFoodLevel 10",
+        give("BREADx3"), "wait 1", "bh policy PlayerItemConsumeEvent call:playerB:getLocation", "a !useitem",
+        "wait 2.5", "bh policy PlayerItemConsumeEvent call:playerB:getFoodLevel", "a !useitem", "wait 2.5",
+        "bh call playerB teleport 3.5,200,0.5,world", "wait 1"]},
     {"name": "gamemode", "steps": ["bh call playerA setGameMode SURVIVAL", "con gamemode adventure pt00000",
                                    "bh call playerA setGameMode SPECTATOR", "bh call playerA setGameMode CREATIVE"]},
     {"name": "gamemode-cancel", "steps": ["bh policy PlayerGameModeChangeEvent cancel",
@@ -156,13 +192,37 @@ SCENARIOS = [
                                      "bh call playerA showPlayer #0 @playerB"]},
     {"name": "display-names", "steps": ["bh call playerA displayName Shown", "bh call playerA playerListName Listed",
                                         "a hi with display name"]},
+    # The probe's other paths (examples/behave Probe.java): a plugin message (its listener, then an
+    # asynchronous task), the console with each scheduler and an own thread, a plugin command of a
+    # player and of a command block, a world of a plugin generator created inside a listener.
+    {"name": "probe-plugin-message", "steps": ["a !payload behave:probe 01", "wait 1"]},
+    {"name": "probe-paths", "steps": ["bh probe-paths", "wait 1"]},
+    {"name": "probe-commands", "steps": ["a /bcmd probe", 'con setblock 4 200 -4 command_block{Command:"bcmd probe"}',
+                                         "con setblock 4 200 -3 redstone_block", "wait 1"]},
+    {"name": "probe-world-in-event", "steps": ["a /bcmd probe-world", "wait 2"]},
+    # Taking writes inside events (a plugin removes, empties or gives where the event's own code
+    # still holds the object): nothing may be copied or lost.
+    {"name": "take-interact-remove-give", "steps": ["bh policy PlayerInteractAtEntityEvent call:pig:remove",
+                                                    "bh policy PlayerInteractEntityEvent call:playerInventory:setItem:5:STONEx1",
+                                                    "a !interact {eid:pig}", "wait 1"]},
+    {"name": "take-pickup-remove", "steps": [survival(), "bh policy EntityPickupItemEvent call:item:remove",
+                                             "bh call item setPickupDelay 0", "bh call playerA teleport 5.5,200,5.5",
+                                             "wait 2"]},
+    {"name": "take-place-empty-slot", "steps": [survival(), give("OAK_LOGx4"),
+                                                "bh policy BlockPlaceEvent call:playerInventory:setItem:0:null",
+                                                "a !use 1 199 1 1", "wait 1"]},
+    {"name": "take-drop-empty-slot", "steps": [survival(), give("STONEx10"),
+                                               "bh policy PlayerDropItemEvent call:playerInventory:setItem:0:null",
+                                               "a !drop", "wait 1"]},
     {"name": "messages", "steps": ["bh call playerA sendMessage hello_message", "bh call playerA sendActionBar bar_text",
                                    "bh call server broadcast server_text", "wait 1"]},
     # ---------------------------------------------------------------- entities
     {"name": "attack-pig", "steps": ["a !attack {eid:pig}", "wait 0.6", "a !attack {eid:pig}", "wait 1"]},
     {"name": "attack-cancel", "steps": ["bh policy EntityDamageByEntityEvent cancel", "a !attack {eid:pig}", "wait 1"]},
     {"name": "attack-survival", "steps": [survival(), give("DIAMOND_SWORD"), "a !attack {eid:zombie}", "wait 1"]},
-    {"name": "attack-player", "steps": [survival(), survival("playerB"), "a !attack {eid:pt00001}", "wait 1"]},
+    # The victim's natural regeneration heals it 10 and 20 ticks after the hit (back to full health):
+    # the wait covers both, else where the window ends decides about the second one.
+    {"name": "attack-player", "steps": [survival(), survival("playerB"), "a !attack {eid:pt00001}", "wait 1.5"]},
     {"name": "interact-villager", "steps": ["a !interact {eid:villager}", "wait 1", "a !close"]},
     {"name": "interact-cancel", "steps": ["bh policy PlayerInteractEntityEvent cancel", "a !interact {eid:villager}",
                                           "wait 1"]},
@@ -172,7 +232,10 @@ SCENARIOS = [
     {"name": "break-cart", "steps": ["a !attack {eid:cart}", "wait 1"]},
     {"name": "entity-death", "steps": ["bh call pig setHealth 0", "wait 1.5"]},
     {"name": "entity-remove", "steps": ["bh call pig remove", "bh call zombie remove", "wait 1"]},
-    {"name": "entity-damage-api", "steps": ["bh call zombie damage 3", "bh call zombie damage 2 @playerA",
+    # Half a second apart, the second hit would land right where the first one's damage cooldown ends
+    # (10 ticks): the reset keeps the outcome out of the harness's timing.
+    {"name": "entity-damage-api", "steps": ["bh call zombie damage 3", "bh call zombie setNoDamageTicks 0",
+                                            "bh call zombie damage 2 @playerA",
                                             "bh call pig setFireTicks 40", "wait 1"]},
     {"name": "spawn-api", "steps": ["bh call world spawnEntity 0.5,200,6.5 COW", "bh call world spawnEntity 2.5,200,6.5 ZOMBIE",
                                     "bh call world dropItem 4.5,201,6.5 STONEx3", "wait 1"]},
@@ -191,6 +254,11 @@ SCENARIOS = [
     {"name": "mount-api", "steps": ["bh call cart addPassenger @pig", "bh call cart eject", "bh call pig addPassenger @playerA",
                                     "wait 1", "bh call playerA leaveVehicle"]},
     {"name": "hanging", "steps": ["con setblock 1 200 -2 stone", give("ITEM_FRAME"), "a !use 1 200 -2 3", "wait 1"]},
+    # Through a nether portal and back by command: the portal events and the change of world (in creative
+    # without the portal's delay); the nether gets its portal at the arrival.
+    {"name": "portal", "steps": ["con fill -7 199 -6 -4 203 -6 obsidian", "con fill -6 200 -6 -5 202 -6 nether_portal[axis=x]",
+                                 "bh call playerA teleport -5.5,200,-5.5", "wait 4",
+                                 "bh call playerA teleport 0.5,200,0.5,world", "wait 4"]},
     # ---------------------------------------------------------------- world
     {"name": "weather", "steps": ["bh call world setStorm true", "bh call world setThundering true",
                                   "bh call world setStorm false", "con weather rain", "con weather clear"]},
@@ -216,3 +284,42 @@ SCENARIOS = [
 
 # The last scenario: a bot leaves (kicked); nothing may run after it.
 LAST = {"name": "kick", "steps": ["bh call playerB kick #0", "wait 2"]}
+
+# Episodes a story leaves out: world generators (slow, other worlds) and those whose outcome is
+# Vanilla's randomness or the harness's timing (drops flying off, random ticks, flowing water),
+# which would carry into every later step of the story.
+STORY_SKIP = {"generator-switches", "death", "death-keep", "break-survival", "break-survival-exp", "drop", "slime",
+              "bat-wake", "spread-grass", "lightning", "time", "tnt", "tnt-cancel", "fluid", "bucket-empty",
+              "falling-block", "coral-fade", "pig-collide", "bucket-fill", "portal", "probe-plugin-message", "probe-paths", "probe-commands",
+              "probe-world-in-event", "take-interact-remove-give", "take-pickup-remove", "take-place-empty-slot",
+              "take-drop-empty-slot"}
+# The events the fixed scenarios set policies for: the ones a story cancels at random.
+STORY_EVENTS = sorted({s.split()[2] for sc in SCENARIOS for s in sc["steps"] if s.startswith("bh policy ")})
+
+
+def stories(seed, count, length=6):
+    """Seeded connected scenarios: episodes (the steps of fixed scenarios) one after the other
+    without a reset between them, with random cancellations of events (policies that hold for the
+    rest of the story), seeded random API calls that build on what the steps before left (bh chain)
+    and saves with a load back (bh persist: the state after it is compared), ending with a save.
+    The same seed gives the same stories on both servers and in every run."""
+    rng = random.Random(seed)
+    pool = [s for s in SCENARIOS if s["name"] not in STORY_SKIP]
+    out = []
+    for k in range(count):
+        steps, parts = [], []
+        for _ in range(length):
+            r = rng.random()
+            if r < 0.55:
+                episode = rng.choice(pool)
+                parts.append(episode["name"])
+                steps += episode["steps"]
+            elif r < 0.7:
+                steps.append(f"bh policy {rng.choice(STORY_EVENTS)} {rng.choice(['cancel', 'cancel', 'uncancel'])}")
+            elif r < 0.9:
+                steps.append(f"bh chain {rng.randrange(1 << 31)} {rng.randint(3, 12)}")
+            else:
+                steps.append("bh persist")
+        steps.append("bh persist")
+        out.append({"name": f"story-{seed}-{k}", "steps": steps, "parts": parts})
+    return out

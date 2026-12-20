@@ -17,16 +17,17 @@ import java.util.UUID;
 import org.bukkit.World;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.MerchantRecipe;
-import org.openbukkit.abi.HybridBlocks;
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridInventories;
-import org.openbukkit.abi.HybridPlayers;
-import org.openbukkit.abi.HybridWorlds;
+import org.openbukkit.abi.SoulBlocks;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEntities;
+import org.openbukkit.abi.SoulInventories;
+import org.openbukkit.abi.SoulPlayers;
+import org.openbukkit.abi.SoulWorlds;
 import org.openbukkit.jvm.Native;
 
 /**
  * The host calls that read or write many values at once: the slots and offers of any holder
- * (inventories 1.6), a chunk's height map and block entity data as binary NBT (blocks 1.10),
+ * (inventories 1.6, plain stacks without handles since 1.8), a chunk's height map and block entity data as binary NBT (blocks 1.10),
  * particles and sounds for a world's players (worlds 1.17) and the players the server knows
  * (players 1.15). Each answers null, false or a failed status when the server lacks the call or
  * refuses it, so that the caller takes its older path.
@@ -36,18 +37,26 @@ final class NativeBatch {
 
     /** Which of the interface versions the server has (asked once). */
     private static final class Has {
-        static final boolean HOLDERS = on(HybridInventories.NAME, HybridInventories.MAJOR, 6);
-        static final boolean BLOCKS = on(HybridBlocks.NAME, HybridBlocks.MAJOR, 10);
-        static final boolean WORLDS = on(HybridWorlds.NAME, HybridWorlds.MAJOR, 17);
-        static final boolean PLAYERS = on(HybridPlayers.NAME, HybridPlayers.MAJOR, 15);
+        static final boolean HOLDERS = on(SoulInventories.NAME, SoulInventories.MAJOR, 6);
+        static final boolean MAX_STACK = on(SoulInventories.NAME, SoulInventories.MAJOR, 7);
+        static final boolean CONTENTS = on(SoulInventories.NAME, SoulInventories.MAJOR, 8);
+        static final boolean BLOCKS = on(SoulBlocks.NAME, SoulBlocks.MAJOR, 10);
+        static final boolean WORLDS = on(SoulWorlds.NAME, SoulWorlds.MAJOR, 17);
+        static final boolean PLAYERS = on(SoulPlayers.NAME, SoulPlayers.MAJOR, 15);
+        static final boolean ENTITIES = on(SoulEntities.NAME, SoulEntities.MAJOR, 21);
 
         private static boolean on(String name, int major, int minor) {
             return !Native.table(name, major, minor).equals(MemorySegment.NULL);
         }
     }
 
+    /** Whether entity queries can write into a buffer ({@code entities 1.21}). */
+    static boolean entityQueries() {
+        return Has.ENTITIES;
+    }
+
     /** The status of a call the server does not have. */
-    static final int MISSING = HybridCore.status.UNSUPPORTED;
+    static final int MISSING = SoulCore.status.UNSUPPORTED;
 
     // ----- Holders
 
@@ -55,31 +64,36 @@ final class NativeBatch {
     record Holder(int kind, UUID entity, World world, int x, int y, int z) {
         /** The slots of the block entity at a position alone (one half of a double chest). */
         static Holder blockEntity(World world, int x, int y, int z) {
-            return new Holder(HybridInventories.holder.BLOCK_ENTITY, null, world, x, y, z);
+            return new Holder(SoulInventories.holder.BLOCK_ENTITY, null, world, x, y, z);
         }
 
         /** An entity's slots or offers (a player's inventory, a minecart's items, a villager's offers). */
         static Holder entity(UUID entity) {
-            return new Holder(HybridInventories.holder.ENTITY, entity, null, 0, 0, 0);
+            return new Holder(SoulInventories.holder.ENTITY, entity, null, 0, 0, 0);
         }
 
         /** The menu a player has open. */
         static Holder menu(UUID player) {
-            return new Holder(HybridInventories.holder.MENU, player, null, 0, 0, 0);
+            return new Holder(SoulInventories.holder.MENU, player, null, 0, 0, 0);
         }
 
         MemorySegment record(Native.Scratch s) {
-            MemorySegment rec = s.alloc(HybridInventories.Holder.SIZE);
+            MemorySegment rec = s.alloc(SoulInventories.Holder.SIZE);
             rec.fill((byte) 0);
-            rec.set(JAVA_INT, HybridInventories.Holder.size, (int) HybridInventories.Holder.SIZE);
-            rec.set(JAVA_INT, HybridInventories.Holder.kind, kind);
+            rec.set(JAVA_INT, SoulInventories.Holder.size, (int) SoulInventories.Holder.SIZE);
+            rec.set(JAVA_INT, SoulInventories.Holder.kind, kind);
             if (entity != null) {
-                rec.asSlice(HybridInventories.Holder.entity, HybridCore.Uuid.SIZE).copyFrom(s.uuid(entity));
+                rec.asSlice(SoulInventories.Holder.entity, SoulCore.Uuid.SIZE).copyFrom(s.uuid(entity));
             }
             if (world != null) {
-                rec.asSlice(HybridInventories.Holder.pos, HybridCore.BlockPos.SIZE).copyFrom(s.pos(x, y, z));
-                rec.asSlice(HybridInventories.Holder.world, HybridCore.WorldHandle.SIZE)
-                        .copyFrom(s.world(Api.handle(((VWorld) world).id)));
+                long pos = SoulInventories.Holder.pos;
+                rec.set(JAVA_INT, pos + SoulCore.BlockPos.x, x);
+                rec.set(JAVA_INT, pos + SoulCore.BlockPos.y, y);
+                rec.set(JAVA_INT, pos + SoulCore.BlockPos.z, z);
+                long handle = Api.handle(((VWorld) world).id);
+                rec.set(JAVA_INT, SoulInventories.Holder.world + SoulCore.WorldHandle.index, (int) handle);
+                rec.set(JAVA_INT, SoulInventories.Holder.world + SoulCore.WorldHandle.generation, (int)
+                        (handle >>> 32));
             }
             return rec;
         }
@@ -97,8 +111,8 @@ final class NativeBatch {
         var s = Native.scratch();
         MemorySegment data = s.alloc(8L * Math.max(count, 1));
         data.fill((byte) 0);
-        int status = HybridInventories.slots(Ctx.current(), holder.record(s), first, s.items(data, count));
-        if (status != HybridCore.status.OK) {
+        int status = SoulInventories.slots(Ctx.current(), holder.record(s), first, s.items(data, count));
+        if (status != SoulCore.status.OK) {
             return null;
         }
         // The scratch memory is reused by the next call: the handles first.
@@ -111,12 +125,66 @@ final class NativeBatch {
     }
 
     /**
+     * The stacks of slots {@code first..first + count} of a holder (null for an empty slot), new
+     * copies; null when the server refused. A stack without components comes without SNBT.
+     */
+    static VItemStack[] stacks(Holder holder, int first, int count) {
+        if (!Has.CONTENTS) {
+            String[] snbt = slots(holder, first, count);
+            if (snbt == null) {
+                return null;
+            }
+            VItemStack[] out = new VItemStack[count];
+            for (int i = 0; i < count; i++) {
+                out[i] = snbt[i].isEmpty() ? null : VItemStack.fromSnbt(snbt[i]);
+            }
+            return out;
+        }
+        var s = Native.scratch();
+        long size = SoulInventories.SlotContent.SIZE;
+        MemorySegment data = s.alloc(size * Math.max(count, 1));
+        data.fill((byte) 0);
+        int status = SoulInventories.slot_contents(Ctx.current(), holder.record(s), first, s.items(data, count));
+        if (status != SoulCore.status.OK) {
+            return null;
+        }
+        // The scratch memory is reused by the next call: the records first, in one copy each.
+        MemorySegment records = data.asSlice(0, size * count);
+        int[] ints = records.toArray(JAVA_INT);
+        long[] longs = records.toArray(JAVA_LONG);
+        int intsPer = (int) (size / 4);
+        int longsPer = (int) (size / 8);
+        int item = (int) (SoulInventories.SlotContent.item / 4);
+        int amount = (int) (SoulInventories.SlotContent.count / 4);
+        int stack = (int) (SoulInventories.SlotContent.stack / 8);
+        String[] snbt = new String[count];
+        for (int i = 0; i < count; i++) {
+            long handle = longs[i * longsPer + stack];
+            if (handle != SoulCore.item_stack.EMPTY) snbt[i] = Api.take(handle);
+        }
+        VItemStack[] out = new VItemStack[count];
+        for (int i = 0; i < count; i++) {
+            int id = ints[i * intsPer + item];
+            int n = ints[i * intsPer + amount];
+            if (snbt[i] != null) {
+                out[i] = snbt[i].isEmpty() ? null : VItemStack.fromSnbt(snbt[i]);
+            } else if (id != 0 && n > 0) {
+                out[i] = VItemStack.ofItemId(id, n);
+            }
+        }
+        return out;
+    }
+
+    /**
      * Writes slots {@code first..} of a holder as hoppers do (the block's comparator output and
      * its saving follow); the server's status, {@link #MISSING} without the call.
      */
     static int setSlots(Holder holder, int first, ItemStack[] stacks) {
         if (!Has.HOLDERS) {
             return MISSING;
+        }
+        if (Has.CONTENTS) {
+            return setContents(holder, first, stacks);
         }
         long[] handles = new long[stacks.length];
         try {
@@ -126,7 +194,7 @@ final class NativeBatch {
             var s = Native.scratch();
             MemorySegment data = s.alloc(8L * Math.max(handles.length, 1));
             MemorySegment.copy(handles, 0, data, JAVA_LONG, 0, handles.length);
-            return HybridInventories.set_slots(Ctx.current(), holder.record(s), first, s.items(data, handles.length));
+            return SoulInventories.set_slots(Ctx.current(), holder.record(s), first, s.items(data, handles.length));
         } finally {
             for (long h : handles) {
                 Api.release(h);
@@ -134,9 +202,73 @@ final class NativeBatch {
         }
     }
 
+    /** {@link #setSlots} with a stack without components as its item and count, without SNBT. */
+    private static int setContents(Holder holder, int first, ItemStack[] stacks) {
+        int n = stacks.length;
+        long[] handles = null;
+        try {
+            // Handles first: making one may use the scratch memory.
+            for (int i = 0; i < n; i++) {
+                ItemStack stack = stacks[i];
+                if (stack != null && !stack.isEmpty() && VItemStack.of(stack).plainItemId() <= 0) {
+                    if (handles == null) handles = new long[n];
+                    handles[i] = handle(stack);
+                }
+            }
+            long size = SoulInventories.SlotContent.SIZE;
+            var s = Native.scratch();
+            // The records straight into the scratch memory.
+            MemorySegment data = s.alloc(size * Math.max(n, 1));
+            for (int i = 0; i < n; i++) {
+                ItemStack stack = stacks[i];
+                long handle = handles == null ? SoulCore.item_stack.EMPTY : handles[i];
+                int id = 0;
+                int count = 0;
+                if (handle == SoulCore.item_stack.EMPTY && stack != null && !stack.isEmpty()) {
+                    VItemStack v = VItemStack.of(stack);
+                    id = Math.max(v.plainItemId(), 0);
+                    count = id > 0 ? v.getAmount() : 0;
+                }
+                long at = i * size;
+                data.set(JAVA_INT, at + SoulInventories.SlotContent.item, id);
+                data.set(JAVA_INT, at + SoulInventories.SlotContent.count, count);
+                data.set(JAVA_LONG, at + SoulInventories.SlotContent.stack, handle);
+            }
+            return SoulInventories.set_slot_contents(Ctx.current(), holder.record(s), first, s.items(data, n));
+        } finally {
+            if (handles != null) {
+                for (long h : handles) {
+                    Api.release(h);
+                }
+            }
+        }
+    }
+
+    /**
+     * The most items of one slot of a container block as the server keeps it ({@code
+     * Inventory.getMaxStackSize}); -1 when the server has no such call or the block keeps none.
+     */
+    static int maxStack(Holder holder) {
+        if (!Has.MAX_STACK) {
+            return -1;
+        }
+        var s = Native.scratch();
+        MemorySegment out = s.alloc(4);
+        int status = SoulInventories.holder_max_stack(Ctx.current(), holder.record(s), out);
+        return status == SoulCore.status.OK ? out.get(JAVA_INT, 0) : -1;
+    }
+
+    /** Sets it ({@code Inventory.setMaxStackSize}); the server's status, {@link #MISSING} without the call. */
+    static int setMaxStack(Holder holder, int max) {
+        if (!Has.MAX_STACK) {
+            return MISSING;
+        }
+        return SoulInventories.set_holder_max_stack(Ctx.current(), holder.record(Native.scratch()), max);
+    }
+
     /** A new stack handle of a Bukkit stack (the empty stack for null or air). */
     private static long handle(ItemStack item) {
-        return item == null || item.isEmpty() ? HybridCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(item));
+        return item == null || item.isEmpty() ? SoulCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(item));
     }
 
     /** An offer as the host pushes it: the stack handles are the layer's until it releases them. */
@@ -164,19 +296,19 @@ final class NativeBatch {
         // The holder before the list sink, which comes after it in the scratch memory.
         MemorySegment rec = holder.record(Native.scratch());
         int status = Native.forEach(
-                sink -> HybridInventories.offers(Ctx.current(), rec, sink),
+                sink -> SoulInventories.offers(Ctx.current(), rec, sink),
                 o -> out.add(new Offer(
-                        o.get(JAVA_LONG, HybridInventories.MerchantOffer.buy),
-                        o.get(JAVA_LONG, HybridInventories.MerchantOffer.buy_b),
-                        o.get(JAVA_LONG, HybridInventories.MerchantOffer.sell),
-                        o.get(JAVA_INT, HybridInventories.MerchantOffer.uses),
-                        o.get(JAVA_INT, HybridInventories.MerchantOffer.max_uses),
-                        o.get(JAVA_INT, HybridInventories.MerchantOffer.xp),
-                        o.get(JAVA_FLOAT, HybridInventories.MerchantOffer.price_multiplier),
-                        o.get(JAVA_INT, HybridInventories.MerchantOffer.demand),
-                        o.get(JAVA_INT, HybridInventories.MerchantOffer.special_price),
-                        o.get(JAVA_INT, HybridInventories.MerchantOffer.reward_exp) != 0)));
-        if (status != HybridCore.status.OK) {
+                        o.get(JAVA_LONG, SoulInventories.MerchantOffer.buy),
+                        o.get(JAVA_LONG, SoulInventories.MerchantOffer.buy_b),
+                        o.get(JAVA_LONG, SoulInventories.MerchantOffer.sell),
+                        o.get(JAVA_INT, SoulInventories.MerchantOffer.uses),
+                        o.get(JAVA_INT, SoulInventories.MerchantOffer.max_uses),
+                        o.get(JAVA_INT, SoulInventories.MerchantOffer.xp),
+                        o.get(JAVA_FLOAT, SoulInventories.MerchantOffer.price_multiplier),
+                        o.get(JAVA_INT, SoulInventories.MerchantOffer.demand),
+                        o.get(JAVA_INT, SoulInventories.MerchantOffer.special_price),
+                        o.get(JAVA_INT, SoulInventories.MerchantOffer.reward_exp) != 0)));
+        if (status != SoulCore.status.OK) {
             out.forEach(NativeBatch::release);
             Ctx.check(status, "Merchant.getRecipes");
         }
@@ -224,7 +356,7 @@ final class NativeBatch {
 
     private static String offerStack(long handle) {
         String text = Api.snbt(handle);
-        if (handle != HybridCore.item_stack.EMPTY && text.isEmpty())
+        if (handle != SoulCore.item_stack.EMPTY && text.isEmpty())
             throw new IllegalStateException("Unreadable merchant item");
         return text;
     }
@@ -265,37 +397,37 @@ final class NativeBatch {
                 handles[3 * i] = Api.inventoryStack(VItemStack.snbt(ingredients.getFirst()));
                 handles[3 * i + 1] = ingredients.size() > 1
                         ? Api.inventoryStack(VItemStack.snbt(ingredients.get(1)))
-                        : HybridCore.item_stack.EMPTY;
+                        : SoulCore.item_stack.EMPTY;
                 handles[3 * i + 2] = Api.inventoryStack(VItemStack.snbt(r.getResult()));
                 values[i] = new int[] {
                     r.getUses(), r.getMaxUses(), r.getVillagerExperience(), r.getDemand(), r.getSpecialPrice()
                 };
             }
             var s = Native.scratch();
-            long size = HybridInventories.MerchantOffer.SIZE;
+            long size = SoulInventories.MerchantOffer.SIZE;
             MemorySegment data = s.alloc(size * Math.max(recipes.size(), 1));
             data.fill((byte) 0);
             for (int i = 0; i < recipes.size(); i++) {
                 MemorySegment o = data.asSlice(size * i, size);
-                o.set(JAVA_INT, HybridInventories.MerchantOffer.size, (int) size);
-                o.set(JAVA_LONG, HybridInventories.MerchantOffer.buy, handles[3 * i]);
-                o.set(JAVA_LONG, HybridInventories.MerchantOffer.buy_b, handles[3 * i + 1]);
-                o.set(JAVA_LONG, HybridInventories.MerchantOffer.sell, handles[3 * i + 2]);
-                o.set(JAVA_INT, HybridInventories.MerchantOffer.uses, values[i][0]);
-                o.set(JAVA_INT, HybridInventories.MerchantOffer.max_uses, values[i][1]);
-                o.set(JAVA_INT, HybridInventories.MerchantOffer.xp, values[i][2]);
+                o.set(JAVA_INT, SoulInventories.MerchantOffer.size, (int) size);
+                o.set(JAVA_LONG, SoulInventories.MerchantOffer.buy, handles[3 * i]);
+                o.set(JAVA_LONG, SoulInventories.MerchantOffer.buy_b, handles[3 * i + 1]);
+                o.set(JAVA_LONG, SoulInventories.MerchantOffer.sell, handles[3 * i + 2]);
+                o.set(JAVA_INT, SoulInventories.MerchantOffer.uses, values[i][0]);
+                o.set(JAVA_INT, SoulInventories.MerchantOffer.max_uses, values[i][1]);
+                o.set(JAVA_INT, SoulInventories.MerchantOffer.xp, values[i][2]);
                 o.set(
                         JAVA_FLOAT,
-                        HybridInventories.MerchantOffer.price_multiplier,
+                        SoulInventories.MerchantOffer.price_multiplier,
                         recipes.get(i).getPriceMultiplier());
-                o.set(JAVA_INT, HybridInventories.MerchantOffer.demand, values[i][3]);
-                o.set(JAVA_INT, HybridInventories.MerchantOffer.special_price, values[i][4]);
+                o.set(JAVA_INT, SoulInventories.MerchantOffer.demand, values[i][3]);
+                o.set(JAVA_INT, SoulInventories.MerchantOffer.special_price, values[i][4]);
                 o.set(
                         JAVA_INT,
-                        HybridInventories.MerchantOffer.reward_exp,
+                        SoulInventories.MerchantOffer.reward_exp,
                         recipes.get(i).hasExperienceReward() ? 1 : 0);
             }
-            return HybridInventories.set_offers(Ctx.current(), holder.record(s), s.items(data, recipes.size()));
+            return SoulInventories.set_offers(Ctx.current(), holder.record(s), s.items(data, recipes.size()));
         } finally {
             for (long h : handles) {
                 Api.release(h);
@@ -306,7 +438,7 @@ final class NativeBatch {
     // ----- Blocks
 
     /** Which height map {@code heights} reads. */
-    static final int MOTION_BLOCKING = HybridBlocks.heightmap.MOTION_BLOCKING;
+    static final int MOTION_BLOCKING = SoulBlocks.heightmap.MOTION_BLOCKING;
 
     /**
      * The height map {@code map} of the chunk holding column x/z at that column: the Y above its
@@ -317,9 +449,13 @@ final class NativeBatch {
         if (!Has.BLOCKS) {
             return Integer.MIN_VALUE;
         }
+        int cached = BlockCache.height((VWorld) world, x, z, map);
+        if (cached != Integer.MIN_VALUE) {
+            return cached;
+        }
         int[] out = new int[1];
         int status = heights(world, x, z, map, out);
-        if (status == HybridCore.status.NOT_LOADED && NativeAccess.loadChunk(((VWorld) world).id, x >> 4, z >> 4)) {
+        if (status == SoulCore.status.NOT_LOADED && NativeAccess.loadChunk(((VWorld) world).id, x >> 4, z >> 4)) {
             status = heights(world, x, z, map, out);
         }
         Ctx.check(status, "Block height");
@@ -329,7 +465,7 @@ final class NativeBatch {
     private static int heights(World world, int x, int z, int map, int[] out) {
         var s = Native.scratch();
         MemorySegment data = s.alloc(4 * 256);
-        int status = HybridBlocks.heights(
+        int status = SoulBlocks.heights(
                 Ctx.current(), s.world(Api.handle(((VWorld) world).id)), x >> 4, z >> 4, map, s.items(data, 256));
         out[0] = data.getAtIndex(JAVA_INT, (x & 15) + (z & 15) * 16);
         return status;
@@ -342,7 +478,7 @@ final class NativeBatch {
         }
         var s = Native.scratch();
         MemorySegment sink = Native.sink(s);
-        int status = HybridBlocks.entity_nbt_bytes(
+        int status = SoulBlocks.entity_nbt_bytes(
                 Ctx.current(), s.world(Api.handle(((VWorld) world).id)), s.pos(x, y, z), sink);
         Ctx.check(status, "Block entity NBT");
         return BinaryNbt.read(Native.sunkBytes());
@@ -365,24 +501,24 @@ final class NativeBatch {
         var s = Native.scratch();
         MemorySegment raw = s.alloc(Math.max(1, bytes.length));
         MemorySegment.copy(bytes, 0, raw, JAVA_BYTE, 0, bytes.length);
-        MemorySegment rec = s.alloc(HybridCore.Bytes.SIZE);
-        rec.set(ADDRESS, HybridCore.Bytes.ptr, raw);
-        rec.set(JAVA_LONG, HybridCore.Bytes.len, bytes.length);
-        return HybridBlocks.merge_entity_nbt_bytes(
+        MemorySegment rec = s.alloc(SoulCore.Bytes.SIZE);
+        rec.set(ADDRESS, SoulCore.Bytes.ptr, raw);
+        rec.set(JAVA_LONG, SoulCore.Bytes.len, bytes.length);
+        return SoulBlocks.merge_entity_nbt_bytes(
                 Ctx.current(), s.world(Api.handle(((VWorld) world).id)), s.pos(x, y, z), rec);
     }
 
     static boolean breakBlock(VWorld world, int x, int y, int z, UUID player) {
-        if (HybridBlocks.hostMinor() < 12 || Layer.server.world(world.id) != world) return false;
+        if (SoulBlocks.hostMinor() < 12 || Layer.server.world(world.id) != world) return false;
         long handle = world.handle;
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(HybridBlocks.BlockActionSpec.SIZE).fill((byte) 0);
-        spec.set(JAVA_INT, HybridBlocks.BlockActionSpec.size, (int) HybridBlocks.BlockActionSpec.SIZE);
-        spec.set(JAVA_INT, HybridBlocks.BlockActionSpec.action, HybridBlocks.block_action.BREAK_AS_PLAYER);
-        MemorySegment.copy(s.uuid(player), 0, spec, HybridBlocks.BlockActionSpec.target, HybridCore.Uuid.SIZE);
-        MemorySegment out = s.alloc(HybridCore.Value.SIZE);
-        int status = HybridBlocks.act(Ctx.current(), s.world(handle), s.pos(x, y, z), spec, out);
-        return status == HybridCore.status.OK && out.get(JAVA_LONG, HybridCore.Value.i) != 0;
+        MemorySegment spec = s.alloc(SoulBlocks.BlockActionSpec.SIZE).fill((byte) 0);
+        spec.set(JAVA_INT, SoulBlocks.BlockActionSpec.size, (int) SoulBlocks.BlockActionSpec.SIZE);
+        spec.set(JAVA_INT, SoulBlocks.BlockActionSpec.action, SoulBlocks.block_action.BREAK_AS_PLAYER);
+        MemorySegment.copy(s.uuid(player), 0, spec, SoulBlocks.BlockActionSpec.target, SoulCore.Uuid.SIZE);
+        MemorySegment out = s.alloc(SoulCore.Value.SIZE);
+        int status = SoulBlocks.act(Ctx.current(), s.world(handle), s.pos(x, y, z), spec, out);
+        return status == SoulCore.status.OK && out.get(JAVA_LONG, SoulCore.Value.i) != 0;
     }
 
     static boolean updateState(
@@ -396,15 +532,15 @@ final class NativeBatch {
         long handle = block.world.handle;
         if (bound != null && bound.world() != handle) return false;
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(HybridBlocks.BlockUpdate.SIZE).fill((byte) 0);
-        spec.set(JAVA_INT, HybridBlocks.BlockUpdate.size, (int) HybridBlocks.BlockUpdate.SIZE);
-        spec.set(JAVA_INT, HybridBlocks.BlockUpdate.state, block.state);
+        MemorySegment spec = s.alloc(SoulBlocks.BlockUpdate.SIZE).fill((byte) 0);
+        spec.set(JAVA_INT, SoulBlocks.BlockUpdate.size, (int) SoulBlocks.BlockUpdate.SIZE);
+        spec.set(JAVA_INT, SoulBlocks.BlockUpdate.state, block.state);
         spec.set(
                 JAVA_INT,
-                HybridBlocks.BlockUpdate.mode,
-                physics ? HybridBlocks.set_mode.UPDATE : HybridBlocks.set_mode.NO_PHYSICS);
-        spec.set(JAVA_INT, HybridBlocks.BlockUpdate.force, force ? 1 : 0);
-        if (bound != null) spec.set(JAVA_INT, HybridBlocks.BlockUpdate.identity, bound.identity());
+                SoulBlocks.BlockUpdate.mode,
+                physics ? SoulBlocks.set_mode.UPDATE : SoulBlocks.set_mode.NO_PHYSICS);
+        spec.set(JAVA_INT, SoulBlocks.BlockUpdate.force, force ? 1 : 0);
+        if (bound != null) spec.set(JAVA_INT, SoulBlocks.BlockUpdate.identity, bound.identity());
         if (!fields.isEmpty()) {
             byte[] bytes;
             try {
@@ -414,55 +550,55 @@ final class NativeBatch {
             }
             MemorySegment raw = s.alloc(bytes.length);
             MemorySegment.copy(bytes, 0, raw, JAVA_BYTE, 0, bytes.length);
-            spec.set(ADDRESS, HybridBlocks.BlockUpdate.nbt + HybridCore.Bytes.ptr, raw);
-            spec.set(JAVA_LONG, HybridBlocks.BlockUpdate.nbt + HybridCore.Bytes.len, bytes.length);
+            spec.set(ADDRESS, SoulBlocks.BlockUpdate.nbt + SoulCore.Bytes.ptr, raw);
+            spec.set(JAVA_LONG, SoulBlocks.BlockUpdate.nbt + SoulCore.Bytes.len, bytes.length);
         }
         if (!remove.isEmpty()) {
-            MemorySegment keys = s.alloc(HybridCore.Str.SIZE * remove.size());
+            MemorySegment keys = s.alloc(SoulCore.Str.SIZE * remove.size());
             long at = 0;
             for (String key : remove) {
-                MemorySegment.copy(s.str(key), 0, keys, at, HybridCore.Str.SIZE);
-                at += HybridCore.Str.SIZE;
+                MemorySegment.copy(s.str(key), 0, keys, at, SoulCore.Str.SIZE);
+                at += SoulCore.Str.SIZE;
             }
             MemorySegment.copy(
-                    s.items(keys, remove.size()), 0, spec, HybridBlocks.BlockUpdate.remove, HybridCore.Items.SIZE);
+                    s.items(keys, remove.size()), 0, spec, SoulBlocks.BlockUpdate.remove, SoulCore.Items.SIZE);
         }
         MemorySegment out = s.alloc(JAVA_INT.byteSize());
         int status =
-                HybridBlocks.update_state(Ctx.current(), s.world(handle), s.pos(block.x, block.y, block.z), spec, out);
-        return status == HybridCore.status.OK && out.get(JAVA_INT, 0) != 0;
+                SoulBlocks.update_state(Ctx.current(), s.world(handle), s.pos(block.x, block.y, block.z), spec, out);
+        return status == SoulCore.status.OK && out.get(JAVA_INT, 0) != 0;
     }
 
     // ----- Worlds
 
     private static MemorySegment broadcast(Native.Scratch s) {
-        MemorySegment to = s.alloc(HybridWorlds.Broadcast.SIZE);
+        MemorySegment to = s.alloc(SoulWorlds.Broadcast.SIZE);
         to.fill((byte) 0);
-        to.set(JAVA_INT, HybridWorlds.Broadcast.size, (int) HybridWorlds.Broadcast.SIZE);
+        to.set(JAVA_INT, SoulWorlds.Broadcast.size, (int) SoulWorlds.Broadcast.SIZE);
         // range 0: Vanilla's; except nil: nobody left out
-        to.set(JAVA_DOUBLE, HybridWorlds.Broadcast.range, 0);
+        to.set(JAVA_DOUBLE, SoulWorlds.Broadcast.range, 0);
         return to;
     }
 
-    /** Shows particles ({@code HybridPlayers.ParticleSpec}) to a world's players in Vanilla's range; false without the call. */
+    /** Shows particles ({@code SoulPlayers.ParticleSpec}) to a world's players in Vanilla's range; false without the call. */
     static boolean particles(World world, MemorySegment spec) {
         if (!Has.WORLDS) {
             return false;
         }
         // after the spec in the scratch memory
         var s = Native.scratchKept();
-        return HybridWorlds.particles(Native.plugin, s.world(Api.handle(((VWorld) world).id)), spec, broadcast(s))
-                == HybridCore.status.OK;
+        return SoulWorlds.particles(Native.plugin, s.world(Api.handle(((VWorld) world).id)), spec, broadcast(s))
+                == SoulCore.status.OK;
     }
 
-    /** Plays a sound ({@code HybridPlayers.SoundSpec}) to a world's players in Vanilla's range; false without the call. */
+    /** Plays a sound ({@code SoulPlayers.SoundSpec}) to a world's players in Vanilla's range; false without the call. */
     static boolean sound(World world, MemorySegment spec) {
         if (!Has.WORLDS) {
             return false;
         }
         var s = Native.scratchKept();
-        return HybridWorlds.play_sound(Native.plugin, s.world(Api.handle(((VWorld) world).id)), spec, broadcast(s))
-                == HybridCore.status.OK;
+        return SoulWorlds.play_sound(Native.plugin, s.world(Api.handle(((VWorld) world).id)), spec, broadcast(s))
+                == SoulCore.status.OK;
     }
 
     // ----- Players
@@ -473,10 +609,10 @@ final class NativeBatch {
             throw new UnsupportedOperationException("Player directory unavailable");
         }
         Map<UUID, String> out = new LinkedHashMap<>();
-        int status = Native.forEach(sink -> HybridPlayers.known(Native.plugin, sink), p -> {
-            String name = Native.string(p.asSlice(HybridPlayers.KnownPlayer.name, HybridCore.Str.SIZE));
+        int status = Native.forEach(sink -> SoulPlayers.known(Native.plugin, sink), p -> {
+            String name = Native.string(p.asSlice(SoulPlayers.KnownPlayer.name, SoulCore.Str.SIZE));
             out.put(
-                    Native.uuid(p.asSlice(HybridPlayers.KnownPlayer.player, HybridCore.Uuid.SIZE)),
+                    Native.uuid(p.asSlice(SoulPlayers.KnownPlayer.player, SoulCore.Uuid.SIZE)),
                     name.isEmpty() ? null : name);
         });
         Ctx.check(status, "list known players");

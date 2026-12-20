@@ -2,12 +2,12 @@
 //! (`hybrid_abi::UNITS`).
 //!
 //! `cargo run -p openbukkit-jvm --bin openbukkit-jvm-bindgen -- <java source dir>` writes one class
-//! per unit into `org/openbukkit/abi/`: `HybridCore` (the shared records, constants and callback
+//! per unit into `org/openbukkit/abi/`: `SoulCore` (the shared records, constants and callback
 //! descriptors) and `Ss<Interface>` (the unit's constants, record layouts with field offsets,
 //! callback descriptors and one Foreign Function & Memory downcall per function of its table).
 //! A unit whose class would be longer than [`MAX_LINES`] keeps its functions in its class and puts
 //! its constants and records into `<class>Part1`, `<class>Part2`, ...: the class extends the first
-//! part and each part the next, so `HybridEvents.PlayerItemEvent` still names a record of a part.
+//! part and each part the next, so `SoulEvents.PlayerItemEvent` still names a record of a part.
 //! With `--header <path>` it also writes the C header of the ABI (`hybrid.h`) there. With
 //! `--baseline <dir>` it compares each unit with its released layout `<dir>/<unit>.snapshot` and
 //! refuses every removal or change (the interface only grows, so hosts and embedders built against
@@ -37,6 +37,8 @@ const CRITICAL: &[&str] = &[
     "entities.kind",
     "entities.get",
     "entities.velocity",
+    "entities.in_box_into",
+    "entities.all_into",
     "players.state",
 ];
 
@@ -127,7 +129,7 @@ impl Gen {
         if let Some((name, _)) = t.split_once('<') {
             return match name {
                 "In" | "Opt" | "InOut" | "ListSink" => Ty::Value("ADDRESS", "MemorySegment", 8),
-                "Items" | "ItemsMut" => Ty::Struct("HybridCore".into(), "Items".into()),
+                "Items" | "ItemsMut" => Ty::Struct("SoulCore".into(), "Items".into()),
                 other => panic!("unknown generic ABI type {other} in {raw:?}"),
             };
         }
@@ -434,7 +436,7 @@ fn core_java(g: &Gen, core: &Abi) -> String {
     let mut out = String::new();
     header(
         &mut out,
-        "HybridCore",
+        "SoulCore",
         "",
         "The plugin ABI: shared records, constants and callback descriptors.",
         core,
@@ -457,7 +459,7 @@ fn core_java(g: &Gen, core: &Abi) -> String {
 
 fn unit_java(g: &Gen, area: &str, unit: &Abi) -> Vec<(String, String)> {
     let i = unit.interfaces.first().expect("an interface per unit");
-    let class = format!("Hybrid{}", i.table);
+    let class = format!("Soul{}", i.table);
     let doc = format!(
         "Interface {} {}.{}: its constants, records and functions.",
         i.name, i.major, i.minor
@@ -624,8 +626,8 @@ fn main() {
     let mut structs: HashMap<&'static str, (String, &'static StructLayout)> = HashMap::new();
     for (area, unit) in hybrid_abi::UNITS {
         let class = match unit.interfaces.first() {
-            Some(i) => format!("Hybrid{}", i.table),
-            None => "HybridCore".to_owned(),
+            Some(i) => format!("Soul{}", i.table),
+            None => "SoulCore".to_owned(),
         };
         for t in unit.types {
             aliases.insert(t.name, t.definition.to_owned());
@@ -639,7 +641,7 @@ fn main() {
     let mut files = Vec::new();
     for (area, unit) in hybrid_abi::UNITS {
         if unit.interfaces.is_empty() {
-            files.push(("HybridCore".to_owned(), core_java(&g, unit)));
+            files.push(("SoulCore".to_owned(), core_java(&g, unit)));
         } else {
             files.extend(unit_java(&g, area, unit));
         }

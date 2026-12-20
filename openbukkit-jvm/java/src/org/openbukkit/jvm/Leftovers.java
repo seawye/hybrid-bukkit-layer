@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.ForkJoinWorkerThread;
-import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.SoulCore;
 
 /**
  * Clears what an unloaded Java plugin left behind in the JVM, so that its classes can be
@@ -106,12 +106,12 @@ final class Leftovers {
         }
         if (locals > 0) {
             Native.log(
-                    HybridCore.log_level.INFO,
+                    SoulCore.log_level.INFO,
                     "openbukkit-jvm: dropped " + locals + " thread-local value(s) of the old plugins");
         }
         if (stopped > 0) {
             Native.log(
-                    HybridCore.log_level.INFO,
+                    SoulCore.log_level.INFO,
                     "openbukkit-jvm: stopped " + stopped + " thread(s) the old plugins left running: "
                             + String.join(", ", left));
         }

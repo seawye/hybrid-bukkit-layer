@@ -13,9 +13,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemCraftResult;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.Recipe;
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridRecipes;
-import org.openbukkit.abi.HybridServer;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulRecipes;
+import org.openbukkit.abi.SoulServer;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -34,7 +34,7 @@ interface VServerPaper extends Server {
     @Override
     default void restart() {
         var s = Native.scratch();
-        Ctx.check(HybridServer.schedule_restart(Native.plugin, 0, s.str("")), "Server.restart");
+        Ctx.check(SoulServer.schedule_restart(Native.plugin, 0, s.str("")), "Server.restart");
     }
 
     /**
@@ -70,13 +70,13 @@ interface VServerPaper extends Server {
             throw new IllegalArgumentException("Max players must not be negative");
         }
         NativeProps.server("Server.setMaxPlayers");
-        Ctx.check(HybridServer.set_max_players(Native.plugin, maxPlayers), "Server.setMaxPlayers");
+        Ctx.check(SoulServer.set_max_players(Native.plugin, maxPlayers), "Server.setMaxPlayers");
     }
 
     @Override
     default void setPauseWhenEmptyTime(int seconds) {
         NativeProps.server("Server.setPauseWhenEmptyTime");
-        Ctx.check(HybridServer.set_pause_when_empty(Native.plugin, seconds), "Server.setPauseWhenEmptyTime");
+        Ctx.check(SoulServer.set_pause_when_empty(Native.plugin, seconds), "Server.setPauseWhenEmptyTime");
         PAUSE_WHEN_EMPTY.set(seconds);
     }
 
@@ -93,21 +93,26 @@ interface VServerPaper extends Server {
             return;
         }
         if (Layer.server.world(id) != world) throw new IllegalStateException("Respawn world not loaded");
-        var out = Native.scratch().alloc(HybridCore.Location.SIZE);
-        Ctx.check(org.openbukkit.abi.HybridWorlds.spawn(Ctx.current(), Api.world(id), out), "Server.setRespawnWorld");
+        var out = Native.scratch().alloc(SoulCore.Location.SIZE);
+        Ctx.check(org.openbukkit.abi.SoulWorlds.spawn(Ctx.current(), Api.world(id), out), "Server.setRespawnWorld");
         var at = Events.location(out, 0);
-        VanillaDispatch.apply(
-                id,
-                "setworldspawn " + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ() + " " + at.getYaw()
-                        + " " + at.getPitch(),
-                "Server.setRespawnWorld");
+        WorldSystemEvents.respawnWorldChange = true;
+        try {
+            VanillaDispatch.apply(
+                    id,
+                    "setworldspawn " + at.getBlockX() + " " + at.getBlockY() + " " + at.getBlockZ() + " " + at.getYaw()
+                            + " " + at.getPitch(),
+                    "Server.setRespawnWorld");
+        } finally {
+            WorldSystemEvents.respawnWorldChange = false;
+        }
     }
 
     /** {@code reloadResources} with the selected data packs: recipes, advancements, tags and loot again. */
     @Override
     default void updateResources() {
         NativeProps.server("Server.updateResources");
-        Ctx.check(HybridServer.update_resources(Native.plugin), "Server.updateResources");
+        Ctx.check(SoulServer.update_resources(Native.plugin), "Server.updateResources");
     }
 
     /** Whether the worlds are ticking: plugin code runs in an event a world's tick fired. */
@@ -123,7 +128,7 @@ interface VServerPaper extends Server {
         long[] out = new long[matrix.length];
         for (int i = 0; i < matrix.length; i++) {
             ItemStack item = matrix[i];
-            out[i] = item == null || item.isEmpty() ? HybridCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(item));
+            out[i] = item == null || item.isEmpty() ? SoulCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(item));
         }
         return out;
     }
@@ -156,7 +161,7 @@ interface VServerPaper extends Server {
             MemorySegment handle = s.world(Api.handle(((VWorld) world).id));
             Ctx.check(
                     Native.forEach(
-                            sink -> HybridRecipes.craft(Ctx.current(), handle, items, sink),
+                            sink -> SoulRecipes.craft(Ctx.current(), handle, items, sink),
                             item -> out.add(item.reinterpret(8).get(JAVA_LONG, 0))),
                     "Server.craftItemResult");
         } finally {
@@ -169,7 +174,7 @@ interface VServerPaper extends Server {
         }
         ItemStack result = VItemStack.fromSnbt(Api.take(out.getFirst()));
         for (int i = 0; i < matrix.length; i++) {
-            long h = i + 1 < out.size() ? out.get(i + 1) : HybridCore.item_stack.EMPTY;
+            long h = i + 1 < out.size() ? out.get(i + 1) : SoulCore.item_stack.EMPTY;
             String snbt = Api.take(h);
             matrix[i] = snbt.isEmpty() ? ItemStack.empty() : VItemStack.fromSnbt(snbt);
         }
@@ -215,7 +220,7 @@ interface VServerPaper extends Server {
             MemorySegment items = items(s, grid);
             MemorySegment handle = s.world(Api.handle(((VWorld) world).id));
             int[] status = {0};
-            id = Native.readString(buf -> status[0] = HybridRecipes.craft_recipe(Ctx.current(), handle, items, buf));
+            id = Native.readString(buf -> status[0] = SoulRecipes.craft_recipe(Ctx.current(), handle, items, buf));
             if (id == null) {
                 Ctx.check(status[0], "Server.getCraftingRecipe");
             }

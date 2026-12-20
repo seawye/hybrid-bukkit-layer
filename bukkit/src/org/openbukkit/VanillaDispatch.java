@@ -36,7 +36,7 @@ final class VanillaDispatch {
     }
 
     static void apply(int world, String line, String what) {
-        if (!dispatch(world, HybridCommands.sender.CONSOLE, null, 0, 0, 0, line, true)) {
+        if (!dispatch(world, SoulCommands.sender.CONSOLE, null, 0, 0, 0, line, true)) {
             throw new IllegalStateException(what + " could not be applied");
         }
     }
@@ -44,7 +44,7 @@ final class VanillaDispatch {
     static boolean run(CommandSender sender, String line, boolean requireSuccess) {
         String command = line.startsWith("/") ? line.substring(1) : line;
         int world = 0;
-        int kind = HybridCommands.sender.CONSOLE;
+        int kind = SoulCommands.sender.CONSOLE;
         if (sender instanceof Entity e && !(e.getWorld() instanceof VWorld)
                 || sender instanceof BlockCommandSender b && !(b.getBlock().getWorld() instanceof VWorld)) {
             return refuse(sender, command);
@@ -55,7 +55,7 @@ final class VanillaDispatch {
         double z = 0;
         if (sender instanceof Entity e && e.getWorld() instanceof VWorld w) {
             world = w.id;
-            kind = e instanceof Player ? HybridCommands.sender.PLAYER : HybridCommands.sender.ENTITY;
+            kind = e instanceof Player ? SoulCommands.sender.PLAYER : SoulCommands.sender.ENTITY;
             entity = e.getUniqueId();
             Location at = e.getLocation();
             x = at.getX();
@@ -64,7 +64,7 @@ final class VanillaDispatch {
         } else if (sender instanceof BlockCommandSender b && b.getBlock().getWorld() instanceof VWorld w) {
             Block block = b.getBlock();
             world = w.id;
-            kind = HybridCommands.sender.COMMAND_BLOCK;
+            kind = SoulCommands.sender.COMMAND_BLOCK;
             x = block.getX() + 0.5;
             y = block.getY() + 0.5;
             z = block.getZ() + 0.5;
@@ -95,34 +95,34 @@ final class VanillaDispatch {
             int world, int kind, UUID entity, double x, double y, double z, String line, boolean requireSuccess) {
         try (Arena arena = Arena.ofConfined()) {
             long handleBits = Api.handle(world);
-            MemorySegment handle = arena.allocate(HybridCore.WorldHandle.SIZE, 8);
-            MemorySegment.copy(Native.scratch().world(handleBits), 0, handle, 0, HybridCore.WorldHandle.SIZE);
-            MemorySegment sender = arena.allocate(HybridCommands.Sender.SIZE, 8);
-            sender.set(JAVA_INT, HybridCommands.Sender.size, (int) HybridCommands.Sender.SIZE);
-            sender.set(JAVA_INT, HybridCommands.Sender.kind, kind);
+            MemorySegment handle = arena.allocate(SoulCore.WorldHandle.SIZE, 8);
+            MemorySegment.copy(Native.scratch().world(handleBits), 0, handle, 0, SoulCore.WorldHandle.SIZE);
+            MemorySegment sender = arena.allocate(SoulCommands.Sender.SIZE, 8);
+            sender.set(JAVA_INT, SoulCommands.Sender.size, (int) SoulCommands.Sender.SIZE);
+            sender.set(JAVA_INT, SoulCommands.Sender.kind, kind);
             if (entity != null) {
-                sender.set(JAVA_LONG, HybridCommands.Sender.entity + HybridCore.Uuid.hi, entity.getMostSignificantBits());
-                sender.set(JAVA_LONG, HybridCommands.Sender.entity + HybridCore.Uuid.lo, entity.getLeastSignificantBits());
+                sender.set(JAVA_LONG, SoulCommands.Sender.entity + SoulCore.Uuid.hi, entity.getMostSignificantBits());
+                sender.set(JAVA_LONG, SoulCommands.Sender.entity + SoulCore.Uuid.lo, entity.getLeastSignificantBits());
             }
-            MemorySegment.copy(handle, 0, sender, HybridCommands.Sender.world, HybridCore.WorldHandle.SIZE);
-            sender.set(JAVA_DOUBLE, HybridCommands.Sender.pos + HybridCore.Vec3.x, x);
-            sender.set(JAVA_DOUBLE, HybridCommands.Sender.pos + HybridCore.Vec3.y, y);
-            sender.set(JAVA_DOUBLE, HybridCommands.Sender.pos + HybridCore.Vec3.z, z);
+            MemorySegment.copy(handle, 0, sender, SoulCommands.Sender.world, SoulCore.WorldHandle.SIZE);
+            sender.set(JAVA_DOUBLE, SoulCommands.Sender.pos + SoulCore.Vec3.x, x);
+            sender.set(JAVA_DOUBLE, SoulCommands.Sender.pos + SoulCore.Vec3.y, y);
+            sender.set(JAVA_DOUBLE, SoulCommands.Sender.pos + SoulCore.Vec3.z, z);
             byte[] bytes = line.getBytes(StandardCharsets.UTF_8);
             MemorySegment data = arena.allocate(Math.max(bytes.length, 1));
             MemorySegment.copy(bytes, 0, data, JAVA_BYTE, 0, bytes.length);
-            MemorySegment str = arena.allocate(HybridCore.Str.SIZE, 8);
-            str.set(ADDRESS, HybridCore.Str.ptr, data);
-            str.set(JAVA_LONG, HybridCore.Str.len, bytes.length);
-            MemorySegment out = arena.allocate(HybridCommands.CommandResult.SIZE, 8);
-            int status = HybridCommands.run(Ctx.current(), handle, sender, str, out);
-            if (status != HybridCore.status.OK) {
+            MemorySegment str = arena.allocate(SoulCore.Str.SIZE, 8);
+            str.set(ADDRESS, SoulCore.Str.ptr, data);
+            str.set(JAVA_LONG, SoulCore.Str.len, bytes.length);
+            MemorySegment out = arena.allocate(SoulCommands.CommandResult.SIZE, 8);
+            int status = SoulCommands.run(Ctx.current(), handle, sender, str, out);
+            if (status != SoulCore.status.OK) {
                 LOG.warning("Command failed with status " + status + ": " + Native.lastError());
                 return false;
             }
             return requireSuccess
-                    ? out.get(JAVA_INT, HybridCommands.CommandResult.successes) > 0
-                    : out.get(JAVA_INT, HybridCommands.CommandResult.known) != 0;
+                    ? out.get(JAVA_INT, SoulCommands.CommandResult.successes) > 0
+                    : out.get(JAVA_INT, SoulCommands.CommandResult.known) != 0;
         }
     }
 }

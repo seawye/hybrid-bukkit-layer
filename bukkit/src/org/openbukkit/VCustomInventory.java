@@ -10,8 +10,8 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.InventoryHolder;
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridInventories;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulInventories;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -103,18 +103,18 @@ public abstract class VCustomInventory extends VInventory {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(8);
-        MenuStates.checkInventory(HybridInventories.create_container(Native.plugin, items.length, out), "Inventory.open");
+        MenuStates.checkInventory(SoulInventories.create_container(Native.plugin, items.length, out), "Inventory.open");
         container = out.get(JAVA_LONG, 0);
         try {
             for (int i = 0; i < items.length; i++) {
                 if (items[i] != null && !items[i].isEmpty()) write(i, items[i]);
             }
         } catch (RuntimeException e) {
-            HybridInventories.release_container(Native.plugin, container);
+            SoulInventories.release_container(Native.plugin, container);
             container = 0;
             throw e;
         }
-        if (virtual && org.openbukkit.abi.HybridMenuStorage.available()) {
+        if (virtual && org.openbukkit.abi.SoulMenuStorage.available()) {
             Layer.server.virtualStorage.retain(this, container);
             retained = true;
         }
@@ -127,7 +127,7 @@ public abstract class VCustomInventory extends VInventory {
         viewers.remove(viewer);
         if (viewers.isEmpty() && container != 0 && !retained) {
             refresh();
-            HybridInventories.release_container(Native.plugin, container);
+            SoulInventories.release_container(Native.plugin, container);
             container = 0;
         }
     }
@@ -135,7 +135,7 @@ public abstract class VCustomInventory extends VInventory {
     private long version() {
         MemorySegment out = Native.scratch().alloc(8);
         MenuStates.checkInventory(
-                HybridInventories.container_version(Native.plugin, container, out), "Inventory.version");
+                SoulInventories.container_version(Native.plugin, container, out), "Inventory.version");
         return out.get(JAVA_LONG, 0);
     }
 
@@ -148,11 +148,11 @@ public abstract class VCustomInventory extends VInventory {
         for (int i = 0; i < items.length; i++) {
             MemorySegment out = Native.scratch().alloc(8);
             MenuStates.checkInventory(
-                    HybridInventories.container_slot(Native.plugin, container, i, out), "Inventory.getItem");
+                    SoulInventories.container_slot(Native.plugin, container, i, out), "Inventory.getItem");
             String snbt = Api.takeInventory(out.get(JAVA_LONG, 0));
             items[i] = snbt.isEmpty() ? null : VItemStack.fromSnbt(snbt);
         }
-        if (v != version()) MenuStates.checkInventory(HybridCore.status.ERROR, "Inventory changed during read");
+        if (v != version()) MenuStates.checkInventory(SoulCore.status.ERROR, "Inventory changed during read");
         seen = v;
     }
 
@@ -161,7 +161,7 @@ public abstract class VCustomInventory extends VInventory {
         long handle = Api.inventoryStack(snbt);
         try {
             MenuStates.checkInventory(
-                    HybridInventories.set_container_slot(Native.plugin, container, index, handle), "Inventory.setItem");
+                    SoulInventories.set_container_slot(Native.plugin, container, index, handle), "Inventory.setItem");
         } finally {
             Api.release(handle);
         }

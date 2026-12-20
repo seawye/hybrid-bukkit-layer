@@ -43,10 +43,11 @@ public final class SelfTest {
         long t0 = System.nanoTime();
         System.gc();
         long heap0 = used();
-        Nms.bootstrap(new FakeHost());
+        FakeHost host = new FakeHost();
+        Nms.bootstrap(host);
         long t1 = System.nanoTime();
         Path packs = Files.createTempDirectory("nms-selftest");
-        List<String> diff = Nms.start(packs.resolve("datapacks"), List.of("vanilla"));
+        List<String> diff = startWithEarlyHandshake(packs.resolve("datapacks"));
         check(diff.isEmpty(), "registries consistent: " + diff);
         long t2 = System.nanoTime();
         System.gc();
@@ -101,6 +102,7 @@ public final class SelfTest {
                                 0,
                                 null));
         check(info.entries().size() == 1, "Paper's ClientboundPlayerInfoUpdatePacket(EnumSet, Entry)");
+        poseFlags(host, player, npc);
         player.connection.send(info);
         for (int i = 0; i < 100 && SENT.getOrDefault(uuid, List.of()).size() < 5; i++) {
             Thread.sleep(10);
@@ -160,6 +162,26 @@ public final class SelfTest {
                 ManagementFactory.getClassLoadingMXBean().getLoadedClassCount());
         Nms.quit(uuid);
         System.exit(0);
+    }
+
+    /**
+     * What GSit does to show a player lying: the mirror's invisible flag and glowing tag reach the
+     * server, an NPC's do not, and the mirror has the client's skin parts and main hand to copy.
+     */
+    private static void poseFlags(FakeHost host, ServerPlayer player, ServerPlayer npc) {
+        player.setInvisible(true);
+        player.setGlowingTag(false);
+        npc.setInvisible(true);
+        check(
+                host.flags.equals(
+                        List.of("invisible " + player.getUUID() + " true", "glowing " + player.getUUID() + " false")),
+                "a mirror's setInvisible and setGlowingTag reach the server, an NPC's not: " + host.flags);
+        check(player.isInvisible(), "the mirror is invisible itself");
+        check(
+                player.clientInformation().modelCustomisation() == 0x7f
+                        && player.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT,
+                "the mirror has the client's skin parts and main hand");
+        host.flags.clear();
     }
 
     /** Items and texts from their SNBT and JSON forms, and Paper's members of Mojang's classes. */
@@ -681,6 +703,43 @@ public final class SelfTest {
     }
 
     /**
+     * A plugin taps the listening channel while the plugins load (PacketEvents) and a client
+     * connects before the shadow server's registries exist: its handshake waits for the start and
+     * passes the plugin's handlers, the packet is kept.
+     */
+    private static List<String> startWithEarlyHandshake(Path datapacks) throws Exception {
+        List<String> seen = new CopyOnWriteArrayList<>();
+        net.kyori.adventure.key.Key key = net.kyori.adventure.key.Key.key("selftest", "early");
+        Nms.allocate();
+        io.papermc.paper.network.ChannelInitializeListenerHolder.addListener(
+                key, channel -> seen.add(String.valueOf(channel.remoteAddress())));
+        Taps.check();
+        // id 0, protocol 128, address "", port 25565, intent status
+        byte[] handshake = {0, (byte) 0x80, 0x01, 0, 0x63, (byte) 0xdd, 1};
+        java.util.concurrent.CompletableFuture<byte[]> early = new java.util.concurrent.CompletableFuture<>();
+        Thread client = new Thread(() -> {
+            try {
+                early.complete(
+                        Taps.packet(Taps.SERVERBOUND, Taps.HANDSHAKE, 6, null, "127.0.0.1:4999", handshake, null));
+            } catch (Throwable t) {
+                early.completeExceptionally(t);
+            }
+        });
+        client.start();
+        for (int i = 0; i < 500 && client.getState() != Thread.State.TIMED_WAITING && !early.isDone(); i++) {
+            Thread.sleep(10);
+        }
+        boolean waited = client.getState() == Thread.State.TIMED_WAITING;
+        List<String> diff = Nms.start(datapacks, List.of("vanilla"));
+        byte[] out = early.get(30, java.util.concurrent.TimeUnit.SECONDS);
+        check(
+                waited && out == null && seen.equals(List.of("/127.0.0.1:4999")),
+                "a handshake before the shadow server's start waits for it and passes the plugin's handlers " + seen);
+        io.papermc.paper.network.ChannelInitializeListenerHolder.removeListener(key);
+        return diff;
+    }
+
+    /**
      * Paper's channel listeners (ViaVersion's way in): a registered one starts the tap, its
      * handlers get the connection's packets, and a handshake they give another protocol version
      * keeps the client's.
@@ -1056,7 +1115,32 @@ public final class SelfTest {
                     20,
                     null,
                     null,
-                    12);
+                    12,
+                    new ClientInformation(
+                            "en_us",
+                            12,
+                            net.minecraft.world.entity.player.ChatVisiblity.FULL,
+                            true,
+                            0x7f,
+                            net.minecraft.world.entity.HumanoidArm.LEFT,
+                            false,
+                            true,
+                            net.minecraft.server.level.ParticleStatus.ALL),
+                    false,
+                    false);
+        }
+
+        /** The flags plugins set on mirrors in Mojang's way: {@code invisible <uuid> <value>}. */
+        final List<String> flags = new CopyOnWriteArrayList<>();
+
+        @Override
+        public void setInvisible(Object entity, boolean invisible) {
+            flags.add("invisible " + ((net.minecraft.world.entity.Entity) entity).getUUID() + " " + invisible);
+        }
+
+        @Override
+        public void setGlowingTag(Object entity, boolean glowing) {
+            flags.add("glowing " + ((net.minecraft.world.entity.Entity) entity).getUUID() + " " + glowing);
         }
 
         @Override

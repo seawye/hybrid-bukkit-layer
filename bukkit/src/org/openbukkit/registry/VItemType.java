@@ -20,7 +20,7 @@ import org.openbukkit.abi.*;
 import org.openbukkit.jvm.Native;
 
 /** An item type with its Vanilla facts, read once from the server ({@code data.item_type}). */
-public abstract class VItemType implements ItemType.Typed<ItemMeta> {
+public abstract class VItemType implements ItemType.Typed<ItemMeta>, KeyedElement<ItemType> {
     private static final MethodHandle NEW = Impl.constructor(VItemType.class, NamespacedKey.class, Info.class);
 
     private final NamespacedKey key;
@@ -57,25 +57,25 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta> {
     /** The facts of {@code key}: {@link #LATER} while the server does not answer, null for none. */
     private static Info read(NamespacedKey key) {
         int kind = org.openbukkit.Api.key(key.toString());
-        if (kind == HybridCore.key.NONE) {
+        if (kind == SoulCore.key.NONE) {
             return null;
         }
         var s = Native.scratch();
-        MemorySegment info = s.alloc(HybridData.ItemTypeInfo.SIZE);
-        info.set(JAVA_INT, HybridData.ItemTypeInfo.size, (int) HybridData.ItemTypeInfo.SIZE);
-        int status = HybridData.item_type(Native.plugin, kind, info);
-        if (status == HybridCore.status.WRONG_PHASE) {
+        MemorySegment info = s.alloc(SoulData.ItemTypeInfo.SIZE);
+        info.set(JAVA_INT, SoulData.ItemTypeInfo.size, (int) SoulData.ItemTypeInfo.SIZE);
+        int status = SoulData.item_type(Native.plugin, kind, info);
+        if (status == SoulCore.status.WRONG_PHASE) {
             return LATER;
         }
-        if (status != HybridCore.status.OK) {
+        if (status != SoulCore.status.OK) {
             return null;
         }
         return new Info(
-                info.get(JAVA_INT, HybridData.ItemTypeInfo.max_stack_size),
-                info.get(JAVA_INT, HybridData.ItemTypeInfo.max_damage),
-                info.get(JAVA_INT, HybridData.ItemTypeInfo.block_state),
-                info.get(JAVA_INT, HybridData.ItemTypeInfo.flags),
-                info.get(JAVA_INT, HybridData.ItemTypeInfo.rarity));
+                info.get(JAVA_INT, SoulData.ItemTypeInfo.max_stack_size),
+                info.get(JAVA_INT, SoulData.ItemTypeInfo.max_damage),
+                info.get(JAVA_INT, SoulData.ItemTypeInfo.block_state),
+                info.get(JAVA_INT, SoulData.ItemTypeInfo.flags),
+                info.get(JAVA_INT, SoulData.ItemTypeInfo.rarity));
     }
 
     private Info info() {
@@ -202,7 +202,7 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta> {
             throw new IllegalStateException(key + " has no corresponding BlockType");
         }
         Native.scratch();
-        String name = Native.readString(buf -> HybridBlocks.state_text(Native.plugin, info().blockState(), buf));
+        String name = Native.readString(buf -> SoulBlocks.state_text(Native.plugin, info().blockState(), buf));
         if (name == null) {
             throw new IllegalStateException(key + " has no corresponding BlockType");
         }
@@ -222,17 +222,17 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta> {
 
     @Override
     public boolean isEdible() {
-        return (info().flags() & HybridData.item_type_flag.EDIBLE) != 0;
+        return (info().flags() & SoulData.item_type_flag.EDIBLE) != 0;
     }
 
     @Override
     public boolean isRecord() {
-        return (info().flags() & HybridData.item_type_flag.RECORD) != 0;
+        return (info().flags() & SoulData.item_type_flag.RECORD) != 0;
     }
 
     @Override
     public boolean isCompostable() {
-        return (info().flags() & HybridData.item_type_flag.COMPOSTABLE) != 0;
+        return (info().flags() & SoulData.item_type_flag.COMPOSTABLE) != 0;
     }
 
     @Override
@@ -253,13 +253,13 @@ public abstract class VItemType implements ItemType.Typed<ItemMeta> {
     /** What crafting leaves of this item in the grid ({@code Item.getCraftingRemainder}), from the item's registry data (data 1.6). */
     @Override
     public ItemType getCraftingRemainingItem() {
-        if (Native.table(HybridData.NAME, HybridData.MAJOR, 6).equals(MemorySegment.NULL)) {
+        if (Native.table(SoulData.NAME, SoulData.MAJOR, 6).equals(MemorySegment.NULL)) {
             throw new UnsupportedOperationException(
                     "Open Bukkit Layer: ItemType.getCraftingRemainingItem needs a newer server (data 1.6)");
         }
         var s = Native.scratch();
-        if (HybridData.registry_entry(Native.plugin, s.str("minecraft:item"), s.str(key.toString()), Native.sink(s))
-                        != HybridCore.status.OK
+        if (SoulData.registry_entry(Native.plugin, s.str("minecraft:item"), s.str(key.toString()), Native.sink(s))
+                        != SoulCore.status.OK
                 || !(com.google.gson.JsonParser.parseString(Native.sunk()) instanceof com.google.gson.JsonObject o)
                 || !(o.get("crafting_remainder") instanceof com.google.gson.JsonPrimitive p)) {
             return null;

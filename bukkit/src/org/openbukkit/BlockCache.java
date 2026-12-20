@@ -7,8 +7,8 @@ import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.util.Arrays;
-import org.openbukkit.abi.HybridBlocks;
-import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.SoulBlocks;
+import org.openbukkit.abi.SoulCore;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -33,18 +33,28 @@ final class BlockCache {
          * {@code out}; false when its chunk is not loaded.
          */
         boolean section(int world, int sx, int sy, int sz, short[] out);
+
+        /**
+         * The 256 heights of heightmap {@code map} of a chunk ({@code blocks.heights}, index
+         * {@code x + z * 16}) into {@code out}; false when its chunk is not loaded.
+         */
+        boolean heights(int world, int cx, int cz, int map, int[] out);
     }
 
     /** Cached sections: two ways per set, at most 8 KiB each (4 MiB per thread). */
     private static final int SLOTS = 512;
 
     private static final long EMPTY = Long.MIN_VALUE;
+    /** No section has this Y ({@code y >> 4} of an int never is). */
+    private static final int NO_SECTION = Integer.MIN_VALUE;
     /** Reads straight from the server after the cache was dropped, before it fills again. */
     private static final int WARM_UP = 16;
     /** Fills judged at once: fewer than {@link #MIN_HITS} reads per fill do not pay for them. */
     private static final int JUDGED = 16;
 
     private static final int MIN_HITS = 32;
+    /** Hits beyond this many change no judgement: counting stops there, so repeated reads store nothing. */
+    private static final int ENOUGH_HITS = JUDGED * MIN_HITS;
     /** Reads straight from the server after fills did not pay. */
     private static final int BACK_OFF = 4096;
 
@@ -58,6 +68,23 @@ final class BlockCache {
     private final short[][] states = new short[SLOTS][];
     /** Per set: the way read last (the other one is replaced first). */
     private final boolean[] recent = new boolean[SLOTS / 2];
+
+    /** Cached chunk heightmaps: direct mapped by chunk and map, 1 KiB each. */
+    private static final int HEIGHT_SLOTS = 64;
+
+    private final long[] heightKeys = new long[HEIGHT_SLOTS];
+    private final int[][] heights = new int[HEIGHT_SLOTS][];
+
+    /**
+     * The section read last (its section coordinates, {@link #NO_SECTION} for none) and its
+     * states: consecutive reads of one section skip the lookup.
+     */
+    private int lastSx;
+
+    private int lastSy = NO_SECTION;
+    private int lastSz;
+
+    private short[] lastStates;
 
     private final long[] key = new long[2];
     private int world = -1;
@@ -92,6 +119,7 @@ final class BlockCache {
     BlockCache(Source source) {
         this.source = source;
         Arrays.fill(keys, EMPTY);
+        Arrays.fill(heightKeys, EMPTY);
     }
 
     /**
@@ -111,6 +139,74 @@ final class BlockCache {
         return c.read(w.id, x, y, z, w.getMinHeight(), w.getMaxHeight());
     }
 
+    /**
+     * Another read of the section read last while nothing called the host since: its state
+     * without a lookup, or -1. That section lies inside the world, so any position may be asked.
+     */
+    static int again(VWorld w, int x, int y, int z) {
+        BlockCache c = last;
+        if (c != null
+                && c.thread == Thread.currentThread()
+                && c.confirmed == Native.epoch
+                && c.world == w.id
+                && c.lastSy == y >> 4
+                && c.lastSx == x >> 4
+                && c.lastSz == z >> 4
+                && Ctx.mine()) {
+            if (c.hits < ENOUGH_HITS) {
+                c.hits++;
+            }
+            return c.lastStates[((y & 15) << 8) | ((z & 15) << 4) | (x & 15)] & 0xFFFF;
+        }
+        return -1;
+    }
+
+    /**
+     * Vanilla's {@code getHeight} of heightmap {@code map} ({@code blocks.heights}) at a column of
+     * a loaded chunk as the cache has it, or {@link Integer#MIN_VALUE}: the caller asks the server.
+     * A chunk's map is read whole with one call, which answers this read too, so filling always pays.
+     */
+    static int height(VWorld w, int x, int z, int map) {
+        if (!Ctx.mine()) {
+            return Integer.MIN_VALUE;
+        }
+        BlockCache c = last;
+        if (c == null || c.thread != Thread.currentThread()) {
+            c = CACHES.get();
+            last = c;
+        }
+        return c.height(w.id, x, z, map);
+    }
+
+    int height(int w, int x, int z, int map) {
+        if (map < 0 || map > 7 || !current(w)) {
+            return Integer.MIN_VALUE;
+        }
+        int cx = x >> 4;
+        int cz = z >> 4;
+        long k = ((long) (cx & 0x3FFFFFFF) << 33) | ((long) (cz & 0x3FFFFFFF) << 3) | map;
+        int slot = (int) ((k * 0x9E3779B97F4A7C15L) >>> 58);
+        int[] into = heights[slot];
+        if (heightKeys[slot] != k) {
+            if (into == null) {
+                into = new int[256];
+                heights[slot] = into;
+            }
+            heightKeys[slot] = EMPTY;
+            if (!source.heights(w, cx, cz, map, into)) {
+                return Integer.MIN_VALUE;
+            }
+            // The read is a host call: confirm that the key is still the one the map belongs to.
+            long t = table;
+            long e = epoch;
+            if (!current(w) || table != t || epoch != e) {
+                return Integer.MIN_VALUE;
+            }
+            heightKeys[slot] = k;
+        }
+        return into[(x & 15) | ((z & 15) << 4)];
+    }
+
     int read(int w, int x, int y, int z, int minY, int maxY) {
         if (y < minY || y >= maxY || !current(w)) {
             return -1;
@@ -118,6 +214,12 @@ final class BlockCache {
         int sx = x >> 4;
         int sy = y >> 4;
         int sz = z >> 4;
+        if (sy == lastSy && sx == lastSx && sz == lastSz) {
+            if (hits < ENOUGH_HITS) {
+                hits++;
+            }
+            return lastStates[((y & 15) << 8) | ((z & 15) << 4) | (x & 15)] & 0xFFFF;
+        }
         long k = pack(sx, sy, sz);
         int slot = slot(k);
         if (keys[slot] != k) {
@@ -127,8 +229,14 @@ final class BlockCache {
             }
         }
         recent[slot >> 1] = (slot & 1) != 0;
-        hits++;
-        return states[slot][((y & 15) << 8) | ((z & 15) << 4) | (x & 15)] & 0xFFFF;
+        if (hits < ENOUGH_HITS) {
+            hits++;
+        }
+        lastSx = sx;
+        lastSy = sy;
+        lastSz = sz;
+        lastStates = states[slot];
+        return lastStates[((y & 15) << 8) | ((z & 15) << 4) | (x & 15)] & 0xFFFF;
     }
 
     /** Whether the cache holds world {@code w} as the server has it now; asks the key after any host call. */
@@ -152,6 +260,7 @@ final class BlockCache {
     }
 
     private int miss(int w, int sx, int sy, int sz, long k, int x, int y, int z) {
+        lastSy = NO_SECTION;
         if (direct > 0) {
             direct--;
             return -1;
@@ -181,7 +290,7 @@ final class BlockCache {
         keys[slot] = k;
         recent[slot >> 1] = (slot & 1) != 0;
         if (++fills == JUDGED) {
-            if (hits < JUDGED * MIN_HITS) {
+            if (hits < ENOUGH_HITS) {
                 direct = BACK_OFF;
             }
             fills = 0;
@@ -194,6 +303,8 @@ final class BlockCache {
     private void drop() {
         if (valid) {
             Arrays.fill(keys, EMPTY);
+            Arrays.fill(heightKeys, EMPTY);
+            lastSy = NO_SECTION;
             valid = false;
             direct = WARM_UP;
         }
@@ -211,39 +322,51 @@ final class BlockCache {
 
     /** The server's blocks of the world (owner thread of the running callback). */
     private static final class Server implements Source {
-        private final MemorySegment keyOut = Arena.ofAuto().allocate(HybridBlocks.ReadKey.SIZE, 8);
+        private final MemorySegment keyOut = Arena.ofAuto().allocate(SoulBlocks.ReadKey.SIZE, 8);
         private final MemorySegment buffer = Arena.ofAuto().allocate(4096L * 4, 4);
 
         @Override
         public boolean key(int world, long[] out) {
             var s = Native.scratch();
-            if (HybridBlocks.read_key(Ctx.current(), s.world(Api.handle(world)), keyOut) != HybridCore.status.OK) {
+            if (SoulBlocks.read_key(Ctx.current(), s.world(Api.handle(world)), keyOut) != SoulCore.status.OK) {
                 return false;
             }
-            out[0] = keyOut.get(JAVA_LONG, HybridBlocks.ReadKey.table);
-            out[1] = keyOut.get(JAVA_LONG, HybridBlocks.ReadKey.epoch);
+            out[0] = keyOut.get(JAVA_LONG, SoulBlocks.ReadKey.table);
+            out[1] = keyOut.get(JAVA_LONG, SoulBlocks.ReadKey.epoch);
             return true;
         }
 
         @Override
         public boolean section(int world, int sx, int sy, int sz, short[] out) {
             var s = Native.scratch();
-            MemorySegment area = s.alloc(HybridCore.BlockBox.SIZE);
+            MemorySegment area = s.alloc(SoulCore.BlockBox.SIZE);
             MemorySegment.copy(
-                    s.pos(sx << 4, sy << 4, sz << 4), 0, area, HybridCore.BlockBox.min, HybridCore.BlockPos.SIZE);
+                    s.pos(sx << 4, sy << 4, sz << 4), 0, area, SoulCore.BlockBox.min, SoulCore.BlockPos.SIZE);
             MemorySegment.copy(
                     s.pos((sx << 4) + 15, (sy << 4) + 15, (sz << 4) + 15),
                     0,
                     area,
-                    HybridCore.BlockBox.max,
-                    HybridCore.BlockPos.SIZE);
-            int status = HybridBlocks.get_box(Ctx.current(), s.world(Api.handle(world)), area, s.items(buffer, 4096));
-            if (status != HybridCore.status.OK || buffer.get(JAVA_INT, 0) == HybridCore.block_state.NONE) {
+                    SoulCore.BlockBox.max,
+                    SoulCore.BlockPos.SIZE);
+            int status = SoulBlocks.get_box(Ctx.current(), s.world(Api.handle(world)), area, s.items(buffer, 4096));
+            if (status != SoulCore.status.OK || buffer.get(JAVA_INT, 0) == SoulCore.block_state.NONE) {
                 return false;
             }
             for (int i = 0; i < 4096; i++) {
                 out[i] = (short) buffer.getAtIndex(JAVA_INT, i);
             }
+            return true;
+        }
+
+        @Override
+        public boolean heights(int world, int cx, int cz, int map, int[] out) {
+            var s = Native.scratch();
+            int status =
+                    SoulBlocks.heights(Ctx.current(), s.world(Api.handle(world)), cx, cz, map, s.items(buffer, 256));
+            if (status != SoulCore.status.OK) {
+                return false;
+            }
+            MemorySegment.copy(buffer, JAVA_INT, 0, out, 0, 256);
             return true;
         }
     }

@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.bukkit.plugin.UnknownDependencyException;
-import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.SoulCore;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -31,7 +31,7 @@ public class ModernPluginLoadingStrategy<T> implements ProviderLoadingStrategy<T
             PluginProvider<T> other = byName.putIfAbsent(meta.getName(), provider);
             if (other != null) {
                 Native.log(
-                        HybridCore.log_level.ERROR,
+                        SoulCore.log_level.ERROR,
                         "Ambiguous plugin name '" + meta.getName() + "' for files '" + other.getSource() + "' and '"
                                 + provider.getSource() + "' in '" + provider.getParentSource() + "'");
                 continue;
@@ -43,7 +43,7 @@ public class ModernPluginLoadingStrategy<T> implements ProviderLoadingStrategy<T
             List<String> missing = provider.validateDependencies(dependencyTree);
             if (!missing.isEmpty()) {
                 Native.log(
-                        HybridCore.log_level.ERROR,
+                        SoulCore.log_level.ERROR,
                         "Could not load '" + provider.getSource() + "' in '" + provider.getParentSource() + "': "
                                 + Native.trace(new UnknownDependencyException(
                                         missing, provider.getMeta().getName())));
@@ -60,7 +60,7 @@ public class ModernPluginLoadingStrategy<T> implements ProviderLoadingStrategy<T
                 }
             } catch (Throwable t) {
                 Native.log(
-                        HybridCore.log_level.ERROR,
+                        SoulCore.log_level.ERROR,
                         "Could not load plugin '" + provider.getFileName() + "' in folder '"
                                 + provider.getParentSource() + "': " + Native.trace(t));
             }

@@ -86,7 +86,7 @@ final class KeyedClasses {
         java.lang.foreign.MemorySegment entry = s.str(key.toString());
         try {
             String json =
-                    Native.readString(buf -> org.openbukkit.abi.HybridData.registry_entry(Native.plugin, r, entry, buf));
+                    Native.readString(buf -> org.openbukkit.abi.SoulData.registry_entry(Native.plugin, r, entry, buf));
             if (json != null && com.google.gson.JsonParser.parseString(json) instanceof com.google.gson.JsonObject o) {
                 return o;
             }
@@ -98,7 +98,7 @@ final class KeyedClasses {
 
     /** Whether the server gives the facts of built-in registry entries (data 1.5, asked once). */
     private static final class Builtin {
-        static final boolean ON = !Native.table(org.openbukkit.abi.HybridData.NAME, org.openbukkit.abi.HybridData.MAJOR, 5)
+        static final boolean ON = !Native.table(org.openbukkit.abi.SoulData.NAME, org.openbukkit.abi.SoulData.MAJOR, 5)
                 .equals(java.lang.foreign.MemorySegment.NULL);
     }
 
@@ -123,7 +123,7 @@ final class KeyedClasses {
                         .replace('.', '_');
     }
 
-    public abstract static class Ench extends Enchantment {
+    public abstract static class Ench extends Enchantment implements KeyedElement<Enchantment> {
         private final NamespacedKey key;
         private final String tk;
 
@@ -198,7 +198,7 @@ final class KeyedClasses {
                 java.lang.foreign.MemorySegment entry = s.str(key.toString());
                 try {
                     String json = Native.readString(
-                            buf -> org.openbukkit.abi.HybridData.registry_entry(Native.plugin, registry, entry, buf));
+                            buf -> org.openbukkit.abi.SoulData.registry_entry(Native.plugin, registry, entry, buf));
                     if (json != null
                             && com.google.gson.JsonParser.parseString(json) instanceof com.google.gson.JsonObject o) {
                         d = o;
@@ -386,7 +386,7 @@ final class KeyedClasses {
         }
     }
 
-    public abstract static class Effect extends PotionEffectType {
+    public abstract static class Effect extends PotionEffectType implements KeyedElement<PotionEffectType> {
         private final NamespacedKey key;
         private final String tk;
 
@@ -556,7 +556,7 @@ final class KeyedClasses {
         }
     }
 
-    public abstract static class Rule<T> extends GameRule<T> {
+    public abstract static class Rule<T> extends GameRule<T> implements KeyedElement<GameRule<T>> {
         private final NamespacedKey key;
         private final String tk;
 
@@ -605,7 +605,7 @@ final class KeyedClasses {
         }
     }
 
-    public abstract static class Event extends GameEvent {
+    public abstract static class Event extends GameEvent implements KeyedElement<GameEvent> {
         private final NamespacedKey key;
 
         protected Event(NamespacedKey key, String tk) {
@@ -634,7 +634,7 @@ final class KeyedClasses {
         }
     }
 
-    public abstract static class Struct extends Structure {
+    public abstract static class Struct extends Structure implements KeyedElement<Structure> {
         private final NamespacedKey key;
 
         protected Struct(NamespacedKey key, String tk) {
@@ -660,7 +660,7 @@ final class KeyedClasses {
         }
     }
 
-    public abstract static class StructType extends StructureType {
+    public abstract static class StructType extends StructureType implements KeyedElement<StructureType> {
         private final NamespacedKey key;
 
         protected StructType(NamespacedKey key, String tk) {
@@ -673,7 +673,7 @@ final class KeyedClasses {
         }
     }
 
-    public abstract static class Instrument extends MusicInstrument {
+    public abstract static class Instrument extends MusicInstrument implements KeyedElement<MusicInstrument> {
         private final NamespacedKey key;
         private final String tk;
 

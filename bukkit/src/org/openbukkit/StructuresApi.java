@@ -9,8 +9,8 @@ import java.lang.foreign.MemorySegment;
 import org.bukkit.World;
 import org.bukkit.block.structure.Mirror;
 import org.bukkit.block.structure.StructureRotation;
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridStructures;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulStructures;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -29,21 +29,21 @@ final class StructuresApi {
 
     /** Whether the server places and captures templates ({@code hybrid.structures}). */
     static boolean on() {
-        return !BLOCKS_ONLY && HybridStructures.available();
+        return !BLOCKS_ONLY && SoulStructures.available();
     }
 
     /** A template handle of structure NBT (gzip or not). */
     static long load(byte[] nbt) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(Long.BYTES);
-        Ctx.check(HybridStructures.load(Native.plugin, ClientApi.bytes(s, nbt), out), "Structure load");
+        Ctx.check(SoulStructures.load(Native.plugin, ClientApi.bytes(s, nbt), out), "Structure load");
         return out.get(JAVA_LONG, 0);
     }
 
     /** The structure NBT of a template handle (gzip compressed). */
     static byte[] save(long template) {
         var s = Native.scratch();
-        Ctx.check(HybridStructures.save(Native.plugin, template, Native.sink(s)), "Structure save");
+        Ctx.check(SoulStructures.save(Native.plugin, template, Native.sink(s)), "Structure save");
         return Native.sunkBytes();
     }
 
@@ -51,8 +51,8 @@ final class StructuresApi {
     static byte[] find(String key) {
         var s = Native.scratch();
         MemorySegment out = s.alloc(Long.BYTES);
-        int status = HybridStructures.find(Native.plugin, s.str(key), out);
-        if (status == HybridCore.status.NOT_FOUND) return null;
+        int status = SoulStructures.find(Native.plugin, s.str(key), out);
+        if (status == SoulCore.status.NOT_FOUND) return null;
         Ctx.check(status, "Structure lookup");
         long template = out.get(JAVA_LONG, 0);
         try {
@@ -66,19 +66,19 @@ final class StructuresApi {
     static void store(String key, long template) {
         if (template != 0) {
             var s = Native.scratch();
-            Ctx.check(HybridStructures.store(Native.plugin, s.str(key), template, 0), "Structure registration");
+            Ctx.check(SoulStructures.store(Native.plugin, s.str(key), template, 0), "Structure registration");
         }
     }
 
     /** Drops the server's registration of a key (the file stays). */
     static void forget(String key) {
         var s = Native.scratch();
-        Ctx.check(HybridStructures.forget(Native.plugin, s.str(key), 0), "Structure removal");
+        Ctx.check(SoulStructures.forget(Native.plugin, s.str(key), 0), "Structure removal");
     }
 
     static void release(long template) {
         if (template != 0) {
-            HybridStructures.release(Native.plugin, template);
+            SoulStructures.release(Native.plugin, template);
         }
     }
 
@@ -96,18 +96,18 @@ final class StructuresApi {
             int palette,
             boolean entities) {
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(HybridStructures.PlaceSpec.SIZE);
-        spec.set(JAVA_INT, HybridStructures.PlaceSpec.size, (int) HybridStructures.PlaceSpec.SIZE);
-        MemorySegment.copy(s.pos(x, y, z), 0, spec, HybridStructures.PlaceSpec.pos, HybridCore.BlockPos.SIZE);
+        MemorySegment spec = s.alloc(SoulStructures.PlaceSpec.SIZE);
+        spec.set(JAVA_INT, SoulStructures.PlaceSpec.size, (int) SoulStructures.PlaceSpec.SIZE);
+        MemorySegment.copy(s.pos(x, y, z), 0, spec, SoulStructures.PlaceSpec.pos, SoulCore.BlockPos.SIZE);
         // Bukkit's enums are in the order of the interface's codes.
-        spec.set(JAVA_INT, HybridStructures.PlaceSpec.rotation, rotation.ordinal());
-        spec.set(JAVA_INT, HybridStructures.PlaceSpec.mirror, mirror.ordinal());
-        spec.set(JAVA_FLOAT, HybridStructures.PlaceSpec.integrity, integrity);
-        spec.set(JAVA_LONG, HybridStructures.PlaceSpec.seed, seed);
-        spec.set(JAVA_INT, HybridStructures.PlaceSpec.flags, entities ? HybridStructures.place_flag.ENTITIES : 0);
-        spec.set(JAVA_INT, HybridStructures.PlaceSpec.palette, palette);
+        spec.set(JAVA_INT, SoulStructures.PlaceSpec.rotation, rotation.ordinal());
+        spec.set(JAVA_INT, SoulStructures.PlaceSpec.mirror, mirror.ordinal());
+        spec.set(JAVA_FLOAT, SoulStructures.PlaceSpec.integrity, integrity);
+        spec.set(JAVA_LONG, SoulStructures.PlaceSpec.seed, seed);
+        spec.set(JAVA_INT, SoulStructures.PlaceSpec.flags, entities ? SoulStructures.place_flag.ENTITIES : 0);
+        spec.set(JAVA_INT, SoulStructures.PlaceSpec.palette, palette);
         MemorySegment out = s.alloc(Integer.BYTES);
-        Ctx.check(HybridStructures.place(Ctx.current(), world(s, world), template, spec, out), "Structure.place");
+        Ctx.check(SoulStructures.place(Ctx.current(), world(s, world), template, spec, out), "Structure.place");
         if (out.get(JAVA_INT, 0) == 0) throw new IllegalStateException("Structure was not placed");
     }
 
@@ -117,13 +117,13 @@ final class StructuresApi {
      */
     static long capture(World world, int x, int y, int z, int sx, int sy, int sz, boolean entities) {
         var s = Native.scratch();
-        MemorySegment box = s.alloc(HybridCore.BlockBox.SIZE);
-        MemorySegment.copy(s.pos(x, y, z), 0, box, HybridCore.BlockBox.min, HybridCore.BlockPos.SIZE);
+        MemorySegment box = s.alloc(SoulCore.BlockBox.SIZE);
+        MemorySegment.copy(s.pos(x, y, z), 0, box, SoulCore.BlockBox.min, SoulCore.BlockPos.SIZE);
         MemorySegment.copy(
-                s.pos(x + sx - 1, y + sy - 1, z + sz - 1), 0, box, HybridCore.BlockBox.max, HybridCore.BlockPos.SIZE);
+                s.pos(x + sx - 1, y + sy - 1, z + sz - 1), 0, box, SoulCore.BlockBox.max, SoulCore.BlockPos.SIZE);
         MemorySegment out = s.alloc(Long.BYTES);
-        int flags = entities ? HybridStructures.capture_flag.ENTITIES : 0;
-        Ctx.check(HybridStructures.capture(Ctx.current(), world(s, world), box, flags, out), "Structure capture");
+        int flags = entities ? SoulStructures.capture_flag.ENTITIES : 0;
+        Ctx.check(SoulStructures.capture(Ctx.current(), world(s, world), box, flags, out), "Structure capture");
         return out.get(JAVA_LONG, 0);
     }
 

@@ -9,7 +9,7 @@ import org.bukkit.entity.HumanEntity;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.Merchant;
 import org.bukkit.inventory.MerchantRecipe;
-import org.openbukkit.abi.HybridInventories;
+import org.openbukkit.abi.SoulInventories;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -89,7 +89,7 @@ final class VMerchant implements Merchant {
             var s = Native.scratch();
             int[] status = new int[1];
             String text = Native.readString(
-                    buf -> status[0] = HybridInventories.menu_offers(Ctx.current(), s.uuid(p.getUniqueId()), buf));
+                    buf -> status[0] = SoulInventories.menu_offers(Ctx.current(), s.uuid(p.getUniqueId()), buf));
             Ctx.check(status[0], "Merchant.getRecipes");
             if (!(Snbt.parse(text) instanceof List<?> offers))
                 throw new IllegalStateException("Missing merchant offers");
@@ -114,6 +114,11 @@ final class VMerchant implements Merchant {
         } finally {
             trader = null;
         }
+    }
+
+    /** The recipes as the plugin last set or changed them, without reading the menu's uses back. */
+    synchronized List<MerchantRecipe> current() {
+        return List.copyOf(recipes);
     }
 
     @Override

@@ -15,27 +15,27 @@ export const ABI_MAJOR = 1;
 // Stands in for every function a table leaves out (see Host.provide). It ignores its
 // arguments, which is safe for every C calling convention of the supported targets: the caller
 // passes and removes them, and every interface function returns its status the same way.
-const UNSUPPORTED_FN = koffi.proto('int32_t HybridHostUnsupportedFn(void)');
+const UNSUPPORTED_FN = koffi.proto('int32_t SoulHostUnsupportedFn(void)');
 
-/** A HybridStr the plugin passed, copied into a string (invalid UTF-8 replaced). */
+/** A SoulStr the plugin passed, copied into a string (invalid UTF-8 replaced). */
 export function text(s: { ptr: unknown; len: number | bigint }): string {
   const len = Number(s.len);
   return len === 0 ? '' : Buffer.from(koffi.view(s.ptr, len)).toString('utf8');
 }
 
-/** Writes a string into the plugin's HybridStrBuf; BUFFER_TOO_SMALL (with the needed length)
+/** Writes a string into the plugin's SoulStrBuf; BUFFER_TOO_SMALL (with the needed length)
  * when it does not fit. */
 export function writeText(out: unknown, value: string): number {
-  const buf = koffi.decode(out, 'HybridStrBuf');
+  const buf = koffi.decode(out, 'SoulStrBuf');
   const data = Buffer.from(value, 'utf8');
   buf.len = data.length;
-  koffi.encode(out, 'HybridStrBuf', buf);
-  if (data.length > Number(buf.cap)) return abi.HYBRID_STATUS_BUFFER_TOO_SMALL;
+  koffi.encode(out, 'SoulStrBuf', buf);
+  if (data.length > Number(buf.cap)) return abi.SOUL_STATUS_BUFFER_TOO_SMALL;
   if (data.length > 0) koffi.encode(buf.ptr, koffi.array('uint8_t', data.length), Array.from(data));
-  return abi.HYBRID_STATUS_OK;
+  return abi.SOUL_STATUS_OK;
 }
 
-/** The root table (HybridHostRoot) and the interface tables a host offers. */
+/** The root table (SoulHostRoot) and the interface tables a host offers. */
 export class Host {
   readonly root: unknown;
   private readonly tables = new Map<string, { ptr: unknown; minor: number }>();
@@ -45,20 +45,20 @@ export class Host {
   private readonly unsupported: unknown;
 
   constructor(log: (plugin: number, level: number, message: string) => void, abiMinor = 0) {
-    this.root = this.table('HybridHostRoot', {
+    this.root = this.table('SoulHostRoot', {
       abi_major: ABI_MAJOR,
       abi_minor: abiMinor,
-      interface: this.register('HybridHostRoot_interfaceFn', (plugin: number, name: never, major: number, minMinor: number, minorOut: unknown) => {
+      interface: this.register('SoulHostRoot_interfaceFn', (plugin: number, name: never, major: number, minMinor: number, minorOut: unknown) => {
         const t = this.tables.get(`${text(name)}/${major}`);
         if (t === undefined || t.minor < minMinor) return null;
         if (minorOut !== null) koffi.encode(minorOut, 'uint16_t', t.minor);
         return t.ptr;
       }),
-      log: this.register('HybridHostRoot_logFn', (plugin: number, level: number, message: never) => log(plugin, level, text(message))),
-      last_error: this.register('HybridHostRoot_last_errorFn', (out: unknown) =>
-        this.lastError === undefined ? abi.HYBRID_STATUS_NOT_FOUND : writeText(out, this.lastError)),
+      log: this.register('SoulHostRoot_logFn', (plugin: number, level: number, message: never) => log(plugin, level, text(message))),
+      last_error: this.register('SoulHostRoot_last_errorFn', (out: unknown) =>
+        this.lastError === undefined ? abi.SOUL_STATUS_NOT_FOUND : writeText(out, this.lastError)),
     });
-    this.unsupported = this.register(UNSUPPORTED_FN, () => this.fail('not implemented by this host', abi.HYBRID_STATUS_UNSUPPORTED));
+    this.unsupported = this.register(UNSUPPORTED_FN, () => this.fail('not implemented by this host', abi.SOUL_STATUS_UNSUPPORTED));
   }
 
   private register(proto: unknown, fn: (...args: never[]) => unknown): bigint {
@@ -74,8 +74,8 @@ export class Host {
     return this.register(proto, (...args: never[]) => {
       this.lastError = undefined;
       const status = fn(...args);
-      if (status !== abi.HYBRID_STATUS_OK && this.lastError === undefined) {
-        this.lastError = status === abi.HYBRID_STATUS_BUFFER_TOO_SMALL ? 'the buffer is too small' : `failed with status ${status}`;
+      if (status !== abi.SOUL_STATUS_OK && this.lastError === undefined) {
+        this.lastError = status === abi.SOUL_STATUS_BUFFER_TOO_SMALL ? 'the buffer is too small' : `failed with status ${status}`;
       }
       return status;
     });
@@ -101,7 +101,7 @@ export class Host {
   }
 
   /** Records the last error for last_error and returns `status`. */
-  fail(message: string, status: number = abi.HYBRID_STATUS_ERROR): number {
+  fail(message: string, status: number = abi.SOUL_STATUS_ERROR): number {
     this.lastError = message;
     return status;
   }
@@ -123,7 +123,7 @@ function keepLoaded(path: string): void {
   if (handle === null) throw new Error(`${path}: could not keep the library loaded`);
 }
 
-/** A loaded plugin library and its HybridPluginInfo. */
+/** A loaded plugin library and its SoulPluginInfo. */
 export class Plugin {
   readonly info: Record<string, any>;
 
@@ -134,9 +134,9 @@ export class Plugin {
   static open(path: string): Plugin {
     const lib = koffi.load(path);
     keepLoaded(path);
-    const entry = lib.func('hybrid_plugin_abi', 'HybridPluginInfo *', []);
+    const entry = lib.func('hybrid_plugin_abi', 'SoulPluginInfo *', []);
     const ptr = entry();
-    const info = ptr === null ? null : koffi.decode(ptr, 'HybridPluginInfo');
+    const info = ptr === null ? null : koffi.decode(ptr, 'SoulPluginInfo');
     if (info === null || info.abi_major !== ABI_MAJOR) {
       throw new Error(`${path}: not a plugin library of ABI ${ABI_MAJOR}`);
     }
@@ -144,18 +144,18 @@ export class Plugin {
   }
 
   load(host: Host, pluginId: number): void {
-    this.check('load', koffi.call(this.info.load, 'HybridLoadFn', host.root, pluginId));
+    this.check('load', koffi.call(this.info.load, 'SoulLoadFn', host.root, pluginId));
   }
 
   enable(ctx: unknown = null): void {
-    this.check('enable', koffi.call(this.info.enable, 'HybridLifecycleFn', ctx));
+    this.check('enable', koffi.call(this.info.enable, 'SoulLifecycleFn', ctx));
   }
 
   disable(ctx: unknown = null): void {
-    this.check('disable', koffi.call(this.info.disable, 'HybridLifecycleFn', ctx));
+    this.check('disable', koffi.call(this.info.disable, 'SoulLifecycleFn', ctx));
   }
 
   private check(hook: string, status: number): void {
-    if (status !== abi.HYBRID_STATUS_OK) throw new Error(`the plugin's ${hook} failed with status ${status}`);
+    if (status !== abi.SOUL_STATUS_OK) throw new Error(`the plugin's ${hook} failed with status ${status}`);
   }
 }

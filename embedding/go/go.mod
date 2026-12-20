@@ -1,3 +1,3 @@
-module github.com/seawye/hybrid-bukkit-layer/embedding/go
+module github.com/hthoene/open-bukkit-layer/embedding/go
 
 go 1.24

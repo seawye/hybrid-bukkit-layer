@@ -3,7 +3,7 @@ package org.openbukkit;
 
 import org.bukkit.generator.ChunkGenerator;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.SoulCore;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -44,7 +44,7 @@ final class WorldStems {
             return null;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             Native.log(
-                    HybridCore.log_level.WARN,
+                    SoulCore.log_level.WARN,
                     "World " + world + ": the dimension type its plugin staged could not be read (" + e
                             + "); the environment's is used");
             return null;

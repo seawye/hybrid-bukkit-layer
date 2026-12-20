@@ -25,8 +25,8 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridEntities;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEntities;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -230,7 +230,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         int key = Api.key(attribute.getKey().toString());
         java.util.function.IntSupplier register = () -> {
             var s = Native.scratch();
-            return HybridEntities.register_attribute(Ctx.current(), s.uuid(getUniqueId()), key, s.alloc(4));
+            return SoulEntities.register_attribute(Ctx.current(), s.uuid(getUniqueId()), key, s.alloc(4));
         };
         if (this instanceof VEntityBase base) {
             base.write(register, "Attributable.registerAttribute");
@@ -245,14 +245,14 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     @Override
     default int getNoDamageTicks() {
         return this instanceof VEntity v && VEntityKinds.detached(this) == null
-                ? (int) v.prop(HybridEntities.prop.NO_DAMAGE_TICKS, 0)
+                ? (int) v.prop(SoulEntities.prop.NO_DAMAGE_TICKS, 0)
                 : VEntityKinds.integer(this, "invulnerable_time", 0);
     }
 
     @Override
     default void setNoDamageTicks(int ticks) {
         if (this instanceof VEntity v && VEntityKinds.detached(this) == null) {
-            v.setProp(HybridEntities.prop.NO_DAMAGE_TICKS, ticks, "LivingEntity.setNoDamageTicks");
+            v.setProp(SoulEntities.prop.NO_DAMAGE_TICKS, ticks, "LivingEntity.setNoDamageTicks");
         } else {
             VEntityKinds.merge(this, "invulnerable_time", ticks);
         }
@@ -260,19 +260,19 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
 
     @Override
     default boolean isGliding() {
-        double gliding = VEntityProps.get(this, HybridEntities.prop.GLIDING, -1);
+        double gliding = VEntityProps.get(this, SoulEntities.prop.GLIDING, -1);
         return gliding < 0 ? VEntityKinds.bool(this, "FallFlying") : gliding != 0;
     }
 
     /** Gliding until the next tick ends it, unless the entity can glide (an elytra), as in Vanilla. */
     @Override
     default void setGliding(boolean gliding) {
-        VEntityProps.set(this, HybridEntities.prop.GLIDING, gliding ? 1 : 0, "LivingEntity.setGliding");
+        VEntityProps.set(this, SoulEntities.prop.GLIDING, gliding ? 1 : 0, "LivingEntity.setGliding");
     }
 
     @Override
     default boolean isSwimming() {
-        double swimming = VEntityProps.get(this, HybridEntities.prop.SWIMMING, -1);
+        double swimming = VEntityProps.get(this, SoulEntities.prop.SWIMMING, -1);
         return swimming < 0 ? getPose() == org.bukkit.entity.Pose.SWIMMING : swimming != 0;
     }
 
@@ -282,7 +282,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
         if (!ApiEvents.swim(this, isSwimming(), swimming)) {
             return;
         }
-        VEntityProps.set(this, HybridEntities.prop.SWIMMING, swimming ? 1 : 0, "LivingEntity.setSwimming");
+        VEntityProps.set(this, SoulEntities.prop.SWIMMING, swimming ? 1 : 0, "LivingEntity.setSwimming");
     }
 
     @Override
@@ -394,17 +394,22 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     @Override
     default <T> void setMemory(org.bukkit.entity.memory.MemoryKey<T> key, T value) {
         String id = key.getKey().toString();
+        if (value != null
+                && !(value instanceof Boolean
+                        || value instanceof Integer
+                        || value instanceof Long
+                        || value instanceof java.util.UUID
+                        || value instanceof org.bukkit.Location)) {
+            // as Paper: only values of the memory types map, whatever the key's own type
+            throw new UnsupportedOperationException("Do not know how to map " + value);
+        }
+        if (this instanceof org.bukkit.entity.Player) {
+            // a player's brain registers no memory: Vanilla's brain ignores it
+            return;
+        }
         if (value == null) {
             VEntityKinds.removeField(this, "Brain", "memories", id);
             return;
-        }
-        if (!(value instanceof Boolean
-                || value instanceof Integer
-                || value instanceof Long
-                || value instanceof java.util.UUID
-                || value instanceof org.bukkit.Location)) {
-            // as Paper: only values of the memory types map, whatever the key's own type
-            throw new UnsupportedOperationException("Do not know how to map " + value);
         }
         Object nbt = switch (value) {
             case Location at -> globalPosNbt(at);
@@ -458,10 +463,10 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     @Override
     default void setKiller(Player killer) {
         VEntityTraits.need("LivingEntity.setKiller");
-        MemorySegment rec = VEntityGameActs.record(HybridCore.value_tag.UUID);
+        MemorySegment rec = VEntityGameActs.record(SoulCore.value_tag.UUID);
         if (killer != null) {
             MemorySegment.copy(
-                    Native.scratchKept().uuid(killer.getUniqueId()), 0, rec, HybridCore.Value.uuid, HybridCore.Uuid.SIZE);
+                    Native.scratchKept().uuid(killer.getUniqueId()), 0, rec, SoulCore.Value.uuid, SoulCore.Uuid.SIZE);
         }
         VEntityGameActs.set(this, VEntityTraits.KILLER, rec, "LivingEntity.setKiller");
     }
@@ -501,9 +506,16 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
             var s = Native.scratch();
             MemorySegment out = s.alloc(8);
             Ctx.check(
-                    org.openbukkit.abi.HybridItems.damage_item(Native.plugin, handle, amount, infinite ? 1 : 0, out),
+                    org.openbukkit.abi.SoulItems.damage_item(Native.plugin, handle, amount, infinite ? 1 : 0, out),
                     "LivingEntity.damageItemStack");
-            return VItemStack.fromSnbt(Api.take(out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0)));
+            ItemStack after = VItemStack.fromSnbt(Api.take(out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0)));
+            if (after.isEmpty()
+                    && this instanceof Player p
+                    && Events.listens(org.bukkit.event.player.PlayerItemBreakEvent.class)) {
+                // as Paper's hurtAndBreak: a player's stack that breaks
+                ApiEvents.call(new org.bukkit.event.player.PlayerItemBreakEvent(p, stack.clone()));
+            }
+            return after;
         } finally {
             Api.release(handle);
         }
@@ -524,7 +536,10 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     @Override
     default boolean canUseEquipmentSlot(EquipmentSlot slot) {
         if (slot == null) {
-            // as Paper: no slot is no restriction
+            // as Paper: no slot is no restriction, but the armor stand checks its disabled slots
+            if (this instanceof org.bukkit.entity.ArmorStand) {
+                throw new NullPointerException("slot");
+            }
             return true;
         }
         int id = switch (slot) {
@@ -660,47 +675,58 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
     /** Vanilla's {@code lastHurt}: within the no-damage ticks a hit counts only by what it deals above it. */
     @Override
     default double getLastDamage() {
-        return VEntityProps.get(this, HybridEntities.prop.LAST_DAMAGE, 0);
+        return VEntityProps.get(this, SoulEntities.prop.LAST_DAMAGE, 0);
     }
 
     @Override
     default void setLastDamage(double damage) {
         if (this instanceof VPlayer p) {
-            p.set(HybridEntities.prop.LAST_DAMAGE, damage);
+            p.set(SoulEntities.prop.LAST_DAMAGE, damage);
             return;
         }
         Native.scratch();
-        Ctx.check(Api.setProp(getUniqueId(), HybridEntities.prop.LAST_DAMAGE, damage), "LivingEntity.setLastDamage");
+        Ctx.check(Api.setProp(getUniqueId(), SoulEntities.prop.LAST_DAMAGE, damage), "LivingEntity.setLastDamage");
     }
 
     /** Vanilla's {@code yBodyRot}; a player's client turns its own body. */
     @Override
     default float getBodyYaw() {
         if (this instanceof org.bukkit.entity.ArmorStand) {
+            Double kept = VEntityBase.removedKept(this, SoulEntities.prop.BODY_YAW);
             // Vanilla's armor stand turns its body with its yaw every tick
-            return getLocation().getYaw();
+            return kept != null ? kept.floatValue() : getLocation().getYaw();
         }
         return (float) VEntityProps.get(
                 this,
-                HybridEntities.prop.BODY_YAW,
+                SoulEntities.prop.BODY_YAW,
                 this instanceof VPlayer ? getLocation().getYaw() : 0);
     }
 
     @Override
     default void setBodyYaw(float yaw) {
         if (this instanceof org.bukkit.entity.ArmorStand && this instanceof VEntity v) {
+            if (v.removedData != null) {
+                // a removed one does not tick: the body keeps the yaw set
+                v.keep(SoulEntities.prop.BODY_YAW, yaw);
+                return;
+            }
             // Vanilla's armor stand turns its head instead: its body follows its yaw
-            v.setProp(HybridEntities.prop.HEAD_YAW, yaw, "LivingEntity.setBodyYaw");
+            v.setProp(SoulEntities.prop.HEAD_YAW, yaw, "LivingEntity.setBodyYaw");
             return;
         }
-        VEntityProps.set(this, HybridEntities.prop.BODY_YAW, yaw, "LivingEntity.setBodyYaw");
+        VEntityProps.set(this, SoulEntities.prop.BODY_YAW, yaw, "LivingEntity.setBodyYaw");
     }
 
     /** Vanilla's {@code knockback}: lessened by the knockback resistance, away from the given direction. */
     @Override
     default void knockback(double strength, double directionX, double directionZ) {
-        var resistance = VEntity.attributeQuiet(this, org.bukkit.attribute.Attribute.KNOCKBACK_RESISTANCE);
-        strength *= 1 - (resistance == null ? 0 : resistance.getValue());
+        // as Paper: a removed entity keeps its attributes and still takes the knockback
+        if (this instanceof VEntity v && v.removedData != null) {
+            strength *= 1 - Math.clamp(v.removedValue("minecraft:knockback_resistance", 0), 0, 1);
+        } else {
+            var resistance = VEntity.attributeQuiet(this, org.bukkit.attribute.Attribute.KNOCKBACK_RESISTANCE);
+            strength *= 1 - (resistance == null ? 0 : resistance.getValue());
+        }
         if (strength <= 0) {
             return;
         }
@@ -735,7 +761,7 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
             }
             NativeProps.act(
                     this,
-                    org.openbukkit.abi.HybridEntities.entity_action.PLAYER_ATTACK,
+                    org.openbukkit.abi.SoulEntities.entity_action.PLAYER_ATTACK,
                     0,
                     target.getUniqueId(),
                     null,
@@ -881,14 +907,17 @@ public interface VEntityLiving extends LivingEntity, VEntityLaunch {
 
     @Override
     default Sound getDrinkingSound(ItemStack item) {
-        return VEntityMore.sound("entity.generic.drink");
+        return getEatingSound(item);
     }
 
-    /** The sound of consuming the item: food's eating sound, else the drinking one (Vanilla's default consumables). */
+    /** As Paper, for eating and drinking: the sound of the item's consumable component, else the drinking one. */
     @Override
     default Sound getEatingSound(ItemStack item) {
-        return VEntityMore.sound(
-                item != null && item.getType().isEdible() ? "entity.generic.eat" : "entity.generic.drink");
+        var consumable =
+                item == null ? null : item.getData(io.papermc.paper.datacomponent.DataComponentTypes.CONSUMABLE);
+        return consumable != null && consumable.sound() != null
+                ? consumable.sound()
+                : VEntityMore.sound("entity.generic.drink");
     }
 
     /** Vanilla's volumes: slimes by size, ghasts and the dragon loud, the others 1. */

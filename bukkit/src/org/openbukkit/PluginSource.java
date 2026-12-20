@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.jar.JarFile;
 import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.SoulCore;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -50,7 +50,7 @@ public final class PluginSource {
             register(LaunchEntryPointHandler.INSTANCE, new PluginSource(c));
         } catch (RuntimeException e) {
             Native.log(
-                    HybridCore.log_level.WARN,
+                    SoulCore.log_level.WARN,
                     "No plugin provider for " + c.description().getName() + ": " + Native.trace(e));
         }
     }
@@ -139,7 +139,7 @@ public final class PluginSource {
         } catch (Throwable t) {
             File file = candidate.file();
             Native.log(
-                    HybridCore.log_level.ERROR,
+                    SoulCore.log_level.ERROR,
                     "Error initializing plugin '" + file.getName() + "' in folder '" + file.getParent()
                             + "' (Is it up to date?): " + Native.trace(t));
         }

@@ -60,8 +60,8 @@ final class Commands {
      */
     static synchronized boolean register() {
         if (execute == null) {
-            execute = Native.upcall(Commands.class, "execute", HybridCommands.Fn.CommandFn);
-            suggest = Native.upcall(Commands.class, "suggest", HybridCommands.Fn.SuggestFn);
+            execute = Native.upcall(Commands.class, "execute", SoulCommands.Fn.CommandFn);
+            suggest = Native.upcall(Commands.class, "suggest", SoulCommands.Fn.SuggestFn);
         }
         if (!late) {
             return false;
@@ -92,39 +92,39 @@ final class Commands {
                 if (shape == null) {
                     shape = List.of(
                             new CommandTrees.Node(
-                                    -1, HybridCommands.node.LITERAL, tree.getKey(), 0, null, null, true, 0, permission),
+                                    -1, SoulCommands.node.LITERAL, tree.getKey(), 0, null, null, true, 0, permission),
                             new CommandTrees.Node(
                                     0,
-                                    HybridCommands.node.ARGUMENT,
+                                    SoulCommands.node.ARGUMENT,
                                     "args",
-                                    HybridCommands.arg.GREEDY_STRING,
+                                    SoulCommands.arg.GREEDY_STRING,
                                     null,
                                     null,
                                     true,
                                     number,
                                     ""));
                 }
-                long stride = HybridCommands.CommandNode.SIZE;
+                long stride = SoulCommands.CommandNode.SIZE;
                 MemorySegment nodes = arena.allocate(stride * shape.size(), 8);
                 for (int i = 0; i < shape.size(); i++) {
                     node(arena, nodes.asSlice(stride * i), shape.get(i), number, level);
                 }
-                MemorySegment spec = arena.allocate(HybridCommands.CommandSpec.LAYOUT);
-                spec.set(JAVA_INT, HybridCommands.CommandSpec.size, (int) HybridCommands.CommandSpec.SIZE);
-                spec.set(ADDRESS, HybridCommands.CommandSpec.nodes + HybridCore.Items.ptr, nodes);
-                spec.set(JAVA_LONG, HybridCommands.CommandSpec.nodes + HybridCore.Items.len, shape.size());
-                spec.set(ADDRESS, HybridCommands.CommandSpec.execute, execute);
-                spec.set(ADDRESS, HybridCommands.CommandSpec.suggest, suggest);
-                spec.set(ADDRESS, HybridCommands.CommandSpec.user, MemorySegment.NULL);
-                int status = HybridCommands.add(Native.plugin, spec);
-                if (status == HybridCore.status.WRONG_PHASE) {
+                MemorySegment spec = arena.allocate(SoulCommands.CommandSpec.LAYOUT);
+                spec.set(JAVA_INT, SoulCommands.CommandSpec.size, (int) SoulCommands.CommandSpec.SIZE);
+                spec.set(ADDRESS, SoulCommands.CommandSpec.nodes + SoulCore.Items.ptr, nodes);
+                spec.set(JAVA_LONG, SoulCommands.CommandSpec.nodes + SoulCore.Items.len, shape.size());
+                spec.set(ADDRESS, SoulCommands.CommandSpec.execute, execute);
+                spec.set(ADDRESS, SoulCommands.CommandSpec.suggest, suggest);
+                spec.set(ADDRESS, SoulCommands.CommandSpec.user, MemorySegment.NULL);
+                int status = SoulCommands.add(Native.plugin, spec);
+                if (status == SoulCore.status.WRONG_PHASE) {
                     late = false;
                     Native.log(
-                            HybridCore.log_level.WARN,
+                            SoulCore.log_level.WARN,
                             "The server takes no commands after the start: "
                                     + "commands registered in onEnable work but are not in the players' command list");
                     break;
-                } else if (status == HybridCore.status.OK) {
+                } else if (status == SoulCore.status.OK) {
                     added++;
                 }
             }
@@ -141,32 +141,32 @@ final class Commands {
 
     private static void node(Arena arena, MemorySegment n, CommandTrees.Node node, int executes, int level) {
         n.fill((byte) 0);
-        n.set(JAVA_INT, HybridCommands.CommandNode.parent, node.parent());
-        n.set(JAVA_INT, HybridCommands.CommandNode.kind, node.kind());
+        n.set(JAVA_INT, SoulCommands.CommandNode.parent, node.parent());
+        n.set(JAVA_INT, SoulCommands.CommandNode.kind, node.kind());
         byte[] bytes = node.name().getBytes(StandardCharsets.UTF_8);
         MemorySegment text = arena.allocateFrom(JAVA_BYTE, bytes);
-        n.set(ADDRESS, HybridCommands.CommandNode.name + HybridCore.Str.ptr, text);
-        n.set(JAVA_LONG, HybridCommands.CommandNode.name + HybridCore.Str.len, bytes.length);
+        n.set(ADDRESS, SoulCommands.CommandNode.name + SoulCore.Str.ptr, text);
+        n.set(JAVA_LONG, SoulCommands.CommandNode.name + SoulCore.Str.len, bytes.length);
         n.set(
                 JAVA_INT,
-                HybridCommands.CommandNode.arg_type,
-                node.kind() == HybridCommands.node.ARGUMENT ? node.argType() : 0);
+                SoulCommands.CommandNode.arg_type,
+                node.kind() == SoulCommands.node.ARGUMENT ? node.argType() : 0);
         if (node.min() != null) {
-            n.set(JAVA_INT, HybridCommands.CommandNode.has_min, 1);
-            n.set(JAVA_DOUBLE, HybridCommands.CommandNode.min, node.min());
+            n.set(JAVA_INT, SoulCommands.CommandNode.has_min, 1);
+            n.set(JAVA_DOUBLE, SoulCommands.CommandNode.min, node.min());
         }
         if (node.max() != null) {
-            n.set(JAVA_INT, HybridCommands.CommandNode.has_max, 1);
-            n.set(JAVA_DOUBLE, HybridCommands.CommandNode.max, node.max());
+            n.set(JAVA_INT, SoulCommands.CommandNode.has_max, 1);
+            n.set(JAVA_DOUBLE, SoulCommands.CommandNode.max, node.max());
         }
-        n.set(JAVA_INT, HybridCommands.CommandNode.level, level);
-        n.set(JAVA_INT, HybridCommands.CommandNode.executes, node.executes() ? executes : 0);
-        n.set(JAVA_INT, HybridCommands.CommandNode.suggests, node.suggests());
+        n.set(JAVA_INT, SoulCommands.CommandNode.level, level);
+        n.set(JAVA_INT, SoulCommands.CommandNode.executes, node.executes() ? executes : 0);
+        n.set(JAVA_INT, SoulCommands.CommandNode.suggests, node.suggests());
         String permission = node.permission();
         if (!permission.isEmpty()) {
             byte[] perm = permission.getBytes(StandardCharsets.UTF_8);
-            n.set(ADDRESS, HybridCommands.CommandNode.permission + HybridCore.Str.ptr, arena.allocateFrom(JAVA_BYTE, perm));
-            n.set(JAVA_LONG, HybridCommands.CommandNode.permission + HybridCore.Str.len, perm.length);
+            n.set(ADDRESS, SoulCommands.CommandNode.permission + SoulCore.Str.ptr, arena.allocateFrom(JAVA_BYTE, perm));
+            n.set(JAVA_LONG, SoulCommands.CommandNode.permission + SoulCore.Str.len, perm.length);
         }
     }
 
@@ -179,35 +179,35 @@ final class Commands {
         if (pointer.equals(MemorySegment.NULL)) {
             return null;
         }
-        MemorySegment rec = pointer.reinterpret(HybridCommands.Sender.SIZE);
-        if (Integer.toUnsignedLong(rec.get(JAVA_INT, HybridCommands.Sender.size)) < HybridCommands.Sender.SIZE) {
+        MemorySegment rec = pointer.reinterpret(SoulCommands.Sender.SIZE);
+        if (Integer.toUnsignedLong(rec.get(JAVA_INT, SoulCommands.Sender.size)) < SoulCommands.Sender.SIZE) {
             return null;
         }
-        int kind = rec.get(JAVA_INT, HybridCommands.Sender.kind);
-        if (kind == HybridCommands.sender.CONSOLE) {
+        int kind = rec.get(JAVA_INT, SoulCommands.Sender.kind);
+        if (kind == SoulCommands.sender.CONSOLE) {
             return Layer.server.console;
         }
-        if (kind == HybridCommands.sender.PLAYER) {
+        if (kind == SoulCommands.sender.PLAYER) {
             VPlayer p =
-                    Layer.server.players.get(Native.uuid(rec.asSlice(HybridCommands.Sender.entity, HybridCore.Uuid.SIZE)));
+                    Layer.server.players.get(Native.uuid(rec.asSlice(SoulCommands.Sender.entity, SoulCore.Uuid.SIZE)));
             if (p != null) {
                 return p;
             }
-        } else if (kind == HybridCommands.sender.ENTITY) {
+        } else if (kind == SoulCommands.sender.ENTITY) {
             // `/execute as` a non-player entity: the original sender is not known here.
             org.bukkit.entity.Entity e =
-                    Layer.server.getEntity(Native.uuid(rec.asSlice(HybridCommands.Sender.entity, HybridCore.Uuid.SIZE)));
+                    Layer.server.getEntity(Native.uuid(rec.asSlice(SoulCommands.Sender.entity, SoulCore.Uuid.SIZE)));
             if (e != null) {
                 return VSenders.proxied(Layer.server.console, e);
             }
-        } else if (kind == HybridCommands.sender.COMMAND_BLOCK) {
+        } else if (kind == SoulCommands.sender.COMMAND_BLOCK) {
             VWorld world =
-                    Layer.server.world(rec.get(JAVA_INT, HybridCommands.Sender.world + HybridCore.WorldHandle.index));
+                    Layer.server.world(rec.get(JAVA_INT, SoulCommands.Sender.world + SoulCore.WorldHandle.index));
             if (world != null) {
                 return VSenders.block(world.getBlockAt(
-                        (int) Math.floor(rec.get(JAVA_DOUBLE, HybridCommands.Sender.pos + HybridCore.Vec3.x)),
-                        (int) Math.floor(rec.get(JAVA_DOUBLE, HybridCommands.Sender.pos + HybridCore.Vec3.y)),
-                        (int) Math.floor(rec.get(JAVA_DOUBLE, HybridCommands.Sender.pos + HybridCore.Vec3.z))));
+                        (int) Math.floor(rec.get(JAVA_DOUBLE, SoulCommands.Sender.pos + SoulCore.Vec3.x)),
+                        (int) Math.floor(rec.get(JAVA_DOUBLE, SoulCommands.Sender.pos + SoulCore.Vec3.y)),
+                        (int) Math.floor(rec.get(JAVA_DOUBLE, SoulCommands.Sender.pos + SoulCore.Vec3.z))));
             }
         }
         return null;
@@ -218,13 +218,13 @@ final class Commands {
         Ctx.set(ctx);
         Native.epoch++;
         try {
-            MemorySegment inv = invocation.reinterpret(HybridCommands.CommandInvocation.SIZE);
-            int number = inv.get(JAVA_INT, HybridCommands.CommandInvocation.command);
-            String line = Events.str(inv, HybridCommands.CommandInvocation.line).strip();
-            CommandSender who = sender(inv.get(ADDRESS, HybridCommands.CommandInvocation.sender));
+            MemorySegment inv = invocation.reinterpret(SoulCommands.CommandInvocation.SIZE);
+            int number = inv.get(JAVA_INT, SoulCommands.CommandInvocation.command);
+            String line = Events.str(inv, SoulCommands.CommandInvocation.line).strip();
+            CommandSender who = sender(inv.get(ADDRESS, SoulCommands.CommandInvocation.sender));
             boolean ok;
             if (who == null) {
-                Native.log(HybridCore.log_level.WARN, "The command /" + line + " was refused: its sender is unknown");
+                Native.log(SoulCore.log_level.WARN, "The command /" + line + " was refused: its sender is unknown");
                 ok = false;
             } else if (number == DIAG) {
                 String[] words = line.split(" +");
@@ -238,13 +238,13 @@ final class Commands {
             }
             result.reinterpret(4).set(JAVA_INT, 0, ok ? 1 : 0);
         } catch (Throwable t) {
-            Native.log(HybridCore.log_level.ERROR, "Command failed: " + Native.trace(t));
-            return HybridCore.status.ERROR;
+            Native.log(SoulCore.log_level.ERROR, "Command failed: " + Native.trace(t));
+            return SoulCore.status.ERROR;
         } finally {
             Ctx.set(previous);
             Native.epoch++;
         }
-        return HybridCore.status.OK;
+        return SoulCore.status.OK;
     }
 
     /** Runs a command line of the command map; false when it has no such command. */
@@ -252,16 +252,9 @@ final class Commands {
         try {
             return Layer.server.commandMap.dispatch(who, line);
         } catch (org.bukkit.command.CommandException e) {
-            Throwable cause = e.getCause() != null ? e.getCause() : e;
-            Native.log(HybridCore.log_level.ERROR, e.getMessage() + ": " + Native.trace(cause));
-            String trimmed = line == null ? "" : line.trim();
-            int space = trimmed.indexOf(' ');
-            String label = space < 0 ? trimmed : trimmed.substring(0, space);
-            String[] args = space < 0
-                    ? new String[0]
-                    : trimmed.substring(space + 1).trim().split("\\s+");
-            VPluginManager.reportException(new com.destroystokyo.paper.exception.ServerCommandException(
-                    cause, Layer.server.commandMap.getCommand(label), who, args));
+            Native.log(
+                    SoulCore.log_level.ERROR,
+                    e.getMessage() + ": " + Native.trace(e.getCause() != null ? e.getCause() : e));
             // Paper's answer to a command that threw (Brigadier's generic failure).
             who.sendMessage(net.kyori.adventure.text.Component.translatable(
                     "command.failed", net.kyori.adventure.text.format.NamedTextColor.RED));
@@ -298,7 +291,7 @@ final class Commands {
         boolean visibleByDefault(VPlayer target) {
             target.requireSession();
             if (hidden == null) {
-                List<UUID> ids = Native.uuids(out -> HybridPlayers.hidden_by_default(Native.plugin, out));
+                List<UUID> ids = Native.uuids(out -> SoulPlayers.hidden_by_default(Native.plugin, out));
                 if (ids == null) throw new IllegalStateException("Player visibility is unavailable");
                 hidden = Set.copyOf(ids);
             }
@@ -317,7 +310,7 @@ final class Commands {
     /** One read for all players examined by a completer. Per-viewer overrides still apply in canSee. */
     static Boolean visibleByDefault(VPlayer target) {
         Origin origin = ORIGIN.isBound() ? ORIGIN.get() : null;
-        return origin != null && HybridPlayers.hostMinor() >= 19 ? origin.visibleByDefault(target) : null;
+        return origin != null && SoulPlayers.hostMinor() >= 19 ? origin.visibleByDefault(target) : null;
     }
 
     private static ScopedValue.Carrier source(CommandSender who, Location at) {
@@ -331,15 +324,15 @@ final class Commands {
         try {
             long size = Integer.toUnsignedLong(
                     request.reinterpret(JAVA_INT.byteSize()).get(JAVA_INT, 0));
-            if (size < HybridCommands.SuggestRequest.has_rotation) {
-                return HybridCore.status.INVALID_ARGUMENT;
+            if (size < SoulCommands.SuggestRequest.has_rotation) {
+                return SoulCore.status.INVALID_ARGUMENT;
             }
-            MemorySegment req = request.reinterpret(Math.min(size, HybridCommands.SuggestRequest.SIZE));
-            int number = req.get(JAVA_INT, HybridCommands.SuggestRequest.provider);
-            String remaining = Events.str(req, HybridCommands.SuggestRequest.remaining);
-            CommandSender who = sender(req.get(ADDRESS, HybridCommands.SuggestRequest.sender));
+            MemorySegment req = request.reinterpret(Math.min(size, SoulCommands.SuggestRequest.SIZE));
+            int number = req.get(JAVA_INT, SoulCommands.SuggestRequest.provider);
+            String remaining = Events.str(req, SoulCommands.SuggestRequest.remaining);
+            CommandSender who = sender(req.get(ADDRESS, SoulCommands.SuggestRequest.sender));
             if (who == null) {
-                return HybridCore.status.OK;
+                return SoulCore.status.OK;
             }
             Location at = suggestionLocation(req);
             List<String> found;
@@ -350,54 +343,64 @@ final class Commands {
                 found = complete(who, LABELS.get(number - 1) + " " + remaining, at);
                 int lastSpace = remaining.lastIndexOf(' ');
                 prefix = lastSpace < 0 ? "" : remaining.substring(0, lastSpace + 1);
+                // As on Paper, the completions replace only the last word: from 1.7 the host
+                // takes where they begin, older hosts get the earlier words in front.
+                if (!prefix.isEmpty() && req.byteSize() >= SoulCommands.SuggestRequest.SIZE) {
+                    MemorySegment start = req.get(ADDRESS, SoulCommands.SuggestRequest.start);
+                    if (!start.equals(MemorySegment.NULL)) {
+                        start.reinterpret(JAVA_INT.byteSize())
+                                .set(JAVA_INT, 0, prefix.getBytes(StandardCharsets.UTF_8).length);
+                        prefix = "";
+                    }
+                }
             } else {
-                return HybridCore.status.OK;
+                return SoulCore.status.OK;
             }
             if (found == null || found.isEmpty()) {
-                return HybridCore.status.OK;
+                return SoulCore.status.OK;
             }
-            MemorySegment s = sink.reinterpret(HybridCore.ListSink.SIZE);
-            long fn = s.get(ADDRESS, HybridCore.ListSink.push).address();
+            MemorySegment s = sink.reinterpret(SoulCore.ListSink.SIZE);
+            long fn = s.get(ADDRESS, SoulCore.ListSink.push).address();
             MethodHandle add = ADDERS.computeIfAbsent(
-                    fn, a -> Native.LINKER.downcallHandle(MemorySegment.ofAddress(a), HybridCore.ListSink.PUSH));
-            MemorySegment state = s.get(ADDRESS, HybridCore.ListSink.state);
+                    fn, a -> Native.LINKER.downcallHandle(MemorySegment.ofAddress(a), SoulCore.ListSink.PUSH));
+            MemorySegment state = s.get(ADDRESS, SoulCore.ListSink.state);
             try (Arena arena = Arena.ofConfined()) {
                 for (String option : found) {
                     byte[] bytes = (prefix + option).getBytes(StandardCharsets.UTF_8);
-                    MemorySegment str = arena.allocate(HybridCore.Str.LAYOUT);
-                    str.set(ADDRESS, HybridCore.Str.ptr, arena.allocateFrom(JAVA_BYTE, bytes));
-                    str.set(JAVA_LONG, HybridCore.Str.len, bytes.length);
+                    MemorySegment str = arena.allocate(SoulCore.Str.LAYOUT);
+                    str.set(ADDRESS, SoulCore.Str.ptr, arena.allocateFrom(JAVA_BYTE, bytes));
+                    str.set(JAVA_LONG, SoulCore.Str.len, bytes.length);
                     add.invokeExact(state, str);
                 }
             }
         } catch (Throwable t) {
-            Native.log(HybridCore.log_level.WARN, "Tab completion failed: " + Native.trace(t));
+            Native.log(SoulCore.log_level.WARN, "Tab completion failed: " + Native.trace(t));
         } finally {
             Ctx.set(previous);
             Native.epoch++;
         }
-        return HybridCore.status.OK;
+        return SoulCore.status.OK;
     }
 
     /** The command source in this request, after sender validation. Providers have no world access. */
     static Location suggestionLocation(MemorySegment req) {
-        if (req.byteSize() < HybridCommands.SuggestRequest.SIZE
-                || req.get(JAVA_INT, HybridCommands.SuggestRequest.has_rotation) == 0) {
+        if (req.byteSize() < SoulCommands.SuggestRequest.pitch + JAVA_FLOAT.byteSize()
+                || req.get(JAVA_INT, SoulCommands.SuggestRequest.has_rotation) == 0) {
             return null;
         }
         MemorySegment sender =
-                req.get(ADDRESS, HybridCommands.SuggestRequest.sender).reinterpret(HybridCommands.Sender.SIZE);
-        VWorld world = Events.world(sender, HybridCommands.Sender.world);
-        if (world == null || world.handle != Native.handle(sender, HybridCommands.Sender.world)) {
+                req.get(ADDRESS, SoulCommands.SuggestRequest.sender).reinterpret(SoulCommands.Sender.SIZE);
+        VWorld world = Events.world(sender, SoulCommands.Sender.world);
+        if (world == null || world.handle != Native.handle(sender, SoulCommands.Sender.world)) {
             return null;
         }
         return new Location(
                 world,
-                sender.get(JAVA_DOUBLE, HybridCommands.Sender.pos + HybridCore.Vec3.x),
-                sender.get(JAVA_DOUBLE, HybridCommands.Sender.pos + HybridCore.Vec3.y),
-                sender.get(JAVA_DOUBLE, HybridCommands.Sender.pos + HybridCore.Vec3.z),
-                req.get(JAVA_FLOAT, HybridCommands.SuggestRequest.yaw),
-                req.get(JAVA_FLOAT, HybridCommands.SuggestRequest.pitch));
+                sender.get(JAVA_DOUBLE, SoulCommands.Sender.pos + SoulCore.Vec3.x),
+                sender.get(JAVA_DOUBLE, SoulCommands.Sender.pos + SoulCore.Vec3.y),
+                sender.get(JAVA_DOUBLE, SoulCommands.Sender.pos + SoulCore.Vec3.z),
+                req.get(JAVA_FLOAT, SoulCommands.SuggestRequest.yaw),
+                req.get(JAVA_FLOAT, SoulCommands.SuggestRequest.pitch));
     }
 
     /**
@@ -427,16 +430,16 @@ final class Commands {
     /** The native permission provider: Bukkit's permissibles (with permission plugins) decide set nodes. */
     static void providePermissions() {
         int status;
-        if (HybridSlots.hostMinor() >= 6) {
-            var fn = Native.upcall(Commands.class, "permissionWithLocation", HybridSlots.Fn.PermissionWithLocationFn);
-            status = HybridSlots.permissions_with_location(Native.plugin, fn, MemorySegment.NULL);
+        if (SoulSlots.hostMinor() >= 6) {
+            var fn = Native.upcall(Commands.class, "permissionWithLocation", SoulSlots.Fn.PermissionWithLocationFn);
+            status = SoulSlots.permissions_with_location(Native.plugin, fn, MemorySegment.NULL);
         } else {
-            var fn = Native.upcall(Commands.class, "permission", HybridSlots.Fn.PermissionFn);
-            status = HybridSlots.permissions(Native.plugin, fn, MemorySegment.NULL);
+            var fn = Native.upcall(Commands.class, "permission", SoulSlots.Fn.PermissionFn);
+            status = SoulSlots.permissions(Native.plugin, fn, MemorySegment.NULL);
         }
-        if (status != HybridCore.status.OK) {
+        if (status != SoulCore.status.OK) {
             Native.log(
-                    HybridCore.log_level.WARN,
+                    SoulCore.log_level.WARN,
                     "Another plugin provides permissions (" + status
                             + "): server commands do not see Bukkit permissions");
         }
@@ -448,15 +451,15 @@ final class Commands {
 
     private static int permissionWithLocation(
             MemorySegment user, MemorySegment uuid, MemorySegment node, MemorySegment location, MemorySegment out) {
-        int answer = HybridCommands.permission.UNDEFINED;
+        int answer = SoulCommands.permission.UNDEFINED;
         try {
             VPlayer p = Layer.server.players.get(Native.uuid(uuid));
             if (p != null) {
                 Location at = null;
                 if (!location.equals(MemorySegment.NULL)) {
-                    var loc = location.reinterpret(HybridCore.Location.SIZE);
-                    VWorld world = Events.world(loc, HybridCore.Location.world);
-                    if (world == null || world.handle != Native.handle(loc, HybridCore.Location.world)) {
+                    var loc = location.reinterpret(SoulCore.Location.SIZE);
+                    VWorld world = Events.world(loc, SoulCore.Location.world);
+                    if (world == null || world.handle != Native.handle(loc, SoulCore.Location.world)) {
                         throw new IllegalStateException("Command sender's world is unavailable");
                     }
                     at = Events.location(loc, 0);
@@ -464,29 +467,29 @@ final class Commands {
                 answer = permissionFor(p, Native.string(node).toLowerCase(Locale.ROOT), at);
             }
         } catch (Throwable t) {
-            answer = HybridCommands.permission.DENY;
-            Native.log(HybridCore.log_level.WARN, "Permission check failed: " + Native.trace(t));
+            answer = SoulCommands.permission.DENY;
+            Native.log(SoulCore.log_level.WARN, "Permission check failed: " + Native.trace(t));
         }
         out.reinterpret(4).set(JAVA_INT, 0, answer);
-        return HybridCore.status.OK;
+        return SoulCore.status.OK;
     }
 
     static int permissionFor(VPlayer p, String name, Location at) {
         return source(p, at).call(() -> {
             Boolean required = name.startsWith(CommandTrees.REQUIREMENT) ? CommandTrees.requirement(p, name) : null;
             if (required != null) {
-                return required ? HybridCommands.permission.ALLOW : HybridCommands.permission.DENY;
+                return required ? SoulCommands.permission.ALLOW : SoulCommands.permission.DENY;
             }
             if (name.startsWith(NODE)) {
                 return mayUse(p, name.substring(NODE.length()))
-                        ? HybridCommands.permission.ALLOW
-                        : HybridCommands.permission.DENY;
+                        ? SoulCommands.permission.ALLOW
+                        : SoulCommands.permission.DENY;
             }
             if (p.isPermissionSet(name) || Layer.server.pluginManager.getPermission(name) != null) {
                 // A registered permission's default counts too.
-                return p.hasPermission(name) ? HybridCommands.permission.ALLOW : HybridCommands.permission.DENY;
+                return p.hasPermission(name) ? SoulCommands.permission.ALLOW : SoulCommands.permission.DENY;
             }
-            return HybridCommands.permission.UNDEFINED;
+            return SoulCommands.permission.UNDEFINED;
         });
     }
 

@@ -15,8 +15,8 @@ import java.util.List;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridEvents;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEvents;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -33,33 +33,33 @@ final class TabCompletes {
         if (!ServerStateEvents.NATIVE) {
             return false;
         }
-        var upcall = Native.upcall(TabCompletes.class, "event", HybridEvents.Fn.EventFn);
+        var upcall = Native.upcall(TabCompletes.class, "event", SoulEvents.Fn.EventFn);
         try (Arena arena = Arena.ofConfined()) {
-            MemorySegment spec = arena.allocate(HybridEvents.SubscribeSpec.LAYOUT);
+            MemorySegment spec = arena.allocate(SoulEvents.SubscribeSpec.LAYOUT);
             MemorySegment out = arena.allocate(JAVA_LONG);
-            spec.set(JAVA_INT, HybridEvents.SubscribeSpec.size, (int) HybridEvents.SubscribeSpec.SIZE);
-            spec.set(JAVA_INT, HybridEvents.SubscribeSpec.kind, HybridEvents.event.TAB_COMPLETE);
-            spec.set(JAVA_INT, HybridEvents.SubscribeSpec.priority, HybridCore.priority.LOWEST);
-            spec.set(JAVA_INT, HybridEvents.SubscribeSpec.flags, HybridEvents.subscribe_flag.CONCURRENT);
-            spec.set(ADDRESS, HybridEvents.SubscribeSpec.run, upcall);
-            spec.set(ADDRESS, HybridEvents.SubscribeSpec.drop, MemorySegment.NULL);
-            spec.set(ADDRESS, HybridEvents.SubscribeSpec.user, MemorySegment.NULL);
-            return HybridEvents.subscribe(Native.plugin, spec, out) == HybridCore.status.OK;
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.size, (int) SoulEvents.SubscribeSpec.SIZE);
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.kind, SoulEvents.event.TAB_COMPLETE);
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.priority, SoulCore.priority.LOWEST);
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.flags, SoulEvents.subscribe_flag.CONCURRENT);
+            spec.set(ADDRESS, SoulEvents.SubscribeSpec.run, upcall);
+            spec.set(ADDRESS, SoulEvents.SubscribeSpec.drop, MemorySegment.NULL);
+            spec.set(ADDRESS, SoulEvents.SubscribeSpec.user, MemorySegment.NULL);
+            return SoulEvents.subscribe(Native.plugin, spec, out) == SoulCore.status.OK;
         }
     }
 
     private static int event(MemorySegment user, MemorySegment ctx, MemorySegment header) {
         try {
-            complete(header.reinterpret(HybridEvents.TabCompleteEvent.SIZE));
+            complete(header.reinterpret(SoulEvents.TabCompleteEvent.SIZE));
         } catch (Throwable t) {
-            Native.log(HybridCore.log_level.WARN, "Tab completion failed: " + Native.trace(t));
+            Native.log(SoulCore.log_level.WARN, "Tab completion failed: " + Native.trace(t));
         }
-        return HybridCore.status.OK;
+        return SoulCore.status.OK;
     }
 
     private static void complete(MemorySegment e) {
-        Player player = Bukkit.getPlayer(Events.uuid(e, HybridEvents.TabCompleteEvent.player));
-        String line = Events.str(e, HybridEvents.TabCompleteEvent.line);
+        Player player = Bukkit.getPlayer(Events.uuid(e, SoulEvents.TabCompleteEvent.player));
+        String line = Events.str(e, SoulEvents.TabCompleteEvent.line);
         String command = line.startsWith("/") ? line.substring(1) : line;
         int space = command.indexOf(' ');
         // A Bukkit command fires the event with its completer ({@link Commands}).
@@ -69,17 +69,17 @@ final class TabCompletes {
         var event = new AsyncTabCompleteEvent(player, "/" + command, true, null);
         Layer.server.pluginManager.callEvent(event);
         if (event.isCancelled()) {
-            e.set(JAVA_INT, HybridCore.EventHeader.cancelled, 1);
+            e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
             return;
         }
         if (!event.isHandled()) {
             return;
         }
-        e.set(JAVA_INT, HybridEvents.TabCompleteEvent.start, start(line));
+        e.set(JAVA_INT, SoulEvents.TabCompleteEvent.start, start(line));
         Events.setText(
-                e.get(ADDRESS, HybridEvents.TabCompleteEvent.suggestions_out),
+                e.get(ADDRESS, SoulEvents.TabCompleteEvent.suggestions_out),
                 json(event.completions()),
-                HybridCore.text_format.PLAIN);
+                SoulCore.text_format.PLAIN);
     }
 
     /** The byte offset the completions replace from: the last word of the line, as on Paper. */

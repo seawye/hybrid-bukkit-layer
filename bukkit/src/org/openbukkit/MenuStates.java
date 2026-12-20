@@ -31,7 +31,7 @@ final class MenuStates {
 
     /** A listener exception can be caught by the plugin manager. Still reject the native move. */
     static void checkInventory(int status, String operation) {
-        if (status != HybridCore.status.OK && Ctx.mine() && current != null) {
+        if (status != SoulCore.status.OK && Ctx.mine() && current != null) {
             current.failed = true;
         }
         Ctx.check(status, operation);
@@ -41,7 +41,7 @@ final class MenuStates {
 
     /** The view of a player's menu event: the plugin's when it opened it, else the server menu's. */
     private static VInventoryView view(VPlayer player, String key, int flags, String title) {
-        boolean plugin = (flags & HybridEvents.menu_flag.PLUGIN) != 0;
+        boolean plugin = (flags & SoulEvents.menu_flag.PLUGIN) != 0;
         if (key.equals("minecraft:inventory")) {
             return (VInventoryView) player.getOpenInventory();
         }
@@ -64,21 +64,21 @@ final class MenuStates {
             return -1;
         }
         VInventoryView open = player.openView;
-        if ((e.get(JAVA_INT, HybridEvents.MenuEvent.flags) & HybridEvents.menu_flag.PLUGIN) == 0
+        if ((e.get(JAVA_INT, SoulEvents.MenuEvent.flags) & SoulEvents.menu_flag.PLUGIN) == 0
                 || open == null
                 || open.containerId == 0) {
             return 0;
         }
-        return e.get(JAVA_INT, HybridEvents.MenuEvent.container) == open.containerId ? 1 : -1;
+        return e.get(JAVA_INT, SoulEvents.MenuEvent.container) == open.containerId ? 1 : -1;
     }
 
     /** The view of a {@code MenuEvent}. */
     private static VInventoryView menuView(VPlayer player, MemorySegment e) {
         return view(
                 player,
-                str(e, HybridEvents.MenuEvent.menu_type),
-                e.get(JAVA_INT, HybridEvents.MenuEvent.flags),
-                str(e, HybridEvents.MenuEvent.title));
+                str(e, SoulEvents.MenuEvent.menu_type),
+                e.get(JAVA_INT, SoulEvents.MenuEvent.flags),
+                str(e, SoulEvents.MenuEvent.title));
     }
 
     /**
@@ -100,10 +100,10 @@ final class MenuStates {
                 || !(view.top instanceof VMenuInventory m)
                 || m.bound != null
                 || VMenuViews.viewClass(m.menuType) != null
-                || e.get(java.lang.foreign.ValueLayout.JAVA_BYTE, HybridEvents.MenuEvent.has_pos) == 0) {
+                || e.get(java.lang.foreign.ValueLayout.JAVA_BYTE, SoulEvents.MenuEvent.has_pos) == 0) {
             return view;
         }
-        Block block = block((VWorld) player.getWorld(), pos(e, HybridEvents.MenuEvent.pos));
+        Block block = block((VWorld) player.getWorld(), pos(e, SoulEvents.MenuEvent.pos));
         if (block.getState(false) instanceof VContainerState c
                 && c.getInventory() instanceof VInventory inv
                 && inv.getType() == m.getType()
@@ -179,14 +179,14 @@ final class MenuStates {
             super(e, new InventoryOpenEvent(blockView(player, e, view)));
             this.player = player;
             this.view = view;
-            this.opener = e.get(java.lang.foreign.ValueLayout.JAVA_BYTE, HybridEvents.MenuEvent.has_pos) == 0
+            this.opener = e.get(java.lang.foreign.ValueLayout.JAVA_BYTE, SoulEvents.MenuEvent.has_pos) == 0
                     ? null
-                    : block((VWorld) player.getWorld(), pos(e, HybridEvents.MenuEvent.pos))
+                    : block((VWorld) player.getWorld(), pos(e, SoulEvents.MenuEvent.pos))
                             .getLocation();
         }
 
         static MenuOpen of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, HybridEvents.MenuEvent.player));
+            VPlayer player = Layer.server.players.get(uuid(e, SoulEvents.MenuEvent.player));
             if (player == null) {
                 return null;
             }
@@ -195,7 +195,7 @@ final class MenuStates {
                 return null;
             }
             if (!lockCheck(player, e)) {
-                e.set(JAVA_INT, HybridCore.EventHeader.cancelled, 1);
+                e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
                 return null;
             }
             return new MenuOpen(e, player, menuView(player, e));
@@ -226,14 +226,14 @@ final class MenuStates {
          * reach the layer, so an allowed result changes nothing.
          */
         private static boolean lockCheck(VPlayer player, MemorySegment e) {
-            if (e.get(java.lang.foreign.ValueLayout.JAVA_BYTE, HybridEvents.MenuEvent.has_pos) == 0
+            if (e.get(java.lang.foreign.ValueLayout.JAVA_BYTE, SoulEvents.MenuEvent.has_pos) == 0
                     || io.papermc.paper.event.block.BlockLockCheckEvent.getHandlerList()
                                     .getRegisteredListeners()
                                     .length
                             == 0) {
                 return true;
             }
-            Block block = block((VWorld) player.getWorld(), pos(e, HybridEvents.MenuEvent.pos));
+            Block block = block((VWorld) player.getWorld(), pos(e, SoulEvents.MenuEvent.pos));
             if (!(block.getState(false) instanceof io.papermc.paper.block.LockableTileState state)) {
                 return true;
             }
@@ -286,22 +286,23 @@ final class MenuStates {
         }
 
         static MenuClose of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, HybridEvents.MenuEvent.player));
+            VPlayer player = Layer.server.players.get(uuid(e, SoulEvents.MenuEvent.player));
             if (player == null) {
                 return null;
             }
-            boolean client = (e.get(JAVA_INT, HybridEvents.MenuEvent.flags) & PaperEvents.MENU_CLIENT) != 0;
+            boolean client = (e.get(JAVA_INT, SoulEvents.MenuEvent.flags) & PaperEvents.MENU_CLIENT) != 0;
             InventoryCloseEvent.Reason reason = player.closeReason != null
                     ? player.closeReason
                     : client ? InventoryCloseEvent.Reason.PLAYER : InventoryCloseEvent.Reason.UNKNOWN;
-            if (e.get(JAVA_INT, HybridEvents.MenuEvent.container) == 0) {
+            if (e.get(JAVA_INT, SoulEvents.MenuEvent.container) == 0) {
                 // The player closed its own inventory (events 1.11).
                 return player.openView != null || !(player.getOpenInventory() instanceof VInventoryView own)
                         ? null
                         : new MenuClose(e, player, own, reason);
             }
-            if (layerOpened(player, e) == -1) {
-                // The core closing the menu the layer replaced: the layer fired its close already.
+            if (layerOpened(player, e) == -1 || player.closeReason == InventoryCloseEvent.Reason.OPEN_NEW) {
+                // The core closing the menu the layer replaced (the layer fired its close already), or
+                // one a plugin replaces with another, which closes without an event as on Paper.
                 return null;
             }
             player.closeFired = player.closeReason != null;
@@ -327,18 +328,18 @@ final class MenuStates {
         }
 
         static Click of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, HybridEvents.ClickEvent.player));
+            VPlayer player = Layer.server.players.get(uuid(e, SoulEvents.ClickEvent.player));
             if (player == null) {
                 return null;
             }
             VInventoryView view = view(
-                    player, str(e, HybridEvents.ClickEvent.menu_type), e.get(JAVA_INT, HybridEvents.ClickEvent.flags), "");
-            int slot = e.get(JAVA_INT, HybridEvents.ClickEvent.slot);
-            int button = e.get(JAVA_INT, HybridEvents.ClickEvent.button);
-            ClickType type = clickType(e.get(JAVA_INT, HybridEvents.ClickEvent.click), button, slot);
-            ItemStack cursor = stack(e, HybridEvents.ClickEvent.cursor);
+                    player, str(e, SoulEvents.ClickEvent.menu_type), e.get(JAVA_INT, SoulEvents.ClickEvent.flags), "");
+            int slot = e.get(JAVA_INT, SoulEvents.ClickEvent.slot);
+            int button = e.get(JAVA_INT, SoulEvents.ClickEvent.button);
+            ClickType type = clickType(e.get(JAVA_INT, SoulEvents.ClickEvent.click), button, slot);
+            ItemStack cursor = stack(e, SoulEvents.ClickEvent.cursor);
             view.cursor(cursor);
-            ItemStack current = slot < 0 ? null : stack(e, HybridEvents.ClickEvent.item);
+            ItemStack current = slot < 0 ? null : stack(e, SoulEvents.ClickEvent.item);
             InventoryType.SlotType slotType = view.getSlotType(slot);
             InventoryAction action = action(type, current, cursor, slot);
             // The result slot of a smithing or cartography table: Paper's special click events.
@@ -359,22 +360,22 @@ final class MenuStates {
         }
 
         static Drag of(MemorySegment e) {
-            VPlayer player = Layer.server.players.get(uuid(e, HybridEvents.DragEvent.player));
+            VPlayer player = Layer.server.players.get(uuid(e, SoulEvents.DragEvent.player));
             if (player == null || !Events.listens(InventoryDragEvent.class)) {
                 return null;
             }
             VInventoryView view = view(
-                    player, str(e, HybridEvents.DragEvent.menu_type), e.get(JAVA_INT, HybridEvents.DragEvent.flags), "");
-            ItemStack cursor = stack(e, HybridEvents.DragEvent.cursor);
+                    player, str(e, SoulEvents.DragEvent.menu_type), e.get(JAVA_INT, SoulEvents.DragEvent.flags), "");
+            ItemStack cursor = stack(e, SoulEvents.DragEvent.cursor);
             Map<Integer, ItemStack> slots = new LinkedHashMap<>();
-            int n = count(e, HybridEvents.DragEvent.slots);
-            MemorySegment list = items(e, HybridEvents.DragEvent.slots, JAVA_INT.byteSize());
-            int type = e.get(JAVA_INT, HybridEvents.DragEvent.drag);
+            int n = count(e, SoulEvents.DragEvent.slots);
+            MemorySegment list = items(e, SoulEvents.DragEvent.slots, JAVA_INT.byteSize());
+            int type = e.get(JAVA_INT, SoulEvents.DragEvent.drag);
             int each = n == 0
                     ? 0
-                    : type == HybridEvents.drag_type.ONE_EACH
+                    : type == SoulEvents.drag_type.ONE_EACH
                             ? 1
-                            : type == HybridEvents.drag_type.CLONE
+                            : type == SoulEvents.drag_type.CLONE
                                     ? cursor.getMaxStackSize()
                                     : Math.max(1, cursor.getAmount() / n);
             for (int i = 0; i < n; i++) {
@@ -384,11 +385,11 @@ final class MenuStates {
             }
             ItemStack left = cursor.clone();
             left.setAmount(
-                    Math.max(0, cursor.getAmount() - (type == HybridEvents.drag_type.CLONE ? 0 : each * slots.size())));
+                    Math.max(0, cursor.getAmount() - (type == SoulEvents.drag_type.CLONE ? 0 : each * slots.size())));
             return new Drag(
                     e,
                     new InventoryDragEvent(
-                            view, left.isEmpty() ? null : left, cursor, type == HybridEvents.drag_type.ONE_EACH, slots));
+                            view, left.isEmpty() ? null : left, cursor, type == SoulEvents.drag_type.ONE_EACH, slots));
         }
     }
 }

@@ -378,6 +378,9 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public int getEnchantLevel(Enchantment ench) {
+        if (ench == null) {
+            throw new IllegalArgumentException("Enchantment cannot be null");
+        }
         return enchants.getOrDefault(ench, 0);
     }
 
@@ -388,6 +391,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public boolean addEnchant(Enchantment ench, int level, boolean ignoreLevelRestriction) {
+        VEntityKinds.notNull(ench, "Enchantment");
         if (!ignoreLevelRestriction && (level < ench.getStartLevel() || level > ench.getMaxLevel())) {
             return false;
         }
@@ -397,6 +401,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public boolean removeEnchant(Enchantment ench) {
+        VEntityKinds.notNull(ench, "Enchantment");
         return enchants.remove(ench) != null;
     }
 
@@ -984,6 +989,9 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public void setMaxStackSize(Integer max) {
+        if (max != null && (max < 1 || max > 99)) {
+            throw new IllegalArgumentException("Max stack size must be between 1 and 99, got " + max);
+        }
         maxStack = max;
     }
 
@@ -1059,14 +1067,19 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public String getAsString() {
-        return Snbt.write(toComponents());
+        return Snbt.write(applied());
+    }
+
+    /** The components as Paper's meta writes them onto an item ({@code applyToItem}). */
+    Map<String, Object> applied() {
+        return toComponents();
     }
 
     /** The components in the item argument's syntax ({@code [name=value,...]}), as {@code /give} takes them. */
     @Override
     public String getAsComponentString() {
         StringBuilder b = new StringBuilder("[");
-        for (var e : toComponents().entrySet()) {
+        for (var e : applied().entrySet()) {
             b.append(b.length() > 1 ? "," : "").append(e.getKey()).append('=').append(Snbt.writeSpaced(e.getValue()));
         }
         return b.append(']').toString();
@@ -1077,7 +1090,10 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         // CraftBukkit's keys for what they cover (as Paper writes them), the other components
         // in this layer's own key (with the item type they belong to)
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("meta-type", "UNSPECIFIC");
+        out.put("meta-type", VItemMetaReading.metaType(this, type));
+        if (this instanceof org.bukkit.inventory.meta.BlockStateMeta) {
+            out.put("blockMaterial", type.name());
+        }
         Map<String, Object> rest = toComponents();
         if (displayName != null) {
             out.put("display-name", GsonComponentSerializer.gson().serialize(displayName));
@@ -1126,6 +1142,9 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     @SuppressWarnings("unchecked")
     public static ItemMeta deserialize(Map<String, Object> map) {
         Material type = map.get("item-type") instanceof String t ? Material.matchMaterial(t) : null;
+        if ((type == null || type.isAir()) && map.get("blockMaterial") instanceof String b) {
+            type = Material.matchMaterial(b);
+        }
         if (type == null || type.isAir()) {
             type = VItemMetaReading.metaTypeMaterial(String.valueOf(map.get("meta-type")));
         }
@@ -1199,7 +1218,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
         long stack = Api.stack("{id:" + Snbt.quote(item.toString()) + ",count:1}");
         String component;
         try {
-            component = org.openbukkit.jvm.Native.readString(buf -> org.openbukkit.abi.HybridItems.component(
+            component = org.openbukkit.jvm.Native.readString(buf -> org.openbukkit.abi.SoulItems.component(
                     org.openbukkit.jvm.Native.plugin,
                     stack,
                     org.openbukkit.jvm.Native.scratchKept().str(MODIFIERS),
@@ -1257,6 +1276,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     @Override
     public java.util.Collection<org.bukkit.attribute.AttributeModifier> getAttributeModifiers(
             org.bukkit.attribute.Attribute attribute) {
+        VEntityKinds.notNull(attribute, "Attribute");
         List<org.bukkit.attribute.AttributeModifier> out = new ArrayList<>();
         modifiers().stream().filter(e -> e.getKey().equals(attribute)).forEach(e -> out.add(e.getValue()));
         return out.isEmpty() ? null : out;
@@ -1290,6 +1310,7 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
 
     @Override
     public boolean removeAttributeModifier(org.bukkit.attribute.Attribute attribute) {
+        VEntityKinds.notNull(attribute, "Attribute");
         List<Map.Entry<org.bukkit.attribute.Attribute, org.bukkit.attribute.AttributeModifier>> all = modifiers();
         boolean removed = all.removeIf(e -> e.getKey().equals(attribute));
         modifiers(all);
@@ -1339,7 +1360,11 @@ public abstract class VItemMeta extends org.bukkit.craftbukkit.inventory.CraftMe
     public void setBlockState(org.bukkit.block.BlockState state) {
         if (type == Material.SHIELD && state instanceof VBannerState banner) {
             banner.writeTo(unhandledTags);
-        } else if (type != Material.SHIELD && state instanceof VTileState tile) {
+        } else if (type != Material.SHIELD
+                && state instanceof VTileState tile
+                && VTileKinds.blockEntityId(tile.getType(), java.util.Map.of())
+                        .equals(VTileKinds.blockEntityId(type, java.util.Map.of()))) {
+            // as Paper: only a state of the item's own kind of block entity
             VTileKinds.toItem(tile, unhandledTags);
         } else {
             throw new IllegalArgumentException("Invalid blockState for " + type);

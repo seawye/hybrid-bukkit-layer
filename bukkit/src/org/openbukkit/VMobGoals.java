@@ -53,12 +53,12 @@ public final class VMobGoals implements MobGoals {
         if (drop != null) {
             return;
         }
-        canUse = Native.upcall(VMobGoals.class, "canUse", HybridAi.Fn.ContextGoalCheckFn);
-        canContinue = Native.upcall(VMobGoals.class, "canContinue", HybridAi.Fn.ContextGoalCheckFn);
-        start = Native.upcall(VMobGoals.class, "start", HybridAi.Fn.ContextGoalFn);
-        stop = Native.upcall(VMobGoals.class, "stop", HybridAi.Fn.ContextGoalFn);
-        tick = Native.upcall(VMobGoals.class, "tick", HybridAi.Fn.ContextGoalTickFn);
-        drop = Native.upcall(VMobGoals.class, "drop", HybridCore.Fn.DropFn);
+        canUse = Native.upcall(VMobGoals.class, "canUse", SoulAi.Fn.ContextGoalCheckFn);
+        canContinue = Native.upcall(VMobGoals.class, "canContinue", SoulAi.Fn.ContextGoalCheckFn);
+        start = Native.upcall(VMobGoals.class, "start", SoulAi.Fn.ContextGoalFn);
+        stop = Native.upcall(VMobGoals.class, "stop", SoulAi.Fn.ContextGoalFn);
+        tick = Native.upcall(VMobGoals.class, "tick", SoulAi.Fn.ContextGoalTickFn);
+        drop = Native.upcall(VMobGoals.class, "drop", SoulCore.Fn.DropFn);
     }
 
     // ----- Calls from the host (the mob's owner, during its AI tick)
@@ -78,7 +78,7 @@ public final class VMobGoals implements MobGoals {
         try {
             return body.run(added.goal) ? 1 : 0;
         } catch (Throwable t) {
-            Native.log(HybridCore.log_level.WARN, "Goal " + added.goal.getKey() + " threw: " + Native.trace(t));
+            Native.log(SoulCore.log_level.WARN, "Goal " + added.goal.getKey() + " threw: " + Native.trace(t));
             return 0;
         } finally {
             Ctx.set(previous);
@@ -126,10 +126,10 @@ public final class VMobGoals implements MobGoals {
         int flags = 0;
         for (GoalType t : types) {
             flags |= switch (t) {
-                case MOVE -> HybridAi.goal_flag.MOVE;
-                case LOOK -> HybridAi.goal_flag.LOOK;
-                case JUMP -> HybridAi.goal_flag.JUMP;
-                case TARGET -> HybridAi.goal_flag.TARGET;
+                case MOVE -> SoulAi.goal_flag.MOVE;
+                case LOOK -> SoulAi.goal_flag.LOOK;
+                case JUMP -> SoulAi.goal_flag.JUMP;
+                case TARGET -> SoulAi.goal_flag.TARGET;
                 default -> 0;
             };
         }
@@ -138,16 +138,16 @@ public final class VMobGoals implements MobGoals {
 
     private static EnumSet<GoalType> types(int flags) {
         EnumSet<GoalType> out = EnumSet.noneOf(GoalType.class);
-        if ((flags & HybridAi.goal_flag.MOVE) != 0) {
+        if ((flags & SoulAi.goal_flag.MOVE) != 0) {
             out.add(GoalType.MOVE);
         }
-        if ((flags & HybridAi.goal_flag.LOOK) != 0) {
+        if ((flags & SoulAi.goal_flag.LOOK) != 0) {
             out.add(GoalType.LOOK);
         }
-        if ((flags & HybridAi.goal_flag.JUMP) != 0) {
+        if ((flags & SoulAi.goal_flag.JUMP) != 0) {
             out.add(GoalType.JUMP);
         }
-        if ((flags & HybridAi.goal_flag.TARGET) != 0) {
+        if ((flags & SoulAi.goal_flag.TARGET) != 0) {
             out.add(GoalType.TARGET);
         }
         if (out.isEmpty()) {
@@ -178,22 +178,22 @@ public final class VMobGoals implements MobGoals {
                     mob,
                     () -> {
                         var s = Native.scratch();
-                        MemorySegment spec = s.alloc(HybridAi.ContextGoalSpec.SIZE);
-                        spec.set(JAVA_INT, HybridAi.ContextGoalSpec.size, (int) HybridAi.ContextGoalSpec.SIZE);
-                        spec.set(JAVA_INT, HybridAi.ContextGoalSpec.priority, priority);
-                        spec.set(JAVA_INT, HybridAi.ContextGoalSpec.flags, flags);
-                        spec.set(JAVA_INT, HybridAi.ContextGoalSpec.target, target ? 1 : 0);
-                        spec.set(JAVA_INT, HybridAi.ContextGoalSpec.key, key);
-                        spec.set(ADDRESS, HybridAi.ContextGoalSpec.can_use, canUse);
-                        spec.set(ADDRESS, HybridAi.ContextGoalSpec.can_continue, canContinue);
-                        spec.set(ADDRESS, HybridAi.ContextGoalSpec.start, start);
-                        spec.set(ADDRESS, HybridAi.ContextGoalSpec.stop, stop);
-                        spec.set(ADDRESS, HybridAi.ContextGoalSpec.tick, tick);
-                        spec.set(ADDRESS, HybridAi.ContextGoalSpec.drop, drop);
-                        spec.set(ADDRESS, HybridAi.ContextGoalSpec.user, MemorySegment.ofAddress(user));
+                        MemorySegment spec = s.alloc(SoulAi.ContextGoalSpec.SIZE);
+                        spec.set(JAVA_INT, SoulAi.ContextGoalSpec.size, (int) SoulAi.ContextGoalSpec.SIZE);
+                        spec.set(JAVA_INT, SoulAi.ContextGoalSpec.priority, priority);
+                        spec.set(JAVA_INT, SoulAi.ContextGoalSpec.flags, flags);
+                        spec.set(JAVA_INT, SoulAi.ContextGoalSpec.target, target ? 1 : 0);
+                        spec.set(JAVA_INT, SoulAi.ContextGoalSpec.key, key);
+                        spec.set(ADDRESS, SoulAi.ContextGoalSpec.can_use, canUse);
+                        spec.set(ADDRESS, SoulAi.ContextGoalSpec.can_continue, canContinue);
+                        spec.set(ADDRESS, SoulAi.ContextGoalSpec.start, start);
+                        spec.set(ADDRESS, SoulAi.ContextGoalSpec.stop, stop);
+                        spec.set(ADDRESS, SoulAi.ContextGoalSpec.tick, tick);
+                        spec.set(ADDRESS, SoulAi.ContextGoalSpec.drop, drop);
+                        spec.set(ADDRESS, SoulAi.ContextGoalSpec.user, MemorySegment.ofAddress(user));
                         MemorySegment out = s.alloc(8);
-                        int status = HybridAi.add_context_goal(Ctx.current(), s.uuid(uuid), spec, out);
-                        if (status == HybridCore.status.OK) {
+                        int status = SoulAi.add_context_goal(Ctx.current(), s.uuid(uuid), spec, out);
+                        if (status == SoulCore.status.OK) {
                             id[0] = out.get(JAVA_LONG, 0);
                         }
                         return status;
@@ -221,7 +221,7 @@ public final class VMobGoals implements MobGoals {
             if (id != 0) {
                 write(
                         mob,
-                        () -> HybridAi.remove_goal(Ctx.current(), Native.scratch().uuid(uuid), id),
+                        () -> SoulAi.remove_goal(Ctx.current(), Native.scratch().uuid(uuid), id),
                         "MobGoals.removeGoal");
             }
         }
@@ -242,10 +242,10 @@ public final class VMobGoals implements MobGoals {
         UUID uuid = mob.getUniqueId();
         write(
                 mob,
-                () -> HybridAi.clear_goals(
+                () -> SoulAi.clear_goals(
                         Ctx.current(),
                         Native.scratch().uuid(uuid),
-                        HybridAi.goal_clear.GOALS | HybridAi.goal_clear.TARGETS),
+                        SoulAi.goal_clear.GOALS | SoulAi.goal_clear.TARGETS),
                 "MobGoals.removeAllGoals");
     }
 
@@ -268,7 +268,7 @@ public final class VMobGoals implements MobGoals {
         if (k != 0) {
             write(
                     mob,
-                    () -> HybridAi.remove_vanilla_goals(
+                    () -> SoulAi.remove_vanilla_goals(
                             Ctx.current(), Native.scratch().uuid(uuid), k),
                     "MobGoals.removeGoal");
         }
@@ -335,13 +335,13 @@ public final class VMobGoals implements MobGoals {
         List<Info> infos = new ArrayList<>();
         var s = Native.scratch();
         int status = Native.forEach(
-                sink -> HybridAi.goals(Ctx.current(), s.uuid(mob.getUniqueId()), sink),
+                sink -> SoulAi.goals(Ctx.current(), s.uuid(mob.getUniqueId()), sink),
                 item -> infos.add(new Info(
-                        item.get(JAVA_INT, HybridAi.GoalInfo.key),
-                        item.get(JAVA_LONG, HybridAi.GoalInfo.id),
-                        item.get(JAVA_INT, HybridAi.GoalInfo.priority),
-                        item.get(JAVA_INT, HybridAi.GoalInfo.flags),
-                        item.get(JAVA_INT, HybridAi.GoalInfo.running) != 0)));
+                        item.get(JAVA_INT, SoulAi.GoalInfo.key),
+                        item.get(JAVA_LONG, SoulAi.GoalInfo.id),
+                        item.get(JAVA_INT, SoulAi.GoalInfo.priority),
+                        item.get(JAVA_INT, SoulAi.GoalInfo.flags),
+                        item.get(JAVA_INT, SoulAi.GoalInfo.running) != 0)));
         List<Goal<T>> out = new ArrayList<>();
         Ctx.check(status, "MobGoals.getGoals");
         for (Info info : infos) {

@@ -89,24 +89,24 @@ public final class SelfTest {
         var nodes = CommandTrees.of("give2", root, "p");
         check(nodes != null && nodes.size() == 9, "Brigadier tree has 9 native nodes: " + nodes);
         check(
-                nodes.get(0).kind() == org.openbukkit.abi.HybridCommands.node.LITERAL
+                nodes.get(0).kind() == org.openbukkit.abi.SoulCommands.node.LITERAL
                         && !nodes.get(0).executes()
                         && nodes.get(0).permission().equals("p"),
                 "root literal with the command's permission");
         check(
-                nodes.get(1).argType() == org.openbukkit.abi.HybridCommands.arg.PLAYER
+                nodes.get(1).argType() == org.openbukkit.abi.SoulCommands.arg.PLAYER
                         && nodes.get(1).suggests() == 0
                         && nodes.get(1).parent() == 0,
                 "player argument is native, client suggests");
         check(
-                nodes.get(2).argType() == org.openbukkit.abi.HybridCommands.arg.INTEGER
+                nodes.get(2).argType() == org.openbukkit.abi.SoulCommands.arg.INTEGER
                         && nodes.get(2).min() == 1
                         && nodes.get(2).max() == 64
                         && nodes.get(2).executes()
                         && nodes.get(2).parent() == 1,
                 "integer bounds, runs");
         check(
-                nodes.get(3).argType() == org.openbukkit.abi.HybridCommands.arg.GREEDY_STRING
+                nodes.get(3).argType() == org.openbukkit.abi.SoulCommands.arg.GREEDY_STRING
                         && nodes.get(3).executes()
                         && nodes.get(3).suggests() > Commands.PROVIDERS,
                 "column position falls back to a greedy rest");
@@ -116,15 +116,15 @@ public final class SelfTest {
                         && nodes.get(1).permission().isEmpty(),
                 "requirement as a permission node");
         check(
-                nodes.get(5).argType() == org.openbukkit.abi.HybridCommands.arg.IDENTIFIER
+                nodes.get(5).argType() == org.openbukkit.abi.SoulCommands.arg.IDENTIFIER
                         && nodes.get(5).suggests() > 0,
                 "registry key: identifier with server suggestions");
         check(
                 nodes.get(7).parent() == 6
-                        && nodes.get(7).argType() == org.openbukkit.abi.HybridCommands.arg.GREEDY_STRING,
+                        && nodes.get(7).argType() == org.openbukkit.abi.SoulCommands.arg.GREEDY_STRING,
                 "redirect: greedy rest");
         check(
-                nodes.get(8).argType() == org.openbukkit.abi.HybridCommands.arg.INTEGER
+                nodes.get(8).argType() == org.openbukkit.abi.SoulCommands.arg.INTEGER
                         && nodes.get(8).suggests() > 0
                         && !nodes.get(8).executes(),
                 "custom argument: its native type, server suggestions");
@@ -278,13 +278,13 @@ public final class SelfTest {
     static void bareLayer() {
         var bare = Layer.baseKinds(true);
         check(
-                bare.contains(org.openbukkit.abi.HybridEvents.event.PLAYER_JOIN)
-                        && bare.contains(org.openbukkit.abi.HybridEvents.event.PLAYER_LEAVE)
-                        && !bare.contains(org.openbukkit.abi.HybridEvents.event.PLAYER_COMMAND),
+                bare.contains(org.openbukkit.abi.SoulEvents.event.PLAYER_JOIN)
+                        && bare.contains(org.openbukkit.abi.SoulEvents.event.PLAYER_LEAVE)
+                        && !bare.contains(org.openbukkit.abi.SoulEvents.event.PLAYER_COMMAND),
                 "a layer without plugins tracks joins and quits only");
         check(
                 Layer.baseKinds(false).containsAll(bare)
-                        && Layer.baseKinds(false).contains(org.openbukkit.abi.HybridEvents.event.PLAYER_COMMAND),
+                        && Layer.baseKinds(false).contains(org.openbukkit.abi.SoulEvents.event.PLAYER_COMMAND),
                 "a layer with plugins gets every player event");
     }
 
@@ -293,7 +293,7 @@ public final class SelfTest {
      * LAYOUT, the layout the host's records are checked against (#809).
      */
     static void abiLayouts() throws Exception {
-        java.nio.file.Path where = java.nio.file.Path.of(org.openbukkit.abi.HybridCore.class
+        java.nio.file.Path where = java.nio.file.Path.of(org.openbukkit.abi.SoulCore.class
                 .getProtectionDomain()
                 .getCodeSource()
                 .getLocation()
@@ -453,11 +453,12 @@ public final class SelfTest {
         SelfTest752.run();
         SelfTest790.run((VWorld) world);
         SelfTest824.run();
+        SelfTestTracking.run((VWorld) world);
         SelfTest844.run();
         SelfTestWorldNames.run();
         SelfTest1030.run();
         SelfTest1134.run((VWorld) world);
-        SelfTestPackets.run((VWorld) world);
+        SelfTestEnableOnce.run();
         SelfTestKinds.worldParts();
         SelfTestKinds.worldServerAccess(world);
         legacyMaterials(args.length > 1 ? args[1] : null);
@@ -465,7 +466,6 @@ public final class SelfTest {
         paperCommands();
         bootstrapEvents();
         SelfTestEvents.pluginRun595();
-        SelfTestEvents.hybridRedesignChecks((VWorld) world);
         org.bukkit.permissions.Permission node =
                 new org.bukkit.permissions.Permission("test.node", org.bukkit.permissions.PermissionDefault.TRUE);
         Layer.server.getPluginManager().addPermission(node);

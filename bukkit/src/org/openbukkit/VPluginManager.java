@@ -59,6 +59,8 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
     final Map<String, Layer.Candidate> found = new LinkedHashMap<>();
     /** The manager plugins see. */
     final SimplePluginManager spm;
+    /** The plugins whose enabling was tried, whether it worked or not. */
+    private final Set<Plugin> enableTried = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
     protected VPluginManager(SimplePluginManager spm) {
         this.spm = spm;
@@ -154,27 +156,38 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         if (plugin.isEnabled() || !(plugin instanceof JavaPlugin java)) {
             return;
         }
+        enableTried.add(plugin);
+        if (java.getClass().getClassLoader() instanceof VPluginClassLoader loader && loader.worldEditAdapter != null) {
+            System.setProperty("worldedit.bukkit.adapter", loader.worldEditAdapter);
+        }
         try {
             plugin.getLogger().info("Enabling " + plugin.getPluginMeta().getDisplayName());
             SET_ENABLED.invoke(java, true);
             if (plugin.isEnabled()) {
+                NativeServices.bridge(plugin, true);
                 callEvent(new org.bukkit.event.server.PluginEnableEvent(plugin));
             }
         } catch (java.lang.reflect.InvocationTargetException e) {
             Native.log(
-                    HybridCore.log_level.ERROR, "Error enabling " + plugin.getName() + ": " + Native.trace(e.getCause()));
-            reportException(
-                    new com.destroystokyo.paper.exception.ServerPluginEnableDisableException(e.getCause(), plugin));
+                    SoulCore.log_level.ERROR, "Error enabling " + plugin.getName() + ": " + Native.trace(e.getCause()));
             failedEnable(plugin);
         } catch (Throwable t) {
-            Native.log(HybridCore.log_level.ERROR, "Error enabling " + plugin.getName() + ": " + Native.trace(t));
-            reportException(new com.destroystokyo.paper.exception.ServerPluginEnableDisableException(t, plugin));
+            Native.log(SoulCore.log_level.ERROR, "Error enabling " + plugin.getName() + ": " + Native.trace(t));
             failedEnable(plugin);
         }
         reportHosted();
         if (!Commands.register()) {
             Commands.updateAll();
         }
+    }
+
+    /**
+     * Whether enabling the plugin was tried: the layer's own paths that enable a plugin early (a
+     * world's generator before the start enabled its plugin) never enable one a second time, as
+     * Paper enables each plugin once.
+     */
+    boolean enableTried(Plugin plugin) {
+        return enableTried.contains(plugin);
     }
 
     /**
@@ -190,7 +203,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
     /** Paper's message for a plugin whose {@code onDisable} threw, with the trace below it. */
     private static void disableFailed(Plugin plugin, Throwable t) {
         Native.log(
-                HybridCore.log_level.ERROR,
+                SoulCore.log_level.ERROR,
                 "Error occurred while disabling " + plugin.getDescription().getFullName() + "\n" + Native.trace(t));
     }
 
@@ -200,21 +213,19 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             return;
         }
         plugin.getLogger().info("Disabling " + plugin.getPluginMeta().getDisplayName());
+        NativeServices.bridge(plugin, false);
         try {
             SET_ENABLED.invoke(java, false);
         } catch (java.lang.reflect.InvocationTargetException e) {
             disableFailed(plugin, e.getCause());
-            reportException(
-                    new com.destroystokyo.paper.exception.ServerPluginEnableDisableException(e.getCause(), plugin));
         } catch (Throwable t) {
             disableFailed(plugin, t);
-            reportException(new com.destroystokyo.paper.exception.ServerPluginEnableDisableException(t, plugin));
         }
         try {
             callEvent(new org.bukkit.event.server.PluginDisableEvent(plugin));
         } catch (Throwable t) {
             Native.log(
-                    HybridCore.log_level.ERROR,
+                    SoulCore.log_level.ERROR,
                     "Error passing PluginDisableEvent of " + plugin.getName() + ": " + Native.trace(t));
         }
         Layer.server.scheduler.cancelTasks(plugin);
@@ -250,26 +261,26 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
                 }
             }
         }
-        int count = Math.min(list.size(), HybridHosting.hosting_limits.MAX_HOSTED_PLUGINS);
+        int count = Math.min(list.size(), SoulHosting.hosting_limits.MAX_HOSTED_PLUGINS);
         Native.Scratch s = Native.scratch();
-        MemorySegment records = s.alloc(Math.max(1, count) * HybridHosting.HostedPlugin.SIZE);
+        MemorySegment records = s.alloc(Math.max(1, count) * SoulHosting.HostedPlugin.SIZE);
         for (int i = 0; i < count; i++) {
             PluginMeta meta = list.get(i);
             Plugin p = loaded.get(meta.getName());
-            MemorySegment r = records.asSlice(i * HybridHosting.HostedPlugin.SIZE, HybridHosting.HostedPlugin.SIZE);
-            r.set(JAVA_INT, HybridHosting.HostedPlugin.size, (int) HybridHosting.HostedPlugin.SIZE);
-            r.set(JAVA_INT, HybridHosting.HostedPlugin.enabled, p != null && p.isEnabled() ? 1 : 0);
+            MemorySegment r = records.asSlice(i * SoulHosting.HostedPlugin.SIZE, SoulHosting.HostedPlugin.SIZE);
+            r.set(JAVA_INT, SoulHosting.HostedPlugin.size, (int) SoulHosting.HostedPlugin.SIZE);
+            r.set(JAVA_INT, SoulHosting.HostedPlugin.enabled, p != null && p.isEnabled() ? 1 : 0);
             String group = paper.contains(meta.getName()) ? "Paper" : "Bukkit";
-            hostedStr(s, r, HybridHosting.HostedPlugin.group, group, 256);
-            hostedStr(s, r, HybridHosting.HostedPlugin.name, meta.getName(), 256);
-            hostedStr(s, r, HybridHosting.HostedPlugin.version, meta.getVersion(), 256);
-            hostedStr(s, r, HybridHosting.HostedPlugin.description, meta.getDescription(), 4096);
-            hostedStr(s, r, HybridHosting.HostedPlugin.authors, String.join(", ", meta.getAuthors()), 4096);
-            hostedStr(s, r, HybridHosting.HostedPlugin.website, meta.getWebsite(), 256);
+            hostedStr(s, r, SoulHosting.HostedPlugin.group, group, 256);
+            hostedStr(s, r, SoulHosting.HostedPlugin.name, meta.getName(), 256);
+            hostedStr(s, r, SoulHosting.HostedPlugin.version, meta.getVersion(), 256);
+            hostedStr(s, r, SoulHosting.HostedPlugin.description, meta.getDescription(), 4096);
+            hostedStr(s, r, SoulHosting.HostedPlugin.authors, String.join(", ", meta.getAuthors()), 4096);
+            hostedStr(s, r, SoulHosting.HostedPlugin.website, meta.getWebsite(), 256);
         }
-        int status = HybridHosting.set_hosted(Native.plugin, s.items(records, count));
-        if (status != HybridCore.status.OK) {
-            Native.log(HybridCore.log_level.WARN, "The server refused the plugin list (status " + status + ")");
+        int status = SoulHosting.set_hosted(Native.plugin, s.items(records, count));
+        if (status != SoulCore.status.OK) {
+            Native.log(SoulCore.log_level.WARN, "The server refused the plugin list (status " + status + ")");
         }
     }
 
@@ -284,7 +295,7 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             }
             t = new String(bytes, 0, end, java.nio.charset.StandardCharsets.UTF_8);
         }
-        record.asSlice(offset, HybridCore.Str.SIZE).copyFrom(s.str(t));
+        record.asSlice(offset, SoulCore.Str.SIZE).copyFrom(s.str(t));
     }
 
     @Override
@@ -421,39 +432,30 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
         call(event, null);
     }
 
-    /** Calls the listeners of one priority ({@code null}: all) of an event. */
-    void call(Event event, EventPriority only) {
-        for (RegisteredListener listener : event.getHandlers().getRegisteredListeners()) {
-            if (only != null && listener.getPriority() != only) {
-                continue;
-            }
-            callListener(event, listener);
-        }
+    /** Whether this thread runs the listeners of an asynchronous event (Paper runs them off the main thread). */
+    private static final ThreadLocal<Boolean> ASYNC_EVENT = new ThreadLocal<>();
+
+    static boolean inAsyncEvent() {
+        return ASYNC_EVENT.get() != null;
     }
 
-    private static final ThreadLocal<Integer> EXCEPTION_DEPTH = ThreadLocal.withInitial(() -> 0);
-
-    /** Dispatches Paper's {@code ServerExceptionEvent} with a recursion guard so failing exception listeners never loop. */
-    static void reportException(com.destroystokyo.paper.exception.ServerException exception) {
-        if (exception == null
-                || !Events.listens(com.destroystokyo.paper.event.server.ServerExceptionEvent.class)) {
-            return;
+    /** Calls the listeners of one priority ({@code null}: all) of an event. */
+    void call(Event event, EventPriority only) {
+        boolean async = event.isAsynchronous() && ASYNC_EVENT.get() == null;
+        if (async) {
+            ASYNC_EVENT.set(Boolean.TRUE);
         }
-        int depth = EXCEPTION_DEPTH.get();
-        if (depth > 0) {
-            return;
-        }
-        EXCEPTION_DEPTH.set(depth + 1);
         try {
-            Layer.server.pluginManager.callEvent(
-                    new com.destroystokyo.paper.event.server.ServerExceptionEvent(exception));
-        } catch (Throwable t) {
-            RepeatedErrors.log(
-                    HybridCore.log_level.ERROR,
-                    "Could not pass ServerExceptionEvent for " + exception.getClass().getSimpleName(),
-                    t);
+            for (RegisteredListener listener : event.getHandlers().getRegisteredListeners()) {
+                if (only != null && listener.getPriority() != only) {
+                    continue;
+                }
+                callListener(event, listener);
+            }
         } finally {
-            EXCEPTION_DEPTH.set(depth);
+            if (async) {
+                ASYNC_EVENT.remove();
+            }
         }
     }
 
@@ -466,14 +468,10 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
             listener.callEvent(event);
         } catch (Throwable t) {
             RepeatedErrors.log(
-                    HybridCore.log_level.ERROR,
+                    SoulCore.log_level.ERROR,
                     "Could not pass event " + event.getEventName() + " to "
                             + listener.getPlugin().getPluginMeta().getDisplayName(),
                     t);
-            if (!(event instanceof com.destroystokyo.paper.event.server.ServerExceptionEvent)) {
-                reportException(new com.destroystokyo.paper.exception.ServerEventException(
-                        t, listener.getPlugin(), listener.getListener(), event));
-            }
         }
     }
 

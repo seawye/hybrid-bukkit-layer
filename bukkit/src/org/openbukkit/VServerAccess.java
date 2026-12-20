@@ -87,29 +87,33 @@ public abstract class VServerAccess extends VServerSystems {
         return (B) (type == io.papermc.paper.ban.BanListType.IP ? VBanList.IPS : VBanList.PROFILES);
     }
 
-    /** The players on an access list ({@link HybridServer.access_list}). */
+    /** An offline player object for {@code id}, with the name known from an earlier join. */
+    abstract OfflinePlayer offlineObject(UUID id);
+
+    /** The players on an access list ({@link SoulServer.access_list}). */
     final Set<OfflinePlayer> onList(int list, String what) {
         Set<UUID> ids = new LinkedHashSet<>();
         Native.scratch();
         Ctx.check(
                 Native.forEach(
-                        sink -> HybridServer.access_list(Native.plugin, list, sink), item -> ids.add(Native.uuid(item))),
+                        sink -> SoulServer.access_list(Native.plugin, list, sink), item -> ids.add(Native.uuid(item))),
                 what);
+        // As Paper: offline player objects, also for the players online
         Set<OfflinePlayer> out = new LinkedHashSet<>();
         for (UUID id : ids) {
-            out.add(getOfflinePlayer(id));
+            out.add(offlineObject(id));
         }
         return out;
     }
 
     @Override
     public Set<OfflinePlayer> getBannedPlayers() {
-        return onList(HybridServer.access_list.BAN, "Server.getBannedPlayers");
+        return onList(SoulServer.access_list.BAN, "Server.getBannedPlayers");
     }
 
     @Override
     public Set<OfflinePlayer> getWhitelistedPlayers() {
-        return onList(HybridServer.access_list.WHITELIST, "Server.getWhitelistedPlayers");
+        return onList(SoulServer.access_list.WHITELIST, "Server.getWhitelistedPlayers");
     }
 
     @Override
@@ -155,7 +159,7 @@ public abstract class VServerAccess extends VServerSystems {
     @Override
     public int getIdleTimeout() {
         var out = Native.scratch().alloc(4);
-        Ctx.check(HybridServer.idle_timeout(Native.plugin, out), "Server.getIdleTimeout");
+        Ctx.check(SoulServer.idle_timeout(Native.plugin, out), "Server.getIdleTimeout");
         return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0);
     }
 
@@ -220,7 +224,7 @@ public abstract class VServerAccess extends VServerSystems {
     public int getMaxChainedNeighborUpdates() {
         var s = Native.scratch();
         var rule = s.str("performance.simulation.max-chained-neighbor-updates");
-        String own = Native.readString(buf -> HybridData.server_rule(Native.plugin, rule, buf));
+        String own = Native.readString(buf -> SoulData.server_rule(Native.plugin, rule, buf));
         if (own != null) {
             try {
                 return Integer.parseInt(own.strip());
@@ -284,10 +288,10 @@ public abstract class VServerAccess extends VServerSystems {
     private record Pack(UUID getId, String getUrl, String getHash, String getPrompt, boolean isRequired)
             implements org.bukkit.packs.ResourcePack {}
 
-    /** What players see when the server stops (Paper's default message). */
+    /** What players see when the server stops: Vanilla's translatable message, as the core sends it. */
     @Override
     public Component shutdownMessage() {
-        return Component.text("Server closed");
+        return Component.translatable("multiplayer.disconnect.server_shutdown");
     }
 
     /** {@code settings.deprecated-verbose} of bukkit.yml. */

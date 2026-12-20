@@ -37,6 +37,27 @@ final class BinaryNbt {
         }
     }
 
+    /**
+     * A root compound as {@code NbtIo.read} reads it: an {@link java.io.EOFException} for too
+     * few bytes, an {@link IOException} for a root that is no compound or a broken tag.
+     */
+    static Map<String, Object> readRoot(byte[] bytes) throws IOException {
+        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes))) {
+            // as Vanilla's NbtIo.read: the root's name and payload first, then its type
+            byte type = in.readByte();
+            if (type != 0) {
+                in.readUTF();
+                if (type == 10) {
+                    return compound(in);
+                }
+                value(in, type);
+            }
+            throw new IOException("Root tag must be a named compound tag");
+        } catch (IllegalArgumentException | NegativeArraySizeException e) {
+            throw new IOException(e);
+        }
+    }
+
     private static Map<String, Object> compound(DataInputStream in) throws IOException {
         Map<String, Object> out = new LinkedHashMap<>();
         for (byte type = in.readByte(); type != 0; type = in.readByte()) {
@@ -87,6 +108,30 @@ final class BinaryNbt {
             }
             default -> throw new IllegalArgumentException("Unknown NBT tag type " + type);
         };
+    }
+
+    /** A network tag (its type, then its value, no name; Vanilla's optional tag): null for none. */
+    static Object readNetwork(byte[] bytes) {
+        if (bytes == null || bytes.length == 0 || bytes[0] == 0) {
+            return null;
+        }
+        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes))) {
+            return value(in, in.readByte());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Any value as a network tag: its type, then its value, no name. */
+    static byte[] writeNetwork(Object tag) {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (DataOutputStream out = new DataOutputStream(bytes)) {
+            out.writeByte(type(tag));
+            writeValue(out, tag);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return bytes.toByteArray();
     }
 
     /** The root compound as binary NBT (an unnamed root). */

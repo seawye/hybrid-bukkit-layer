@@ -21,10 +21,10 @@ import org.bukkit.block.data.Waterlogged;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
-import org.openbukkit.abi.HybridChunks;
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridEntities;
-import org.openbukkit.abi.HybridWorlds;
+import org.openbukkit.abi.SoulChunks;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEntities;
+import org.openbukkit.abi.SoulWorlds;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -102,7 +102,7 @@ interface VWorldGaps extends World {
             throw new IllegalArgumentException("Entity has already been added to a world");
         }
         @SuppressWarnings("unchecked")
-        T added = (T) Unspawned.spawn(entity, null, this);
+        T added = (T) Unspawned.add(entity, null, this);
         if (added == null) {
             throw new IllegalArgumentException("Could not add " + entity.getType() + " to the world");
         }
@@ -121,6 +121,9 @@ interface VWorldGaps extends World {
             final Map<String, Object> nbt;
             volatile boolean removed;
             volatile boolean busy;
+            /** The server's status of the last insertion it refused (0 for none). */
+            volatile int refused;
+
             VWorldActions.DropSource source;
             private Entity fresh;
             volatile long prepared;
@@ -137,11 +140,11 @@ interface VWorldGaps extends World {
             void prepare(Entity entity, Location at) {
                 if (!(entity instanceof org.bukkit.entity.Mob)
                         || Ctx.current().equals(MemorySegment.NULL)
-                        || HybridEntities.hostMinor() < 20) return;
+                        || SoulEntities.hostMinor() < 20) return;
                 int kind = Api.key(entity.getType().getKey().toString());
                 var s = Native.scratchKept();
                 MemorySegment out = s.alloc(Long.BYTES);
-                int status = HybridEntities.prepare_mob(
+                int status = SoulEntities.prepare_mob(
                         Ctx.current(),
                         ((VWorld) entity.getWorld()).nativeWorld(),
                         kind,
@@ -150,7 +153,7 @@ interface VWorldGaps extends World {
                 Ctx.check(status, "World.createEntity");
                 long handle = out.get(JAVA_LONG, 0);
                 prepared = handle;
-                cleanup = ClientApi.CLEANER.register(this, () -> HybridEntities.discard_prepared(Native.plugin, handle));
+                cleanup = ClientApi.CLEANER.register(this, () -> SoulEntities.discard_prepared(Native.plugin, handle));
             }
 
             synchronized void discard() {
@@ -159,31 +162,42 @@ interface VWorldGaps extends World {
             }
 
             private boolean nativeProperty(int property) {
-                return (property == HybridEntities.prop.HEALTH
-                                || property == HybridEntities.prop.MAX_HEALTH
-                                || property == HybridEntities.prop.INVISIBLE
-                                || property == HybridEntities.prop.PERSISTENT
-                                || property == HybridEntities.prop.SAVED)
+                return (property == SoulEntities.prop.HEALTH
+                                || property == SoulEntities.prop.MAX_HEALTH
+                                || property == SoulEntities.prop.INVISIBLE
+                                || property == SoulEntities.prop.PERSISTENT
+                                || property == SoulEntities.prop.SAVED)
                         && handle() != 0;
+            }
+
+            /**
+             * Properties a spawn consumer sets that have no spawn data (Paper keeps them on its
+             * entity before it is added): set once the entity is in the world, before any player
+             * tracks it, so a display hidden by default is never shown.
+             */
+            private final Map<Integer, Double> afterSpawn = new java.util.concurrent.ConcurrentHashMap<>();
+
+            private static boolean afterSpawn(int property) {
+                return property == SoulEntities.prop.VISIBLE_BY_DEFAULT || property == SoulEntities.prop.INVISIBLE;
             }
 
             private static String key(int property) {
                 return switch (property) {
-                    case HybridEntities.prop.INVULNERABLE -> "Invulnerable";
-                    case HybridEntities.prop.SAVED -> "Bukkit.persist";
-                    case HybridEntities.prop.NO_GRAVITY -> "NoGravity";
-                    case HybridEntities.prop.GLOWING -> "Glowing";
-                    case HybridEntities.prop.CUSTOM_NAME_VISIBLE -> "CustomNameVisible";
-                    case HybridEntities.prop.SILENT -> "Silent";
-                    case HybridEntities.prop.NO_AI -> "NoAI";
-                    case HybridEntities.prop.ON_GROUND -> "OnGround";
-                    case HybridEntities.prop.FIRE_TICKS -> "Fire";
-                    case HybridEntities.prop.FREEZE_TICKS -> "TicksFrozen";
-                    case HybridEntities.prop.AIR -> "Air";
-                    case HybridEntities.prop.AGE -> "Age";
-                    case HybridEntities.prop.HEALTH -> "Health";
-                    case HybridEntities.prop.PORTAL_COOLDOWN -> "PortalCooldown";
-                    case HybridEntities.prop.FALL_DISTANCE -> "fall_distance";
+                    case SoulEntities.prop.INVULNERABLE -> "Invulnerable";
+                    case SoulEntities.prop.SAVED -> "Bukkit.persist";
+                    case SoulEntities.prop.NO_GRAVITY -> "NoGravity";
+                    case SoulEntities.prop.GLOWING -> "Glowing";
+                    case SoulEntities.prop.CUSTOM_NAME_VISIBLE -> "CustomNameVisible";
+                    case SoulEntities.prop.SILENT -> "Silent";
+                    case SoulEntities.prop.NO_AI -> "NoAI";
+                    case SoulEntities.prop.ON_GROUND -> "OnGround";
+                    case SoulEntities.prop.FIRE_TICKS -> "Fire";
+                    case SoulEntities.prop.FREEZE_TICKS -> "TicksFrozen";
+                    case SoulEntities.prop.AIR -> "Air";
+                    case SoulEntities.prop.AGE -> "Age";
+                    case SoulEntities.prop.HEALTH -> "Health";
+                    case SoulEntities.prop.PORTAL_COOLDOWN -> "PortalCooldown";
+                    case SoulEntities.prop.FALL_DISTANCE -> "fall_distance";
                     default -> null;
                 };
             }
@@ -192,12 +206,13 @@ interface VWorldGaps extends World {
                 if (nativeProperty(property)) {
                     var out = Native.scratch().alloc(Double.BYTES);
                     Ctx.check(
-                            HybridEntities.prepared_property(Native.plugin, prepared, property, out), "Entity property");
+                            SoulEntities.prepared_property(Native.plugin, prepared, property, out), "Entity property");
                     return out.get(JAVA_DOUBLE, 0);
                 }
+                if (afterSpawn(property)) return afterSpawn.getOrDefault(property, fallback);
                 String name = key(property);
                 if (name != null && nbt.get(name) instanceof Number n) return n.doubleValue();
-                if (name == null || property == HybridEntities.prop.HEALTH) {
+                if (name == null || property == SoulEntities.prop.HEALTH) {
                     throw new UnsupportedOperationException("Property unavailable before spawn: " + property);
                 }
                 return fallback;
@@ -206,19 +221,23 @@ interface VWorldGaps extends World {
             void setProperty(int property, double value) {
                 if (nativeProperty(property)) {
                     Ctx.check(
-                            HybridEntities.set_prepared_property(Native.plugin, prepared, property, value),
+                            SoulEntities.set_prepared_property(Native.plugin, prepared, property, value),
                             "Set entity property");
+                    return;
+                }
+                if (afterSpawn(property)) {
+                    afterSpawn.put(property, value);
                     return;
                 }
                 String name = key(property);
                 if (name == null)
                     throw new UnsupportedOperationException("Property unavailable before spawn: " + property);
                 Object field = switch (property) {
-                    case HybridEntities.prop.FIRE_TICKS, HybridEntities.prop.AIR -> (short) value;
-                    case HybridEntities.prop.AGE, HybridEntities.prop.FREEZE_TICKS, HybridEntities.prop.PORTAL_COOLDOWN ->
+                    case SoulEntities.prop.FIRE_TICKS, SoulEntities.prop.AIR -> (short) value;
+                    case SoulEntities.prop.AGE, SoulEntities.prop.FREEZE_TICKS, SoulEntities.prop.PORTAL_COOLDOWN ->
                         (int) value;
-                    case HybridEntities.prop.HEALTH -> (float) value;
-                    case HybridEntities.prop.FALL_DISTANCE -> value;
+                    case SoulEntities.prop.HEALTH -> (float) value;
+                    case SoulEntities.prop.FALL_DISTANCE -> value;
                     default -> (byte) (value == 0 ? 0 : 1);
                 };
                 nbt.put(name, field);
@@ -234,7 +253,7 @@ interface VWorldGaps extends World {
             Map<String, Object> snapshot() {
                 var copy = spawnData();
                 if (prepared != 0) {
-                    String fields = Native.readString(out -> HybridEntities.prepared_data(Native.plugin, prepared, out));
+                    String fields = Native.readString(out -> SoulEntities.prepared_data(Native.plugin, prepared, out));
                     if (fields == null) throw new IllegalStateException("Prepared mob data unavailable");
                     copy.putAll(VEntityKinds.compound(fields));
                 }
@@ -292,6 +311,24 @@ interface VWorldGaps extends World {
             return insert(e, at, world, state);
         }
 
+        /**
+         * Paper's {@code World.addEntity} of an entity made outside the world (a copy, a
+         * snapshot's entity): the entity, also when a listener cancelled its spawn (then never
+         * added, as on Paper). In an event that only reads the world (a spawn event: a plugin
+         * cancels a drop and spawns a copy of it) the entity is added on the world's next task,
+         * with what the plugin set on it meanwhile. Null when the server refused it otherwise.
+         */
+        static Entity add(Entity e, Location at, World world) {
+            State state = state(e);
+            if (state != null) state.refused = SoulCore.status.OK;
+            if (spawn(e, at, world) != null) return e;
+            if (state == null || state(e) != state) return null;
+            int refused = state.refused;
+            if (refused != SoulCore.status.OK && WorldEvents.spawnCancelled()) return e;
+            if (NativeAccess.defer(world, refused, () -> spawn(e, at, world))) return e;
+            return null;
+        }
+
         static Entity insert(Entity e, Location at, World world, State state) {
             synchronized (state) {
                 state.fresh = null;
@@ -308,10 +345,13 @@ interface VWorldGaps extends World {
                 if (at != null) data.put("Rotation", List.of(at.getYaw(), at.getPitch()));
                 String snbt = VWorld.withUuid(Snbt.write(data), e.getUniqueId());
                 VWorld destination = (VWorld) world;
-                if (!destination.addDraft(target, e, snbt, state.source, state.prepared)) return null;
+                int status = destination.addDraft(target, e, snbt, state.source, state.prepared);
+                state.refused = status;
+                if (status != SoulCore.status.OK) return null;
                 VEntity v = (VEntity) e;
                 v.world = destination;
                 v.draft = null;
+                state.afterSpawn.forEach((p, value) -> v.setProp(p, value, "Entity property " + p));
                 return e;
             } finally {
                 if (state.prepared != 0) state.discard();
@@ -559,7 +599,7 @@ interface VWorldGaps extends World {
         List<Player> seeing = new ArrayList<>();
         int world = getViewDistance();
         for (VPlayer p : Layer.server.connectOrder) {
-            if (p.disconnected || p.leaving || !p.isOnline() || p.worldId() != ((VWorld) this).id) {
+            if (p.worldId() != ((VWorld) this).id) {
                 continue;
             }
             Location l = p.getLocation();
@@ -584,13 +624,13 @@ interface VWorldGaps extends World {
     private static int category(org.bukkit.entity.SpawnCategory c) {
         VEntityKinds.notNull(c, "SpawnCategory");
         return switch (c) {
-            case MONSTER -> HybridWorlds.spawn_category.MONSTER;
-            case ANIMAL -> HybridWorlds.spawn_category.CREATURE;
-            case AMBIENT -> HybridWorlds.spawn_category.AMBIENT;
-            case AXOLOTL -> HybridWorlds.spawn_category.AXOLOTLS;
-            case WATER_UNDERGROUND_CREATURE -> HybridWorlds.spawn_category.UNDERGROUND_WATER_CREATURE;
-            case WATER_ANIMAL -> HybridWorlds.spawn_category.WATER_CREATURE;
-            case WATER_AMBIENT -> HybridWorlds.spawn_category.WATER_AMBIENT;
+            case MONSTER -> SoulWorlds.spawn_category.MONSTER;
+            case ANIMAL -> SoulWorlds.spawn_category.CREATURE;
+            case AMBIENT -> SoulWorlds.spawn_category.AMBIENT;
+            case AXOLOTL -> SoulWorlds.spawn_category.AXOLOTLS;
+            case WATER_UNDERGROUND_CREATURE -> SoulWorlds.spawn_category.UNDERGROUND_WATER_CREATURE;
+            case WATER_ANIMAL -> SoulWorlds.spawn_category.WATER_CREATURE;
+            case WATER_AMBIENT -> SoulWorlds.spawn_category.WATER_AMBIENT;
             case MISC -> throw new IllegalArgumentException("SpawnCategory." + c + " are not supported");
         };
     }
@@ -608,20 +648,20 @@ interface VWorldGaps extends World {
     default int getSpawnLimit(org.bukkit.entity.SpawnCategory category) {
         int c = category(category);
         return worldInt(
-                out -> HybridWorlds.spawn_limit(Ctx.current(), Api.world(self().id), c, out), "World.getSpawnLimit");
+                out -> SoulWorlds.spawn_limit(Ctx.current(), Api.world(self().id), c, out), "World.getSpawnLimit");
     }
 
     @Override
     default void setSpawnLimit(org.bukkit.entity.SpawnCategory category, int limit) {
         int c = category(category);
-        Ctx.check(HybridWorlds.set_spawn_limit(Ctx.current(), Api.world(self().id), c, limit), "World.setSpawnLimit");
+        Ctx.check(SoulWorlds.set_spawn_limit(Ctx.current(), Api.world(self().id), c, limit), "World.setSpawnLimit");
     }
 
     @Override
     default long getTicksPerSpawns(org.bukkit.entity.SpawnCategory category) {
         int c = category(category);
         return worldInt(
-                out -> HybridWorlds.ticks_per_spawn(Ctx.current(), Api.world(self().id), c, out),
+                out -> SoulWorlds.ticks_per_spawn(Ctx.current(), Api.world(self().id), c, out),
                 "World.getTicksPerSpawns");
     }
 
@@ -629,25 +669,25 @@ interface VWorldGaps extends World {
     default void setTicksPerSpawns(org.bukkit.entity.SpawnCategory category, int ticks) {
         int c = category(category);
         Ctx.check(
-                HybridWorlds.set_ticks_per_spawn(Ctx.current(), Api.world(self().id), c, ticks),
+                SoulWorlds.set_ticks_per_spawn(Ctx.current(), Api.world(self().id), c, ticks),
                 "World.setTicksPerSpawns");
     }
 
     /** The {@code spawn_flag} bits of what natural spawning spawns here. */
     default int spawnFlags() {
-        return worldInt(out -> HybridWorlds.spawn_flags(Ctx.current(), Api.world(self().id), out), "World spawn flags");
+        return worldInt(out -> SoulWorlds.spawn_flags(Ctx.current(), Api.world(self().id), out), "World spawn flags");
     }
 
     @Override
     default void setSpawnFlags(boolean allowMonsters, boolean allowAnimals) {
-        int flags = (allowMonsters ? HybridWorlds.spawn_flag.MONSTERS : 0)
-                | (allowAnimals ? HybridWorlds.spawn_flag.ANIMALS : 0);
-        Ctx.check(HybridWorlds.set_spawn_flags(Ctx.current(), Api.world(self().id), flags), "World.setSpawnFlags");
+        int flags = (allowMonsters ? SoulWorlds.spawn_flag.MONSTERS : 0)
+                | (allowAnimals ? SoulWorlds.spawn_flag.ANIMALS : 0);
+        Ctx.check(SoulWorlds.set_spawn_flags(Ctx.current(), Api.world(self().id), flags), "World.setSpawnFlags");
     }
 
     @Override
     default boolean hasBonusChest() {
-        return worldInt(out -> HybridWorlds.bonus_chest(Ctx.current(), Api.world(self().id), out), "World.hasBonusChest")
+        return worldInt(out -> SoulWorlds.bonus_chest(Ctx.current(), Api.world(self().id), out), "World.hasBonusChest")
                 != 0;
     }
 
@@ -657,13 +697,13 @@ interface VWorldGaps extends World {
         VEntityKinds.notNull(gameEvent, "GameEvent");
         VEntityKinds.notNull(position, "Position");
         var s = Native.scratch();
-        MemorySegment pos = s.alloc(HybridCore.Vec3.SIZE);
-        pos.set(JAVA_DOUBLE, HybridCore.Vec3.x, position.getX());
-        pos.set(JAVA_DOUBLE, HybridCore.Vec3.y, position.getY());
-        pos.set(JAVA_DOUBLE, HybridCore.Vec3.z, position.getZ());
+        MemorySegment pos = s.alloc(SoulCore.Vec3.SIZE);
+        pos.set(JAVA_DOUBLE, SoulCore.Vec3.x, position.getX());
+        pos.set(JAVA_DOUBLE, SoulCore.Vec3.y, position.getY());
+        pos.set(JAVA_DOUBLE, SoulCore.Vec3.z, position.getZ());
         MemorySegment source = s.uuid(sourceEntity == null ? new UUID(0, 0) : sourceEntity.getUniqueId());
         Ctx.check(
-                HybridWorlds.game_event(
+                SoulWorlds.game_event(
                         Ctx.current(),
                         Api.world(self().id),
                         Api.key(gameEvent.getKey().toString()),
@@ -677,25 +717,25 @@ interface VWorldGaps extends World {
     /** {@code /locate structure} of an id or {@code #tag}; null when there is none in reach. */
     private StructureResult locate(Location origin, String structure, int radius, boolean findUnexplored) {
         var s = Native.scratch();
-        MemorySegment from = s.alloc(HybridCore.BlockPos.SIZE);
-        from.set(JAVA_INT, HybridCore.BlockPos.x, origin.getBlockX());
-        from.set(JAVA_INT, HybridCore.BlockPos.y, origin.getBlockY());
-        from.set(JAVA_INT, HybridCore.BlockPos.z, origin.getBlockZ());
-        MemorySegment out = s.alloc(HybridWorlds.StructureHit.SIZE);
-        out.set(JAVA_INT, HybridWorlds.StructureHit.size, (int) HybridWorlds.StructureHit.SIZE);
-        int status = HybridWorlds.locate_structure(
+        MemorySegment from = s.alloc(SoulCore.BlockPos.SIZE);
+        from.set(JAVA_INT, SoulCore.BlockPos.x, origin.getBlockX());
+        from.set(JAVA_INT, SoulCore.BlockPos.y, origin.getBlockY());
+        from.set(JAVA_INT, SoulCore.BlockPos.z, origin.getBlockZ());
+        MemorySegment out = s.alloc(SoulWorlds.StructureHit.SIZE);
+        out.set(JAVA_INT, SoulWorlds.StructureHit.size, (int) SoulWorlds.StructureHit.SIZE);
+        int status = SoulWorlds.locate_structure(
                 Ctx.current(), Api.world(self().id), from, s.str(structure), radius, findUnexplored ? 1 : 0, out);
-        if (status == HybridCore.status.NOT_FOUND) {
+        if (status == SoulCore.status.NOT_FOUND) {
             return null;
         }
         Ctx.check(status, "World.locateNearestStructure");
-        long p = HybridWorlds.StructureHit.pos;
+        long p = SoulWorlds.StructureHit.pos;
         Location at = new Location(
                 this,
-                out.get(JAVA_INT, p + HybridCore.BlockPos.x),
-                out.get(JAVA_INT, p + HybridCore.BlockPos.y),
-                out.get(JAVA_INT, p + HybridCore.BlockPos.z));
-        String key = Api.keyName(out.get(JAVA_INT, HybridWorlds.StructureHit.structure));
+                out.get(JAVA_INT, p + SoulCore.BlockPos.x),
+                out.get(JAVA_INT, p + SoulCore.BlockPos.y),
+                out.get(JAVA_INT, p + SoulCore.BlockPos.z));
+        String key = Api.keyName(out.get(JAVA_INT, SoulWorlds.StructureHit.structure));
         org.bukkit.generator.structure.Structure found =
                 key == null ? null : org.bukkit.Registry.STRUCTURE.get(org.bukkit.NamespacedKey.fromString(key));
         return new StructureResult(found, at);
@@ -728,30 +768,30 @@ interface VWorldGaps extends World {
             return null;
         }
         var s = Native.scratch();
-        MemorySegment search = s.alloc(HybridWorlds.BiomeSearch.SIZE);
+        MemorySegment search = s.alloc(SoulWorlds.BiomeSearch.SIZE);
         search.fill((byte) 0);
-        search.set(JAVA_INT, HybridWorlds.BiomeSearch.size, (int) HybridWorlds.BiomeSearch.SIZE);
-        search.set(JAVA_INT, HybridWorlds.BiomeSearch.from + HybridCore.BlockPos.x, origin.getBlockX());
-        search.set(JAVA_INT, HybridWorlds.BiomeSearch.from + HybridCore.BlockPos.y, origin.getBlockY());
-        search.set(JAVA_INT, HybridWorlds.BiomeSearch.from + HybridCore.BlockPos.z, origin.getBlockZ());
-        MemorySegment.copy(s.str(ids.toString()), 0, search, HybridWorlds.BiomeSearch.biomes, HybridCore.Str.SIZE);
-        search.set(JAVA_INT, HybridWorlds.BiomeSearch.radius, radius);
-        search.set(JAVA_INT, HybridWorlds.BiomeSearch.horizontal_step, horizontalInterval);
-        search.set(JAVA_INT, HybridWorlds.BiomeSearch.vertical_step, verticalInterval);
-        MemorySegment out = s.alloc(HybridWorlds.BiomeHit.SIZE);
-        out.set(JAVA_INT, HybridWorlds.BiomeHit.size, (int) HybridWorlds.BiomeHit.SIZE);
-        int status = HybridWorlds.locate_biome(Ctx.current(), Api.world(self().id), search, out);
-        if (status == HybridCore.status.NOT_FOUND) {
+        search.set(JAVA_INT, SoulWorlds.BiomeSearch.size, (int) SoulWorlds.BiomeSearch.SIZE);
+        search.set(JAVA_INT, SoulWorlds.BiomeSearch.from + SoulCore.BlockPos.x, origin.getBlockX());
+        search.set(JAVA_INT, SoulWorlds.BiomeSearch.from + SoulCore.BlockPos.y, origin.getBlockY());
+        search.set(JAVA_INT, SoulWorlds.BiomeSearch.from + SoulCore.BlockPos.z, origin.getBlockZ());
+        MemorySegment.copy(s.str(ids.toString()), 0, search, SoulWorlds.BiomeSearch.biomes, SoulCore.Str.SIZE);
+        search.set(JAVA_INT, SoulWorlds.BiomeSearch.radius, radius);
+        search.set(JAVA_INT, SoulWorlds.BiomeSearch.horizontal_step, horizontalInterval);
+        search.set(JAVA_INT, SoulWorlds.BiomeSearch.vertical_step, verticalInterval);
+        MemorySegment out = s.alloc(SoulWorlds.BiomeHit.SIZE);
+        out.set(JAVA_INT, SoulWorlds.BiomeHit.size, (int) SoulWorlds.BiomeHit.SIZE);
+        int status = SoulWorlds.locate_biome(Ctx.current(), Api.world(self().id), search, out);
+        if (status == SoulCore.status.NOT_FOUND) {
             return null;
         }
         Ctx.check(status, "World.locateNearestBiome");
-        long p = HybridWorlds.BiomeHit.pos;
+        long p = SoulWorlds.BiomeHit.pos;
         Location at = new Location(
                 this,
-                out.get(JAVA_INT, p + HybridCore.BlockPos.x),
-                out.get(JAVA_INT, p + HybridCore.BlockPos.y),
-                out.get(JAVA_INT, p + HybridCore.BlockPos.z));
-        String key = Api.keyName(out.get(JAVA_INT, HybridWorlds.BiomeHit.biome));
+                out.get(JAVA_INT, p + SoulCore.BlockPos.x),
+                out.get(JAVA_INT, p + SoulCore.BlockPos.y),
+                out.get(JAVA_INT, p + SoulCore.BlockPos.z));
+        String key = Api.keyName(out.get(JAVA_INT, SoulWorlds.BiomeHit.biome));
         org.bukkit.block.Biome found =
                 key == null ? null : org.bukkit.Registry.BIOME.get(org.bukkit.NamespacedKey.fromString(key));
         return found == null ? null : new BiomeHit(found, at);
@@ -840,26 +880,26 @@ interface VWorldGaps extends World {
         NativeAccess.requireChunk(this, x, z);
         List<org.bukkit.generator.structure.GeneratedStructure> out = new ArrayList<>();
         int status =
-                Native.forEach(sink -> HybridChunks.structures(Ctx.current(), Api.world(self().id), x, z, sink), item -> {
-                    MemorySegment r = item.reinterpret(HybridChunks.StructureRef.SIZE);
-                    String key = Api.keyName(r.get(JAVA_INT, HybridChunks.StructureRef.structure));
+                Native.forEach(sink -> SoulChunks.structures(Ctx.current(), Api.world(self().id), x, z, sink), item -> {
+                    MemorySegment r = item.reinterpret(SoulChunks.StructureRef.SIZE);
+                    String key = Api.keyName(r.get(JAVA_INT, SoulChunks.StructureRef.structure));
                     org.bukkit.generator.structure.Structure st = key == null
                             ? null
                             : org.bukkit.Registry.STRUCTURE.get(org.bukkit.NamespacedKey.fromString(key));
                     if (st == null) {
                         out.add(null);
                     } else {
-                        long min = HybridChunks.StructureRef.min;
-                        long max = HybridChunks.StructureRef.max;
+                        long min = SoulChunks.StructureRef.min;
+                        long max = SoulChunks.StructureRef.max;
                         out.add(new Generated(
                                 st,
                                 new org.bukkit.util.BoundingBox(
-                                        r.get(JAVA_INT, min + HybridCore.BlockPos.x),
-                                        r.get(JAVA_INT, min + HybridCore.BlockPos.y),
-                                        r.get(JAVA_INT, min + HybridCore.BlockPos.z),
-                                        r.get(JAVA_INT, max + HybridCore.BlockPos.x) + 1,
-                                        r.get(JAVA_INT, max + HybridCore.BlockPos.y) + 1,
-                                        r.get(JAVA_INT, max + HybridCore.BlockPos.z) + 1)));
+                                        r.get(JAVA_INT, min + SoulCore.BlockPos.x),
+                                        r.get(JAVA_INT, min + SoulCore.BlockPos.y),
+                                        r.get(JAVA_INT, min + SoulCore.BlockPos.z),
+                                        r.get(JAVA_INT, max + SoulCore.BlockPos.x) + 1,
+                                        r.get(JAVA_INT, max + SoulCore.BlockPos.y) + 1,
+                                        r.get(JAVA_INT, max + SoulCore.BlockPos.z) + 1)));
                     }
                 });
         Ctx.check(status, "World.getStructures");
@@ -906,17 +946,15 @@ interface VWorldGaps extends World {
 
     /** The loaded (full) chunks, as {@code chunks.loaded} packs them. */
     default long[] loadedChunkKeys() {
-        List<Long> keys = new ArrayList<>();
+        long[][] keys = {new long[256]};
+        int[] n = {0};
         Ctx.check(
-                Native.forEach(
-                        sink -> HybridChunks.loaded(Ctx.current(), Api.world(self().id), sink),
-                        item -> keys.add(item.reinterpret(8).get(JAVA_LONG, 0))),
+                Native.forEach(sink -> SoulChunks.loaded(Ctx.current(), Api.world(self().id), sink), item -> {
+                    if (n[0] == keys[0].length) keys[0] = java.util.Arrays.copyOf(keys[0], n[0] * 2);
+                    keys[0][n[0]++] = item.get(JAVA_LONG, 0);
+                }),
                 "World.getLoadedChunks");
-        long[] out = new long[keys.size()];
-        for (int i = 0; i < out.length; i++) {
-            out[i] = keys.get(i);
-        }
-        return out;
+        return java.util.Arrays.copyOf(keys[0], n[0]);
     }
 
     @Override

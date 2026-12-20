@@ -23,8 +23,8 @@ import org.bukkit.event.vehicle.VehicleEntityCollisionEvent;
 import org.bukkit.event.vehicle.VehicleMoveEvent;
 import org.bukkit.event.vehicle.VehicleUpdateEvent;
 import org.bukkit.util.Vector;
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridEvents;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEvents;
 
 /**
  * Native vehicle events → Bukkit events: boats and minecarts placed, damaged, destroyed, moving,
@@ -37,26 +37,26 @@ final class VehicleEvents {
     static void kinds(Map<Class<? extends Event>, Integer> m) {
         // Paper fires it from addFreshEntity instead of the spawn event, for every way a boat or
         // minecart enters the world (item, dispenser, /summon, structure, plugin): the spawn event.
-        m.put(VehicleCreateEvent.class, HybridEvents.event.ENTITY_SPAWN);
-        m.put(VehicleDamageEvent.class, HybridEvents.event.VEHICLE_DAMAGE);
-        m.put(VehicleDestroyEvent.class, HybridEvents.event.VEHICLE_DESTROY);
-        m.put(VehicleMoveEvent.class, HybridEvents.event.VEHICLE_MOVE);
-        m.put(VehicleUpdateEvent.class, HybridEvents.event.VEHICLE_UPDATE);
-        m.put(VehicleBlockCollisionEvent.class, HybridEvents.event.VEHICLE_BLOCK_COLLISION);
-        m.put(VehicleEntityCollisionEvent.class, HybridEvents.event.VEHICLE_ENTITY_COLLISION);
+        m.put(VehicleCreateEvent.class, SoulEvents.event.ENTITY_SPAWN);
+        m.put(VehicleDamageEvent.class, SoulEvents.event.VEHICLE_DAMAGE);
+        m.put(VehicleDestroyEvent.class, SoulEvents.event.VEHICLE_DESTROY);
+        m.put(VehicleMoveEvent.class, SoulEvents.event.VEHICLE_MOVE);
+        m.put(VehicleUpdateEvent.class, SoulEvents.event.VEHICLE_UPDATE);
+        m.put(VehicleBlockCollisionEvent.class, SoulEvents.event.VEHICLE_BLOCK_COLLISION);
+        m.put(VehicleEntityCollisionEvent.class, SoulEvents.event.VEHICLE_ENTITY_COLLISION);
         // Its handler list is the two collision events' (EventStates.implied adds the block one).
-        m.put(VehicleCollisionEvent.class, HybridEvents.event.VEHICLE_ENTITY_COLLISION);
+        m.put(VehicleCollisionEvent.class, SoulEvents.event.VEHICLE_ENTITY_COLLISION);
     }
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case HybridEvents.event.VEHICLE_DAMAGE, HybridEvents.event.VEHICLE_DESTROY ->
-                damage(kind, h.reinterpret(HybridEvents.VehicleDamageEvent.SIZE));
-            case HybridEvents.event.VEHICLE_MOVE -> move(h.reinterpret(HybridEvents.VehicleMoveEvent.SIZE));
-            case HybridEvents.event.VEHICLE_UPDATE -> update(h.reinterpret(HybridEvents.VehicleEvent.SIZE));
-            case HybridEvents.event.VEHICLE_BLOCK_COLLISION -> block(h.reinterpret(HybridEvents.VehicleBlockEvent.SIZE));
-            case HybridEvents.event.VEHICLE_ENTITY_COLLISION ->
-                collide(h.reinterpret(HybridEvents.VehicleCollisionEvent.SIZE));
+            case SoulEvents.event.VEHICLE_DAMAGE, SoulEvents.event.VEHICLE_DESTROY ->
+                damage(kind, h.reinterpret(SoulEvents.VehicleDamageEvent.SIZE));
+            case SoulEvents.event.VEHICLE_MOVE -> move(h.reinterpret(SoulEvents.VehicleMoveEvent.SIZE));
+            case SoulEvents.event.VEHICLE_UPDATE -> update(h.reinterpret(SoulEvents.VehicleEvent.SIZE));
+            case SoulEvents.event.VEHICLE_BLOCK_COLLISION -> block(h.reinterpret(SoulEvents.VehicleBlockEvent.SIZE));
+            case SoulEvents.event.VEHICLE_ENTITY_COLLISION ->
+                collide(h.reinterpret(SoulEvents.VehicleCollisionEvent.SIZE));
             default -> null;
         };
     }
@@ -77,46 +77,46 @@ final class VehicleEvents {
     }
 
     private static Events.State damage(int kind, MemorySegment e) {
-        boolean destroy = kind == HybridEvents.event.VEHICLE_DESTROY;
+        boolean destroy = kind == SoulEvents.event.VEHICLE_DESTROY;
         if (!Events.listens(destroy ? VehicleDestroyEvent.class : VehicleDamageEvent.class)) {
             return null;
         }
-        Vehicle v = vehicle(e, HybridEvents.VehicleDamageEvent.vehicle);
+        Vehicle v = vehicle(e, SoulEvents.VehicleDamageEvent.vehicle);
         if (v == null) {
             return null;
         }
-        Entity attacker = EntityEvents.entity(e, HybridEvents.VehicleDamageEvent.attacker);
-        DamageSource source = source(WorldEvents.key(e, HybridEvents.VehicleDamageEvent.damage_type), attacker);
+        Entity attacker = EntityEvents.entity(e, SoulEvents.VehicleDamageEvent.attacker);
+        DamageSource source = source(WorldEvents.key(e, SoulEvents.VehicleDamageEvent.damage_type), attacker);
         if (destroy) {
             return EventStates.Fire.of(e, new VehicleDestroyEvent(v, source, attacker));
         }
-        double amount = e.get(JAVA_DOUBLE, HybridEvents.VehicleDamageEvent.damage);
+        double amount = e.get(JAVA_DOUBLE, SoulEvents.VehicleDamageEvent.damage);
         VehicleDamageEvent event = new VehicleDamageEvent(v, source, attacker, amount);
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_DOUBLE, HybridEvents.VehicleDamageEvent.damage, event.getDamage()));
+                e, event, () -> e.set(JAVA_DOUBLE, SoulEvents.VehicleDamageEvent.damage, event.getDamage()));
     }
 
     private static Events.State move(MemorySegment e) {
         if (!Events.listens(VehicleMoveEvent.class)) {
             return null;
         }
-        Vehicle v = vehicle(e, HybridEvents.VehicleMoveEvent.vehicle);
+        Vehicle v = vehicle(e, SoulEvents.VehicleMoveEvent.vehicle);
         if (v == null) {
             return null;
         }
-        Location to = Events.location(e, HybridEvents.VehicleMoveEvent.to);
+        Location to = Events.location(e, SoulEvents.VehicleMoveEvent.to);
         if (v instanceof VEntity ve) {
             ve.cacheLocation(to);
         }
         return EventStates.Fire.of(
-                e, new VehicleMoveEvent(v, Events.location(e, HybridEvents.VehicleMoveEvent.from), to));
+                e, new VehicleMoveEvent(v, Events.location(e, SoulEvents.VehicleMoveEvent.from), to));
     }
 
     private static Events.State update(MemorySegment e) {
         if (!Events.listens(VehicleUpdateEvent.class)) {
             return null;
         }
-        Vehicle v = vehicle(e, HybridEvents.VehicleEvent.vehicle);
+        Vehicle v = vehicle(e, SoulEvents.VehicleEvent.vehicle);
         return v == null ? null : EventStates.Fire.of(e, new VehicleUpdateEvent(v));
     }
 
@@ -124,19 +124,19 @@ final class VehicleEvents {
         if (!Events.listens(VehicleBlockCollisionEvent.class)) {
             return null;
         }
-        Vehicle v = vehicle(e, HybridEvents.VehicleBlockEvent.vehicle);
+        Vehicle v = vehicle(e, SoulEvents.VehicleBlockEvent.vehicle);
         if (v == null || !(v.getWorld() instanceof VWorld w)) {
             return null;
         }
-        long vel = HybridEvents.VehicleBlockEvent.velocity;
+        long vel = SoulEvents.VehicleBlockEvent.velocity;
         Vector velocity = new Vector(
-                e.get(JAVA_DOUBLE, vel + HybridCore.Vec3.x),
-                e.get(JAVA_DOUBLE, vel + HybridCore.Vec3.y),
-                e.get(JAVA_DOUBLE, vel + HybridCore.Vec3.z));
+                e.get(JAVA_DOUBLE, vel + SoulCore.Vec3.x),
+                e.get(JAVA_DOUBLE, vel + SoulCore.Vec3.y),
+                e.get(JAVA_DOUBLE, vel + SoulCore.Vec3.z));
         return EventStates.Fire.of(
                 e,
                 new VehicleBlockCollisionEvent(
-                        v, WorldEvents.block(w, WorldEvents.pos(e, HybridEvents.VehicleBlockEvent.pos)), velocity));
+                        v, WorldEvents.block(w, WorldEvents.pos(e, SoulEvents.VehicleBlockEvent.pos)), velocity));
     }
 
     /** Cancelling it stops both; the pick-up and the push can each be cancelled alone. */
@@ -144,25 +144,25 @@ final class VehicleEvents {
         if (!Events.listens(VehicleEntityCollisionEvent.class)) {
             return null;
         }
-        Vehicle v = vehicle(e, HybridEvents.VehicleCollisionEvent.vehicle);
-        Entity other = EntityEvents.entity(e, HybridEvents.VehicleCollisionEvent.entity);
+        Vehicle v = vehicle(e, SoulEvents.VehicleCollisionEvent.vehicle);
+        Entity other = EntityEvents.entity(e, SoulEvents.VehicleCollisionEvent.entity);
         if (v == null || other == null) {
             return null;
         }
-        int flags = e.get(JAVA_INT, HybridEvents.VehicleCollisionEvent.flags);
+        int flags = e.get(JAVA_INT, SoulEvents.VehicleCollisionEvent.flags);
         VehicleEntityCollisionEvent event = new VehicleEntityCollisionEvent(v, other);
-        event.setPickupCancelled((flags & HybridEvents.vehicle_collision.NO_PICKUP) != 0);
-        event.setCollisionCancelled((flags & HybridEvents.vehicle_collision.NO_COLLISION) != 0);
+        event.setPickupCancelled((flags & SoulEvents.vehicle_collision.NO_PICKUP) != 0);
+        event.setCollisionCancelled((flags & SoulEvents.vehicle_collision.NO_COLLISION) != 0);
         return EventStates.Fire.of(e, event, () -> {
-            int now = e.get(JAVA_INT, HybridEvents.VehicleCollisionEvent.flags)
-                    & ~(HybridEvents.vehicle_collision.NO_PICKUP | HybridEvents.vehicle_collision.NO_COLLISION);
+            int now = e.get(JAVA_INT, SoulEvents.VehicleCollisionEvent.flags)
+                    & ~(SoulEvents.vehicle_collision.NO_PICKUP | SoulEvents.vehicle_collision.NO_COLLISION);
             if (event.isPickupCancelled()) {
-                now |= HybridEvents.vehicle_collision.NO_PICKUP;
+                now |= SoulEvents.vehicle_collision.NO_PICKUP;
             }
             if (event.isCollisionCancelled()) {
-                now |= HybridEvents.vehicle_collision.NO_COLLISION;
+                now |= SoulEvents.vehicle_collision.NO_COLLISION;
             }
-            e.set(JAVA_INT, HybridEvents.VehicleCollisionEvent.flags, now);
+            e.set(JAVA_INT, SoulEvents.VehicleCollisionEvent.flags, now);
         });
     }
 }

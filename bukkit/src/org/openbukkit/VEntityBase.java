@@ -29,14 +29,12 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     protected VWorld world;
     protected final UUID uuid;
     // The position of the last successful getLocation (one call into the layer at a time).
-    // Protected: subclasses in org.openbukkit reach them through a CraftBukkit superclass
-    // in another package, so package-private members are not inherited.
-    protected World lastWorld;
-    protected double lastX;
-    protected double lastY;
-    protected double lastZ;
-    protected float lastYaw;
-    protected float lastPitch;
+    World lastWorld;
+    double lastX;
+    double lastY;
+    double lastZ;
+    float lastYaw;
+    float lastPitch;
     private long lastEpoch = -1;
     /** The passengers a plugin gave this entity after it removed it, as Paper's removed vehicle takes them. */
     volatile List<Entity> removedRiders;
@@ -179,6 +177,12 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         return e;
     }
 
+    /** Where the layer last saw the entity, null when never. */
+    Location lastSeen() {
+        World w = lastWorld;
+        return w == null ? null : new Location(w, lastX, lastY, lastZ, lastYaw, lastPitch);
+    }
+
     /** Remembers where the entity is (from an event): reads the server cannot answer use it. */
     public void cacheLocation(Location at) {
         if (at == null || at.getWorld() == null) {
@@ -191,30 +195,6 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         lastZ = at.getZ();
         lastYaw = at.getYaw();
         lastPitch = at.getPitch();
-    }
-
-    /** Set for an entity built from a spawn packet: reads answer from the packet, never the server. */
-    private volatile boolean pinnedLocation;
-
-    /**
-     * Remembers the position and network id a spawn packet carried. Told apart from
-     * {@link #cacheLocation}: this wrapper is not the world's entity, so every thread,
-     * including the network thread that fires its events, reads the packet's position.
-     */
-    void pinLocation(int id, Location at) {
-        if (at == null || at.getWorld() == null) {
-            return;
-        }
-        if (id != 0) {
-            networkId = id;
-        }
-        lastWorld = at.getWorld();
-        lastX = at.getX();
-        lastY = at.getY();
-        lastZ = at.getZ();
-        lastYaw = at.getYaw();
-        lastPitch = at.getPitch();
-        pinnedLocation = true;
     }
 
     private static final java.util.Map<Integer, EntityType> BY_KIND = new java.util.concurrent.ConcurrentHashMap<>();
@@ -271,7 +251,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     public int getEntityId() {
         if (networkId == 0) {
             // The id stays the entity's for its life.
-            double id = prop(HybridEntities.prop.NETWORK_ID, 0);
+            double id = prop(SoulEntities.prop.NETWORK_ID, 0);
             if (id > 0) {
                 networkId = (int) id;
             } else {
@@ -283,6 +263,18 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
 
     /** The network id once read; 0 before. */
     private volatile int networkId;
+
+    /**
+     * A spawn packet sent to a player named this entity, read in the layer's callback on the
+     * network thread: its network id, and where it was as the server sent it ({@link #remember}),
+     * so the listeners of the spawn read them without the world.
+     */
+    final void spawnSent(int id, World w, double x, double y, double z, float yaw, float pitch) {
+        if (id > 0 && networkId == 0) {
+            networkId = id;
+        }
+        remember(w, x, y, z, yaw, pitch);
+    }
 
     // ----- Metadata (Metadatable): kept per entity UUID for the server's lifetime, as Bukkit's
     // entity metadata store does.
@@ -352,9 +344,9 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         if (into == null) {
             return null;
         }
-        if (this instanceof VPlayer p && (p.isSessionInactive() || (!p.isOnline() && p.everJoined))) {
-            World w = lastWorld != null ? lastWorld : world;
-            into.setWorld(w);
+        if (this instanceof VPlayerProps p && p.ended() && lastWorld != null) {
+            // where the player was when its session ended, as Paper's player object keeps it
+            into.setWorld(lastWorld);
             into.set(lastX, lastY, lastZ);
             into.setYaw(lastYaw);
             into.setPitch(lastPitch);
@@ -373,11 +365,10 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             }
         }
         boolean mine = Ctx.mine();
-        if (pinnedLocation
-                || lastWorld != null
-                        && (mine && (lastEpoch == Native.epoch || awaitsSpawn())
-                                || VWorldGaps.Unspawned.isUnspawned(this)
-                                || this instanceof VEntity v && v.removedData != null)) {
+        if (lastWorld != null
+                && (mine && (lastEpoch == Native.epoch || awaitsSpawn())
+                        || VWorldGaps.Unspawned.isUnspawned(this)
+                        || this instanceof VEntity v && v.removedData != null)) {
             // Nothing could have moved it since the last read (same read epoch).
             into.setWorld(lastWorld);
             into.set(lastX, lastY, lastZ);
@@ -385,59 +376,20 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             into.setPitch(lastPitch);
             return into;
         }
-        if (Ctx.asyncTask()) {
-            if (this instanceof VPlayer p) {
-                VPlayerProps.SnapshotCache snap = p.readLiveSnapshot();
-                if (snap != null) {
-                    VWorld w = Layer.server.world(snap.worldIndex());
-                    if (w != null) {
-                        into.setWorld(w);
-                        into.set(snap.x(), snap.y(), snap.z());
-                        into.setYaw(snap.yaw());
-                        into.setPitch(snap.pitch());
-                        return into;
-                    }
-                }
-                if (p.isSessionInactive()) {
-                    World w = lastWorld != null ? lastWorld : world;
-                    into.setWorld(w);
-                    into.set(lastX, lastY, lastZ);
-                    into.setYaw(lastYaw);
-                    into.setPitch(lastPitch);
-                    return into;
-                }
-                return Layer.server.scheduler.onWorldAndWait(worldId(), () -> getLocation(into));
-            }
-            return onOwner(() -> getLocation(into));
-        }
-        if (!mine && this instanceof VPlayer p) {
-            // The server's own threads (the network thread firing packet events) cannot wait
-            // for the world's owner; the player's global snapshot answers without a native call.
-            VPlayerProps.SnapshotCache snap = p.readLiveSnapshot();
-            if (snap != null) {
-                VWorld w = Layer.server.world(snap.worldIndex());
-                if (w != null) {
-                    into.setWorld(w);
-                    into.set(snap.x(), snap.y(), snap.z());
-                    into.setYaw(snap.yaw());
-                    into.setPitch(snap.pitch());
-                    return into;
-                }
-            }
-        }
+        if (Ctx.asyncTask()) return onOwner(() -> getLocation(into));
         var s = Native.scratch();
-        MemorySegment out = s.alloc(HybridCore.Location.SIZE);
-        int status = HybridEntities.location(Ctx.current(), s.uuid(uuid), out);
+        MemorySegment out = s.alloc(SoulCore.Location.SIZE);
+        int status = SoulEntities.location(Ctx.current(), s.uuid(uuid), out);
         Ctx.check(status, "Entity.getLocation");
-        VWorld w = Layer.server.world(EntityApi.worldIndex(out, HybridCore.Location.world));
+        VWorld w = Layer.server.world(EntityApi.worldIndex(out, SoulCore.Location.world));
         if (w == null) throw new IllegalStateException("Entity world is unavailable");
         into.setWorld(w);
         into.set(
-                out.get(JAVA_DOUBLE, HybridCore.Location.pos + HybridCore.Vec3.x),
-                out.get(JAVA_DOUBLE, HybridCore.Location.pos + HybridCore.Vec3.y),
-                out.get(JAVA_DOUBLE, HybridCore.Location.pos + HybridCore.Vec3.z));
-        into.setYaw(out.get(JAVA_FLOAT, HybridCore.Location.yaw));
-        into.setPitch(out.get(JAVA_FLOAT, HybridCore.Location.pitch));
+                out.get(JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.x),
+                out.get(JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.y),
+                out.get(JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.z));
+        into.setYaw(out.get(JAVA_FLOAT, SoulCore.Location.yaw));
+        into.setPitch(out.get(JAVA_FLOAT, SoulCore.Location.pitch));
         if (mine) {
             remember(into.getWorld(), into.getX(), into.getY(), into.getZ(), into.getYaw(), into.getPitch());
         }
@@ -450,7 +402,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
      * change a world, or the end of the callback). Only the thread of the layer's callback calls
      * this: threads outside its lock must not write the cache it relies on.
      */
-    protected final void remember(World w, double x, double y, double z, float yaw, float pitch) {
+    final void remember(World w, double x, double y, double z, float yaw, float pitch) {
         if (w instanceof VWorld current) world = current;
         lastWorld = w;
         lastX = x;
@@ -459,6 +411,14 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         lastYaw = yaw;
         lastPitch = pitch;
         lastEpoch = Native.epoch;
+    }
+
+    /**
+     * The position remembered since read epoch {@code since} still holds: only calls that read
+     * (and no plugin code) ran since then.
+     */
+    final void stillHolds(long since) {
+        if (lastEpoch >= since) lastEpoch = Native.epoch;
     }
 
     @Override
@@ -471,7 +431,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        Ctx.check(HybridEntities.kind(Ctx.current(), s.uuid(uuid), out), "Entity.getType");
+        Ctx.check(SoulEntities.kind(Ctx.current(), s.uuid(uuid), out), "Entity.getType");
         String name = Api.keyName(out.get(JAVA_INT, 0));
         NamespacedKey key = name == null ? null : NamespacedKey.fromString(name);
         for (EntityType t : EntityType.values()) {
@@ -487,9 +447,6 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     @Override
     public List<Entity> getPassengers() {
         checkSession();
-        if (this instanceof VPlayer p && (p.isSessionInactive() || (!p.isOnline() && p.everJoined))) {
-            return List.of();
-        }
         if (Ctx.asyncTask()) return onOwner(this::getPassengers);
         if (VWorldGaps.Unspawned.isUnspawned(this)) return List.of();
         List<Entity> riders = removedRiders;
@@ -498,10 +455,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         }
         var s = Native.scratch();
         int[] status = new int[1];
-        List<UUID> ids = EntityApi.uuids(sink -> HybridEntities.passengers(Ctx.current(), s.uuid(uuid), sink), status);
-        if (status[0] == HybridCore.status.NOT_FOUND && this instanceof VPlayer p && p.everJoined) {
-            return List.of();
-        }
+        List<UUID> ids = EntityApi.uuids(sink -> SoulEntities.passengers(Ctx.current(), s.uuid(uuid), sink), status);
         Ctx.check(status[0], "Entity.getPassengers");
         List<Entity> result = new ArrayList<>(ids.size());
         for (UUID id : ids) {
@@ -515,17 +469,11 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     @Override
     public java.util.Set<org.bukkit.entity.Player> getTrackedBy() {
         checkSession();
-        if (this instanceof VPlayer p && (p.isSessionInactive() || (!p.isOnline() && p.everJoined))) {
-            return java.util.Set.of();
-        }
         if (VWorldGaps.Unspawned.isUnspawned(this) || removedRiders != null) return java.util.Set.of();
         if (Ctx.asyncTask()) return onOwner(this::getTrackedBy);
         var s = Native.scratch();
         int[] status = new int[1];
-        List<UUID> ids = EntityApi.uuids(sink -> HybridEntities.viewers(Ctx.current(), s.uuid(uuid), sink), status);
-        if (status[0] == HybridCore.status.NOT_FOUND && this instanceof VPlayer p && p.everJoined) {
-            return java.util.Set.of();
-        }
+        List<UUID> ids = EntityApi.uuids(sink -> SoulEntities.viewers(Ctx.current(), s.uuid(uuid), sink), status);
         Ctx.check(status[0], "Entity.getTrackedBy");
         java.util.Set<org.bukkit.entity.Player> result = new java.util.HashSet<>();
         for (UUID id : ids) {
@@ -550,9 +498,6 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
                 || this instanceof VEntity v && v.removedData != null) {
             return false;
         }
-        if (pinnedLocation) {
-            return true;
-        }
         if (Ctx.asyncTask()) {
             return onOwner(this::isValid);
         }
@@ -563,20 +508,20 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             return true;
         }
         var s = Native.scratch();
-        MemorySegment out = s.alloc(HybridCore.Location.SIZE);
-        int status = HybridEntities.location(Ctx.current(), s.uuid(uuid), out);
-        if (status == HybridCore.status.OK && mine) {
-            VWorld w = Layer.server.world(EntityApi.worldIndex(out, HybridCore.Location.world));
+        MemorySegment out = s.alloc(SoulCore.Location.SIZE);
+        int status = SoulEntities.location(Ctx.current(), s.uuid(uuid), out);
+        if (status == SoulCore.status.OK && mine) {
+            VWorld w = Layer.server.world(EntityApi.worldIndex(out, SoulCore.Location.world));
             if (w == null) throw new IllegalStateException("Entity world is unavailable");
             remember(
                     w,
-                    out.get(JAVA_DOUBLE, HybridCore.Location.pos + HybridCore.Vec3.x),
-                    out.get(JAVA_DOUBLE, HybridCore.Location.pos + HybridCore.Vec3.y),
-                    out.get(JAVA_DOUBLE, HybridCore.Location.pos + HybridCore.Vec3.z),
-                    out.get(JAVA_FLOAT, HybridCore.Location.yaw),
-                    out.get(JAVA_FLOAT, HybridCore.Location.pitch));
+                    out.get(JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.x),
+                    out.get(JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.y),
+                    out.get(JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.z),
+                    out.get(JAVA_FLOAT, SoulCore.Location.yaw),
+                    out.get(JAVA_FLOAT, SoulCore.Location.pitch));
         }
-        if (status == HybridCore.status.NOT_FOUND) return false;
+        if (status == SoulCore.status.NOT_FOUND) return false;
         Ctx.check(status, "Entity.isValid");
         return true;
     }
@@ -601,42 +546,25 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     }
 
     protected double prop(int prop, double fallback) {
+        if (this instanceof VPlayerProps p) {
+            Double last = p.finalProp(prop);
+            if (last != null) return last;
+        }
         if (this instanceof VEntity v && v.removedData != null) return kept(prop, fallback);
         var state = VWorldGaps.Unspawned.state(this);
         if (state != null) return state.property(prop, fallback);
-        if (this instanceof VPlayer p) {
-            if (p.isSessionInactive() || (!p.isOnline() && p.everJoined)) {
-                Double q = p.quitProps.get(prop);
-                return q != null ? q : fallback;
-            }
-            if (!Ctx.mine()) {
-                VPlayerProps.SnapshotCache snap = p.readLiveSnapshot();
-                if (snap != null) {
-                    Double v = snap.propValue(prop);
-                    if (v != null) {
-                        return v;
-                    }
-                }
-            }
-        }
         if (Ctx.asyncTask()) return onOwner(() -> prop(prop, fallback));
         if (!Ctx.mine()) {
             // Native off-world threads (e.g. hybrid-net packet listeners like GrimAC/PacketEvents)
-            // cannot hold a world callback context or block on onWorldAndWait; return the last
-            // cached property value instead of failing with status 7 (NOT_POSSIBLE_IN_PHASE).
+            // cannot hold a world callback context; return the last cached property value instead
+            // of failing with status 7 (NOT_POSSIBLE_IN_PHASE).
             return kept(prop, fallback);
         }
         checkSession();
         Native.scratch();
         int[] status = new int[1];
         double value = Api.prop(uuid, prop, status);
-        if (status[0] == HybridCore.status.NOT_FOUND
-                && this instanceof VPlayer p
-                && (p.leaving || p.disconnected || p.everJoined)) {
-            Double q = p.quitProps.get(prop);
-            return q != null ? q : fallback;
-        }
-        if (status[0] == HybridCore.status.INVALID_ARGUMENT && localPlayerProperty(prop)) return kept(prop, fallback);
+        if (status[0] == SoulCore.status.INVALID_ARGUMENT && localPlayerProperty(prop)) return kept(prop, fallback);
         Ctx.check(status[0], "Entity property " + prop);
         if (this instanceof VPlayer) {
             keep(prop, value);
@@ -648,13 +576,18 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         return this instanceof VPlayer
                 && (prop == VEntityTraits.JUMPING
                         || prop == VEntityTraits.NO_ACTION_TICKS
-                        || prop == HybridEntities.prop.BODY_YAW);
+                        || prop == SoulEntities.prop.BODY_YAW);
     }
 
     /** The kept value of a property ({@link #keep}), null when none. */
     final Double keptValue(int prop) {
         java.util.Map<Integer, Double> k = kept;
         return k == null ? null : k.get(prop);
+    }
+
+    /** What a plugin set on an entity after it was removed ({@link #keep}), null when nothing: Paper's removed entity keeps its fields. */
+    static Double removedKept(Object e, int prop) {
+        return e instanceof VEntity v && v.removedData != null ? v.keptValue(prop) : null;
     }
 
     /** The server took a value of the property again: the kept one goes. */
@@ -718,12 +651,12 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
 
     @Override
     public float getFallDistance() {
-        return (float) prop(HybridEntities.prop.FALL_DISTANCE, 0);
+        return (float) prop(SoulEntities.prop.FALL_DISTANCE, 0);
     }
 
     @Override
     public void setFallDistance(float distance) {
-        setProp(HybridEntities.prop.FALL_DISTANCE, Math.max(0, distance), "Entity.setFallDistance");
+        setProp(SoulEntities.prop.FALL_DISTANCE, Math.max(0, distance), "Entity.setFallDistance");
     }
 
     /**
@@ -741,7 +674,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
 
     /** The messages of {@link IllegalStateException}s that are the API's answer itself, for a gone entity too (as Paper's). */
     private static final java.util.Set<String> ANSWERS = java.util.Set.of(
-            "Player is not online",
+            "Player session is no longer active",
             "Entity not leashed",
             "Cannot wakeup if not sleeping",
             "Entity not converting",
@@ -818,8 +751,8 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             return true;
         }
         var s = Native.scratch();
-        return HybridEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(HybridCore.Location.SIZE))
-                == HybridCore.status.NOT_FOUND;
+        return SoulEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(SoulCore.Location.SIZE))
+                == SoulCore.status.NOT_FOUND;
     }
 
     /**
@@ -908,7 +841,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         return null;
     }
 
-    // ----- Properties the server reports per entity (HybridEntities.prop)
+    // ----- Properties the server reports per entity (SoulEntities.prop)
 
     static void checkLiveHandle(Entity entity) {
         if (entity instanceof VEntity v) {
@@ -921,23 +854,14 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
 
     final void requirePresent() {
         checkSession();
-        if (this instanceof VPlayer p && (p.isSessionInactive() || (!p.isOnline() && p.everJoined))) {
-            return;
-        }
         var s = Native.scratch();
-        int status = HybridEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(HybridCore.Location.SIZE));
-        if (status == HybridCore.status.NOT_FOUND && this instanceof VPlayer p && p.everJoined) {
-            return;
-        }
-        Ctx.check(status, "Entity presence");
+        Ctx.check(
+                SoulEntities.location(Ctx.current(), s.uuid(uuid), s.alloc(SoulCore.Location.SIZE)), "Entity presence");
     }
 
     final void checkSession() {
-        if (this instanceof VPlayer p) {
-            if (p.disconnected || p.leaving || p.everJoined || p.isValid() || Layer.server.joining(uuid) == p) {
-                return;
-            }
-            throw new IllegalStateException("Player is not online");
+        if (this instanceof VPlayer p && Layer.server.players.get(uuid) != p) {
+            throw new IllegalStateException("Player session is no longer current");
         }
     }
 
@@ -953,17 +877,14 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             throw new UnsupportedOperationException(what + " requires a live entity");
         }
         checkSession();
-        if (this instanceof VPlayer p && (p.isSessionInactive() || (!p.isOnline() && p.everJoined))) {
-            return;
-        }
         int status = Ctx.asyncTask() ? onOwner(call::getAsInt) : call.getAsInt();
-        if (status == HybridCore.status.NOT_FOUND && this instanceof VPlayer p && p.everJoined) {
-            return;
-        }
         Ctx.check(status, what);
     }
 
     protected void setProp(int prop, double value, String what) {
+        if (this instanceof VPlayerProps p && p.keepFinal(prop, value)) {
+            return;
+        }
         if (this instanceof VEntity v && v.removedData != null) {
             keep(prop, value);
             return;
@@ -971,11 +892,6 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         var state = VWorldGaps.Unspawned.state(this);
         if (state != null) {
             state.setProperty(prop, value);
-            return;
-        }
-        if (this instanceof VPlayer p && (p.isSessionInactive() || (!p.isOnline() && p.everJoined))) {
-            p.quitProps.put(prop, value);
-            keep(prop, value);
             return;
         }
         if (Ctx.asyncTask()) {
@@ -988,11 +904,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         checkSession();
         Native.scratch();
         int status = Api.setProp(uuid, prop, value);
-        if (status == HybridCore.status.NOT_FOUND && this instanceof VPlayer p && p.everJoined) {
-            p.quitProps.put(prop, value);
-            return;
-        }
-        if (status == HybridCore.status.INVALID_ARGUMENT && localPlayerProperty(prop)) {
+        if (status == SoulCore.status.INVALID_ARGUMENT && localPlayerProperty(prop)) {
             keep(prop, value);
             return;
         }

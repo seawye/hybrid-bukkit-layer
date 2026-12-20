@@ -8,8 +8,8 @@ import java.util.Map;
 import org.bukkit.permissions.Permission;
 import org.bukkit.permissions.PermissionDefault;
 import org.bukkit.util.permissions.DefaultPermissions;
-import org.openbukkit.abi.HybridCommands;
-import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.SoulCommands;
+import org.openbukkit.abi.SoulCore;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -27,11 +27,11 @@ final class VanillaPermissions {
     static void register() {
         Map<String, PermissionDefault> commands = new LinkedHashMap<>();
         try {
-            Native.forEach(sink -> HybridCommands.server_commands(Native.plugin, sink), rec -> {
-                String node = Native.string(rec.asSlice(HybridCommands.ServerCommand.permission, HybridCore.Str.SIZE));
+            Native.forEach(sink -> SoulCommands.server_commands(Native.plugin, sink), rec -> {
+                String node = Native.string(rec.asSlice(SoulCommands.ServerCommand.permission, SoulCore.Str.SIZE));
                 if (node.startsWith(PREFIX)) {
                     boolean everyone =
-                            rec.get(JAVA_INT, HybridCommands.ServerCommand.level) == 0 && !PAPER_OP.contains(node);
+                            rec.get(JAVA_INT, SoulCommands.ServerCommand.level) == 0 && !PAPER_OP.contains(node);
                     commands.merge(
                             node,
                             everyone ? PermissionDefault.TRUE : PermissionDefault.OP,
@@ -40,7 +40,7 @@ final class VanillaPermissions {
             });
         } catch (UnsupportedOperationException e) {
             Native.log(
-                    HybridCore.log_level.DEBUG, "The server lists no commands: no minecraft.command.<name> permissions");
+                    SoulCore.log_level.DEBUG, "The server lists no commands: no minecraft.command.<name> permissions");
         }
         Permission root = DefaultPermissions.registerPermission(
                 "minecraft", "Gives the user all of Minecraft's commands and utilities", PermissionDefault.OP);

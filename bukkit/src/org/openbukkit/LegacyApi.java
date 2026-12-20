@@ -413,7 +413,7 @@ final class LegacyApi {
         } catch (RuntimeException e) {
             if (warned.putIfAbsent(name, true) == null) {
                 Native.log(
-                        HybridCore.log_level.WARN,
+                        SoulCore.log_level.WARN,
                         plugin + ": class " + name + " could not be adapted to the current API (" + e
                                 + "); it is loaded as it is");
             }

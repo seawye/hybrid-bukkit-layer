@@ -60,7 +60,7 @@ final class PluginAdmin {
     private static final StructLayout REQUEST = MemoryLayout.structLayout(
             JAVA_INT.withName("size"),
             JAVA_INT.withName("op"),
-            HybridCore.Str.LAYOUT.withName("name"),
+            SoulCore.Str.LAYOUT.withName("name"),
             ADDRESS.withName("sender"));
     private static final long TABLE_SIZE = TABLE.byteOffset(groupElement("size"));
     private static final long TABLE_RUN = TABLE.byteOffset(groupElement("run"));
@@ -80,10 +80,10 @@ final class PluginAdmin {
         table.set(
                 ADDRESS, TABLE_RUN, Native.upcall(PluginAdmin.class, "run", FunctionDescriptor.of(JAVA_INT, ADDRESS)));
         int status =
-                HybridLifecycle.provide_service(Native.plugin, Native.scratch().str(SERVICE), 1, table);
-        if (status != HybridCore.status.OK) {
+                SoulLifecycle.provide_service(Native.plugin, Native.scratch().str(SERVICE), 1, table);
+        if (status != SoulCore.status.OK) {
             Native.log(
-                    HybridCore.log_level.WARN,
+                    SoulCore.log_level.WARN,
                     "The server took no plugin manager (" + status
                             + "): /hybrid plugins cannot act on Java plugins");
         }
@@ -94,19 +94,19 @@ final class PluginAdmin {
         try {
             MemorySegment r = request.reinterpret(REQUEST.byteSize());
             if (Integer.toUnsignedLong(r.get(JAVA_INT, REQUEST_SIZE)) < REQUEST.byteSize()) {
-                return HybridCore.status.INVALID_ARGUMENT;
+                return SoulCore.status.INVALID_ARGUMENT;
             }
             int op = r.get(JAVA_INT, OP);
-            String name = Native.string(r.asSlice(NAME, HybridCore.Str.SIZE)).strip();
+            String name = Native.string(r.asSlice(NAME, SoulCore.Str.SIZE)).strip();
             CommandSender who = Commands.sender(r.get(ADDRESS, SENDER));
             if (who == null) {
-                return HybridCore.status.NOT_FOUND;
+                return SoulCore.status.NOT_FOUND;
             }
             Layer.server.scheduler.onMain(() -> handle(op, name, who));
-            return HybridCore.status.OK;
+            return SoulCore.status.OK;
         } catch (Throwable t) {
-            Native.log(HybridCore.log_level.ERROR, "Plugin manager: " + Native.trace(t));
-            return HybridCore.status.ERROR;
+            Native.log(SoulCore.log_level.ERROR, "Plugin manager: " + Native.trace(t));
+            return SoulCore.status.ERROR;
         }
     }
 
@@ -120,7 +120,7 @@ final class PluginAdmin {
                 default -> tell(who, NamedTextColor.RED, "Unknown plugin operation " + op);
             }
         } catch (Throwable t) {
-            Native.log(HybridCore.log_level.ERROR, "Plugin manager: " + Native.trace(t));
+            Native.log(SoulCore.log_level.ERROR, "Plugin manager: " + Native.trace(t));
             tell(who, NamedTextColor.RED, "That failed: " + t + " (see the server log)");
         } finally {
             Layer.server.pluginManager.reportHosted();
@@ -135,7 +135,7 @@ final class PluginAdmin {
         who.sendMessage(Component.text(text, color));
         if (who instanceof org.bukkit.entity.Player) {
             Native.log(
-                    color == NamedTextColor.RED ? HybridCore.log_level.WARN : HybridCore.log_level.INFO,
+                    color == NamedTextColor.RED ? SoulCore.log_level.WARN : SoulCore.log_level.INFO,
                     "[" + who.getName() + "] " + text);
         }
     }
@@ -403,7 +403,7 @@ final class PluginAdmin {
                 }
             } catch (Throwable t) {
                 Native.log(
-                        HybridCore.log_level.ERROR, "Could not load " + c.file().getName() + ": " + Native.trace(t));
+                        SoulCore.log_level.ERROR, "Could not load " + c.file().getName() + ": " + Native.trace(t));
                 tell(who, NamedTextColor.RED, name + " failed to load (see the server log)");
             }
         }
@@ -460,7 +460,7 @@ final class PluginAdmin {
         try {
             return layer().describe(jar);
         } catch (Exception e) {
-            Native.log(HybridCore.log_level.ERROR, "Could not read " + jar.getName() + ": " + Native.trace(e));
+            Native.log(SoulCore.log_level.ERROR, "Could not read " + jar.getName() + ": " + Native.trace(e));
             return null;
         }
     }
@@ -508,7 +508,7 @@ final class PluginAdmin {
         } catch (java.nio.file.NoSuchFileException e) {
             return out;
         } catch (IOException e) {
-            Native.log(HybridCore.log_level.WARN, "Could not read " + parkedFile() + ": " + e);
+            Native.log(SoulCore.log_level.WARN, "Could not read " + parkedFile() + ": " + e);
         }
         return out;
     }
@@ -529,7 +529,7 @@ final class PluginAdmin {
                 Files.write(parkedFile(), lines, StandardCharsets.UTF_8);
             }
         } catch (IOException e) {
-            Native.log(HybridCore.log_level.WARN, "Could not write " + parkedFile() + ": " + e);
+            Native.log(SoulCore.log_level.WARN, "Could not write " + parkedFile() + ": " + e);
         }
     }
 }

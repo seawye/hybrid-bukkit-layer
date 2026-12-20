@@ -8,7 +8,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
-import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.SoulCore;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -47,7 +47,7 @@ final class ClassCache {
     /** How long the dump waits for an idle server at most. */
     private static final long IDLE_WAIT_MAX_MS = 600_000;
     /** How often a write that waits for memory looks again. */
-    private static final long MEMORY_RETRY_MS = 60_000;
+    private static final long MEMORY_RETRY_MS = 300_000;
     /** The longest the dump process may take. */
     private static final long DUMP_TIMEOUT_S = 300;
     /** The dump process's heap: it needs more than 40 MiB, a larger one saves nothing. */
@@ -58,11 +58,11 @@ final class ClassCache {
      * 19,600 classes, 775 MiB for 17,000), plus the archive file's pages until they reach the
      * disk.
      */
-    private static final long DUMP_BASE_MIB = 32;
+    private static final long DUMP_BASE_MIB = 40;
 
-    private static final long DUMP_PER_CLASS_KIB = 36;
+    private static final long DUMP_PER_CLASS_KIB = 44;
     /** What the server may grow meanwhile. */
-    private static final long MARGIN_MIB = 32;
+    private static final long MARGIN_MIB = 64;
     /** Fewer classes than this are not worth a cache of their own. */
     private static final long MIN_CLASSES = 2_000;
 
@@ -112,7 +112,7 @@ final class ClassCache {
                             if (!told) {
                                 told = true;
                                 Native.log(
-                                        HybridCore.log_level.INFO,
+                                        SoulCore.log_level.INFO,
                                         "The JVM class cache waits for memory: writing all "
                                                 + classes + " classes takes about " + needMib(classes) + " MiB, " + free
                                                 + " MiB are free (" + (limited ? "memory limit" : "available memory")
@@ -415,7 +415,7 @@ final class ClassCache {
             Files.deleteIfExists(log);
             Files.deleteIfExists(archive.resolveSibling("jvm-classes.failed"));
             Native.log(
-                    HybridCore.log_level.INFO,
+                    SoulCore.log_level.INFO,
                     "JVM class cache written (" + (Files.size(archive) >> 20) + " MiB in "
                             + (System.nanoTime() - start) / 1_000_000 + " ms"
                             + (limit < classes
@@ -552,7 +552,7 @@ final class ClassCache {
             Files.deleteIfExists(jar);
         }
         Native.log(
-                HybridCore.log_level.DEBUG,
+                SoulCore.log_level.DEBUG,
                 "JVM class cache: " + written.size() + " of Mojang's classes as NMS mode defines them");
         return out.toString();
     }
@@ -568,7 +568,7 @@ final class ClassCache {
             // then the next start tries again
         }
         Native.log(
-                HybridCore.log_level.WARN,
+                SoulCore.log_level.WARN,
                 "The JVM class cache was not written (" + why
                         + "; tried again when the plugins, the layer or the JVM options change, or after 7 days");
     }

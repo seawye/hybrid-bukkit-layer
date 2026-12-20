@@ -345,6 +345,7 @@ final class VTileKinds {
 
         @Override
         public SignSide getTargetSide(Player player) {
+            VEntityKinds.notNull(player, "player");
             return getSide(getInteractableSideFor(player.getX(), player.getZ()));
         }
 
@@ -364,7 +365,13 @@ final class VTileKinds {
             } else {
                 return Side.FRONT;
             }
-            float angle = (float) Math.toDegrees(Math.atan2(pz - (z + cz), px - (x + cx))) - 90;
+            double dx = px - (x + cx);
+            double dz = pz - (z + cz);
+            if (!Double.isFinite(dx) || !Double.isFinite(dz)) {
+                // Vanilla's Mth.atan2 gives NaN for an infinite distance: the angle test fails
+                return Side.BACK;
+            }
+            float angle = (float) Math.toDegrees(Math.atan2(dz, dx)) - 90;
             float diff = Math.abs(((angle - rot) % 360 + 540) % 360 - 180);
             return diff <= 90 ? Side.FRONT : Side.BACK;
         }
@@ -374,7 +381,7 @@ final class VTileKinds {
         public java.util.UUID getAllowedEditorUniqueId() {
             return isPlaced()
                     ? NativeProps.blockUuid(
-                            this, org.openbukkit.abi.HybridBlocks.block_prop.SIGN_EDITOR, "Sign.getAllowedEditorUniqueId")
+                            this, org.openbukkit.abi.SoulBlocks.block_prop.SIGN_EDITOR, "Sign.getAllowedEditorUniqueId")
                     : null;
         }
 
@@ -392,7 +399,7 @@ final class VTileKinds {
             }
             NativeProps.setBlock(
                     this,
-                    org.openbukkit.abi.HybridBlocks.block_prop.SIGN_EDITOR,
+                    org.openbukkit.abi.SoulBlocks.block_prop.SIGN_EDITOR,
                     () -> NativeProps.uuid(uuid),
                     "Sign.setAllowedEditorUniqueId");
         }
@@ -746,7 +753,7 @@ final class VTileKinds {
             if (!isPlaced()) {
                 throw new IllegalStateException("The block state is not placed");
             }
-            VBlockSources.blockCall(world, x, y, z, org.openbukkit.abi.HybridBlocks::stop_jukebox, "Jukebox.stopPlaying");
+            VBlockSources.blockCall(world, x, y, z, org.openbukkit.abi.SoulBlocks::stop_jukebox, "Jukebox.stopPlaying");
         }
 
         @Override
@@ -958,15 +965,15 @@ final class VTileKinds {
                 throw new IllegalArgumentException("Direction must be cartesian, was " + direction);
             }
             var s = org.openbukkit.jvm.Native.scratch();
-            java.lang.foreign.MemorySegment pos = s.alloc(org.openbukkit.abi.HybridCore.BlockPos.SIZE);
-            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridCore.BlockPos.x, x);
-            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridCore.BlockPos.y, y);
-            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridCore.BlockPos.z, z);
+            java.lang.foreign.MemorySegment pos = s.alloc(org.openbukkit.abi.SoulCore.BlockPos.SIZE);
+            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.x, x);
+            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.y, y);
+            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.z, z);
             java.lang.foreign.MemorySegment who =
                     s.uuid(entity == null ? new java.util.UUID(0, 0) : entity.getUniqueId());
             java.lang.foreign.MemorySegment out = s.alloc(4);
             Ctx.check(
-                    org.openbukkit.abi.HybridBlocks.ring_bell(Ctx.current(), Api.world(world.id), pos, who, face, out),
+                    org.openbukkit.abi.SoulBlocks.ring_bell(Ctx.current(), Api.world(world.id), pos, who, face, out),
                     "Bell.ring");
             return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != 0;
         }
@@ -974,12 +981,12 @@ final class VTileKinds {
         /** The bell's state now ({@code BellBlockEntity}, blocks 1.3 {@code bell}). */
         private java.lang.foreign.MemorySegment bellState() {
             var s = org.openbukkit.jvm.Native.scratch();
-            java.lang.foreign.MemorySegment pos = s.alloc(org.openbukkit.abi.HybridCore.BlockPos.SIZE);
-            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridCore.BlockPos.x, x);
-            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridCore.BlockPos.y, y);
-            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridCore.BlockPos.z, z);
-            java.lang.foreign.MemorySegment out = s.alloc(org.openbukkit.abi.HybridBlocks.BellState.SIZE);
-            Ctx.check(org.openbukkit.abi.HybridBlocks.bell(Ctx.current(), Api.world(world.id), pos, out), "Bell");
+            java.lang.foreign.MemorySegment pos = s.alloc(org.openbukkit.abi.SoulCore.BlockPos.SIZE);
+            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.x, x);
+            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.y, y);
+            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.z, z);
+            java.lang.foreign.MemorySegment out = s.alloc(org.openbukkit.abi.SoulBlocks.BellState.SIZE);
+            Ctx.check(org.openbukkit.abi.SoulBlocks.bell(Ctx.current(), Api.world(world.id), pos, out), "Bell");
             return out;
         }
 
@@ -988,14 +995,14 @@ final class VTileKinds {
             return bellState()
                             .get(
                                     java.lang.foreign.ValueLayout.JAVA_INT,
-                                    org.openbukkit.abi.HybridBlocks.BellState.shaking)
+                                    org.openbukkit.abi.SoulBlocks.BellState.shaking)
                     != 0;
         }
 
         @Override
         public int getShakingTicks() {
             return bellState()
-                    .get(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridBlocks.BellState.shaking_ticks);
+                    .get(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulBlocks.BellState.shaking_ticks);
         }
 
         @Override
@@ -1003,7 +1010,7 @@ final class VTileKinds {
             return bellState()
                             .get(
                                     java.lang.foreign.ValueLayout.JAVA_INT,
-                                    org.openbukkit.abi.HybridBlocks.BellState.resonating)
+                                    org.openbukkit.abi.SoulBlocks.BellState.resonating)
                     != 0;
         }
 
@@ -1012,7 +1019,7 @@ final class VTileKinds {
             return bellState()
                     .get(
                             java.lang.foreign.ValueLayout.JAVA_INT,
-                            org.openbukkit.abi.HybridBlocks.BellState.resonating_ticks);
+                            org.openbukkit.abi.SoulBlocks.BellState.resonating_ticks);
         }
     }
 
@@ -1067,10 +1074,10 @@ final class VTileKinds {
         }
 
         private java.lang.foreign.MemorySegment hivePos(org.openbukkit.jvm.Native.Scratch s) {
-            java.lang.foreign.MemorySegment pos = s.alloc(org.openbukkit.abi.HybridCore.BlockPos.SIZE);
-            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridCore.BlockPos.x, x);
-            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridCore.BlockPos.y, y);
-            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridCore.BlockPos.z, z);
+            java.lang.foreign.MemorySegment pos = s.alloc(org.openbukkit.abi.SoulCore.BlockPos.SIZE);
+            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.x, x);
+            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.y, y);
+            pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.z, z);
             return pos;
         }
 
@@ -1079,7 +1086,7 @@ final class VTileKinds {
         public List<org.bukkit.entity.Bee> releaseEntities() {
             List<java.util.UUID> ids = org.openbukkit.jvm.Native.uuids(sink -> {
                 var s = org.openbukkit.jvm.Native.scratchKept();
-                return org.openbukkit.abi.HybridBlocks.release_bees(Ctx.current(), Api.world(world.id), hivePos(s), sink);
+                return org.openbukkit.abi.SoulBlocks.release_bees(Ctx.current(), Api.world(world.id), hivePos(s), sink);
             });
             if (ids == null) {
                 throw new IllegalStateException("Beehive.releaseEntities: not loaded or no beehive");
@@ -1101,7 +1108,7 @@ final class VTileKinds {
             java.lang.foreign.MemorySegment pos = hivePos(s);
             java.lang.foreign.MemorySegment out = s.alloc(4);
             Ctx.check(
-                    org.openbukkit.abi.HybridBlocks.add_bee(
+                    org.openbukkit.abi.SoulBlocks.add_bee(
                             Ctx.current(), Api.world(world.id), pos, s.uuid(entity.getUniqueId()), out),
                     "Beehive.addEntity");
         }

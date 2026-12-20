@@ -43,6 +43,18 @@ public abstract class VPlayer extends VPlayerDisplay
     private Component displayComponent;
     private String listName;
     private final long joined = System.currentTimeMillis();
+    /** Counts the arrivals of players in their worlds ({@link #arrival}). */
+    private static final java.util.concurrent.atomic.AtomicLong ARRIVALS = new java.util.concurrent.atomic.AtomicLong();
+    /**
+     * When the player entered its world (join, respawn, change of world): a world lists its players
+     * in this order, as Paper's (World.getPlayers).
+     */
+    volatile long arrival = ARRIVALS.incrementAndGet();
+
+    /** The player entered its world now. */
+    void arrived() {
+        arrival = ARRIVALS.incrementAndGet();
+    }
 
     @SuppressWarnings("this-escape")
     protected VPlayer(VWorld world, UUID uuid, String name) {
@@ -65,46 +77,22 @@ public abstract class VPlayer extends VPlayerDisplay
     }
 
     private VWorld currentWorld() {
-        if (isSessionInactive() && world != null) {
-            return world;
-        }
-        SnapshotCache snap = readLiveSnapshot();
-        if (snap != null) {
-            VWorld current = Layer.server.world(snap.worldIndex());
-            if (current != null) {
-                world = current;
-                return current;
-            }
-        }
-        int id = EntityApi.worldIndex(info(), HybridPlayers.PlayerInfo.world);
+        int id = EntityApi.worldIndex(info(), SoulPlayers.PlayerInfo.world);
         VWorld current = Layer.server.world(id);
         if (current == null) {
-            if ((disconnected || leaving || everJoined) && world != null) {
-                return world;
-            }
             throw new IllegalStateException("Player has no loaded world");
         }
+        if (current != world) arrived();
         world = current;
         return current;
     }
 
-    /** Captures live world, location, props, address and inventory before marking disconnected. */
-    void captureLastState() {
-        snapshotForQuit();
-        if (address == null && Layer.server.players.get(uuid) == this) {
-            try {
-                getAddress();
-            } catch (RuntimeException ignored) {
-                // keep null if unavailable
-            }
-        }
-        if (getInventory() instanceof VPlayerInventory inv) {
-            inv.captureInventory();
-        }
-    }
-
     @Override
     public org.bukkit.World getWorld() {
+        Location died = diedAt;
+        if (died != null && Ctx.mine()) {
+            return died.getWorld();
+        }
         return currentWorld();
     }
 
@@ -114,7 +102,15 @@ public abstract class VPlayer extends VPlayerDisplay
     @Override
     public com.destroystokyo.paper.profile.PlayerProfile getPlayerProfile() {
         com.destroystokyo.paper.profile.PlayerProfile own = profile;
-        return own != null ? own.clone() : VProfile.create(getUniqueId(), getName());
+        if (own != null) {
+            return own.clone();
+        }
+        // Paper's: the profile the player plays with, its skin included.
+        com.destroystokyo.paper.profile.PlayerProfile current = VProfile.create(getUniqueId(), getName());
+        VProfile.readProperties(
+                current,
+                VScoreboard.read((s, buf) -> SoulPlayers.profile_properties(Native.plugin, s.uuid(uuid), buf)));
+        return current;
     }
 
     /**
@@ -133,20 +129,11 @@ public abstract class VPlayer extends VPlayerDisplay
      */
     public void applyProfile(com.destroystokyo.paper.profile.PlayerProfile profile, boolean refresh) {
         VEntityKinds.notNull(profile, "Profile");
-        com.google.gson.JsonArray properties = new com.google.gson.JsonArray();
-        for (com.destroystokyo.paper.profile.ProfileProperty p : profile.getProperties()) {
-            com.google.gson.JsonObject o = new com.google.gson.JsonObject();
-            o.addProperty("name", p.getName());
-            o.addProperty("value", p.getValue());
-            if (p.getSignature() != null) {
-                o.addProperty("signature", p.getSignature());
-            }
-            properties.add(o);
-        }
+        String properties = VProfile.propertiesJson(profile.getProperties());
         String newName = profile.getName() != null ? profile.getName() : name;
         var s = Native.scratch();
         Ctx.check(
-                HybridPlayers.set_profile(Ctx.current(), s.uuid(uuid), s.str(newName), s.str(properties.toString())),
+                SoulPlayers.set_profile(Ctx.current(), s.uuid(uuid), s.str(newName), s.str(properties)),
                 "Player.setPlayerProfile");
         this.name = newName;
         this.profile = profile.clone();
@@ -163,7 +150,7 @@ public abstract class VPlayer extends VPlayerDisplay
      */
     public void refresh(boolean respawn) {
         request(
-                () -> HybridPlayers.refresh(Ctx.current(), Native.scratch().uuid(uuid), respawn ? 1 : 0),
+                () -> SoulPlayers.refresh(Ctx.current(), Native.scratch().uuid(uuid), respawn ? 1 : 0),
                 "Player.refreshPlayer");
     }
 
@@ -213,16 +200,13 @@ public abstract class VPlayer extends VPlayerDisplay
 
     /** {@code players.set_display_name}: the name the player's chat messages show (null: the name), as Paper's chat type binding. */
     private void sendDisplayName() {
-        if (isSessionInactive() || (!isOnline() && everJoined)) {
-            return;
-        }
         var s = Native.scratch();
         try {
-            HybridPlayers.set_display_name(
+            SoulPlayers.set_display_name(
                     Native.plugin,
                     s.uuid(uuid),
                     displayComponent == null
-                            ? s.text("", HybridCore.text_format.PLAIN)
+                            ? s.text("", SoulCore.text_format.PLAIN)
                             : EntityApi.json(s, Texts.json(displayComponent)));
         } catch (UnsupportedOperationException e) {
             olderServer("display names in chat");
@@ -242,15 +226,12 @@ public abstract class VPlayer extends VPlayerDisplay
 
     /** {@code players.set_list_name}: everyone's player list shows it (null: the name). */
     private void sendListName(String json) {
-        if (isSessionInactive() || (!isOnline() && everJoined)) {
-            return;
-        }
         var s = Native.scratch();
         try {
-            HybridPlayers.set_list_name(
+            SoulPlayers.set_list_name(
                     Native.plugin,
                     s.uuid(uuid),
-                    json == null ? s.text("", HybridCore.text_format.PLAIN) : EntityApi.json(s, json));
+                    json == null ? s.text("", SoulCore.text_format.PLAIN) : EntityApi.json(s, json));
         } catch (UnsupportedOperationException e) {
             olderServer("player list names and their order");
         }
@@ -265,7 +246,7 @@ public abstract class VPlayer extends VPlayerDisplay
     static void olderServer(String what) {
         if (OLDER_SERVER.add(what)) {
             Native.log(
-                    HybridCore.log_level.WARN,
+                    SoulCore.log_level.WARN,
                     "This server is older than the Open Bukkit Layer: " + what
                             + " set by plugins are not shown; update the server");
         }
@@ -284,11 +265,8 @@ public abstract class VPlayer extends VPlayerDisplay
             throw new IllegalArgumentException("order cannot be negative");
         }
         listOrder = order;
-        if (isSessionInactive() || (!isOnline() && everJoined)) {
-            return;
-        }
         try {
-            HybridPlayers.set_list_order(Native.plugin, Native.scratch().uuid(uuid), order);
+            SoulPlayers.set_list_order(Native.plugin, Native.scratch().uuid(uuid), order);
         } catch (UnsupportedOperationException e) {
             olderServer("player list names and their order");
         }
@@ -313,24 +291,17 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public boolean isOnline() {
-        if (disconnected) {
-            return false;
-        }
-        if (Layer.server.players.get(uuid) == this) {
-            everJoined = true;
-            return true;
-        }
-        return false;
+        return Layer.server.players.get(uuid) == this;
     }
 
     @Override
     public boolean isConnected() {
-        return !disconnected && !leaving && isOnline();
+        return !leaving && isOnline();
     }
 
     @Override
     public boolean isValid() {
-        return !disconnected && (!leaving || Events.quitting(this)) && isOnline();
+        return (!leaving || Events.quitting(this)) && isOnline();
     }
 
     @Override
@@ -364,15 +335,12 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public long getLastSeen() {
-        if (isOnline()) {
-            return System.currentTimeMillis();
-        }
-        return lastSeenTime != 0 ? lastSeenTime : Math.max(joined, getLastPlayed());
+        return System.currentTimeMillis();
     }
 
     @Override
     public boolean isBanned() {
-        return VOfflinePlayer.onList(HybridServer.access_list.BAN, uuid, name);
+        return VOfflinePlayer.onList(SoulServer.access_list.BAN, uuid, name);
     }
 
     @Override
@@ -414,16 +382,13 @@ public abstract class VPlayer extends VPlayerDisplay
 
     /** Sends a custom payload (the client ignores channels it does not know). */
     void sendPayload(String channel, byte[] message) {
-        if (isSessionInactive() || (!isOnline() && everJoined)) {
-            return;
-        }
         var s = Native.scratch();
         MemorySegment data = s.alloc(Math.max(message.length, 1));
         MemorySegment.copy(message, 0, data, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, message.length);
-        MemorySegment bytes = s.alloc(HybridCore.Bytes.SIZE);
-        bytes.set(java.lang.foreign.ValueLayout.ADDRESS, HybridCore.Bytes.ptr, data);
-        bytes.set(java.lang.foreign.ValueLayout.JAVA_LONG, HybridCore.Bytes.len, message.length);
-        HybridNetwork.send_plugin_message(Native.plugin, s.uuid(uuid), s.str(channel), bytes);
+        MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
+        bytes.set(java.lang.foreign.ValueLayout.ADDRESS, SoulCore.Bytes.ptr, data);
+        bytes.set(java.lang.foreign.ValueLayout.JAVA_LONG, SoulCore.Bytes.len, message.length);
+        SoulNetwork.send_plugin_message(Native.plugin, s.uuid(uuid), s.str(channel), bytes);
     }
 
     /** Tells the client the channels the server's plugins listen on ({@code minecraft:register}). */
@@ -443,21 +408,15 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void kickPlayer(String reason) {
-        if (disconnected) {
-            return;
-        }
         var s = Native.scratch();
-        HybridPlayers.kick(
+        SoulPlayers.kick(
                 Native.plugin, s.uuid(uuid), EntityApi.json(s, Texts.legacyJson(reason == null ? "" : reason)));
     }
 
     @Override
     public void kick(Component reason) {
-        if (disconnected) {
-            return;
-        }
         var s = Native.scratch();
-        HybridPlayers.kick(
+        SoulPlayers.kick(
                 Native.plugin,
                 s.uuid(uuid),
                 EntityApi.json(s, Texts.json(reason == null ? Component.empty() : reason)));
@@ -471,9 +430,6 @@ public abstract class VPlayer extends VPlayerDisplay
     @Override
     public boolean performCommand(String command) {
         if (command == null) throw new IllegalArgumentException("command cannot be null");
-        if (isSessionInactive() || (!isOnline() && everJoined)) {
-            return false;
-        }
         return Layer.server.commandMap.dispatch(this, command) || VanillaDispatch.run(this, command, true);
     }
 
@@ -484,16 +440,11 @@ public abstract class VPlayer extends VPlayerDisplay
             performCommand(message.substring(1));
             return;
         }
-        if (isSessionInactive() || (!isOnline() && everJoined)) {
-            return;
-        }
         if (Ctx.asyncTask()) {
             // As Paper also from an async task (InteractiveChat says a player's line from one):
             // said on the player's world, the task waits for it.
             Layer.server.scheduler.onWorldAndWait(worldId(), () -> {
-                if (!isSessionInactive() && isOnline()) {
-                    chat(message);
-                }
+                chat(message);
                 return null;
             });
             return;
@@ -502,11 +453,7 @@ public abstract class VPlayer extends VPlayerDisplay
         // as Paper: a plugin's line is a system message, which no decoration event sees
         Events.Chat.API.set(Boolean.TRUE);
         try {
-            int status = HybridPlayers.chat(Ctx.current(), s.uuid(getUniqueId()), s.str(message));
-            if (status == HybridCore.status.NOT_FOUND && (leaving || disconnected || everJoined)) {
-                return;
-            }
-            Ctx.check(status, "Player.chat");
+            Ctx.check(SoulPlayers.chat(Ctx.current(), s.uuid(getUniqueId()), s.str(message)), "Player.chat");
         } finally {
             Events.Chat.API.remove();
         }
@@ -517,18 +464,16 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public InetSocketAddress getAddress() {
-        if (disconnected || leaving || !isOnline()) {
+        if (leaving || !isOnline()) {
             return address;
         }
         var s = Native.scratch();
         String[] text = new String[1];
         int status = Native.forEach(
-                sink -> HybridPlayers.client(Native.plugin, s.uuid(uuid), sink),
-                info -> text[0] = Native.string(info.asSlice(HybridPlayers.ClientInfo.address, HybridCore.Str.SIZE)));
-        if (status == HybridCore.status.NOT_FOUND && (leaving || disconnected || everJoined)) {
-            return address;
-        }
+                sink -> SoulPlayers.client(Native.plugin, s.uuid(uuid), sink),
+                info -> text[0] = Native.string(info.asSlice(SoulPlayers.ClientInfo.address, SoulCore.Str.SIZE)));
         Ctx.check(status, "Player.getAddress");
+        requireSession();
         address = text[0] == null || text[0].isEmpty() ? null : socketAddress(text[0]);
         return address;
     }
@@ -626,26 +571,25 @@ public abstract class VPlayer extends VPlayerDisplay
             return false;
         }
         var s = Native.scratch();
-        if (isSessionInactive() || !isValid()) {
+        if (!isValid()) {
             MemorySegment out = s.alloc(4);
             Ctx.check(
-                    HybridServer.access_get(
-                            Native.plugin, HybridServer.access_list.OPERATOR, s.uuid(uuid), s.str(name), out),
+                    SoulServer.access_get(
+                            Native.plugin, SoulServer.access_list.OPERATOR, s.uuid(uuid), s.str(name), out),
                     "Player.isOp");
             return out.get(JAVA_INT, 0) != 0;
         }
-        SnapshotCache snap = readLiveSnapshot();
-        if (snap != null) {
-            return snap.opLevel() >= 1;
-        }
-        return info().get(JAVA_INT, HybridPlayers.PlayerInfo.op_level) >= 1;
+        return info().get(JAVA_INT, SoulPlayers.PlayerInfo.op_level) >= 1;
     }
 
     @Override
     public void setOp(boolean value) {
+        if (!isValid() && Layer.server.joining(uuid) != this) {
+            throw new IllegalStateException("Player session is no longer active");
+        }
         if (value != isOp()) {
-            // at once and without the commands' broadcast, as Paper (works for both online and disconnected players)
-            VOfflinePlayer.setOnList(HybridServer.access_list.OPERATOR, uuid, name, value, "");
+            // at once and without the commands' broadcast, as Paper
+            VOfflinePlayer.setOnList(SoulServer.access_list.OPERATOR, uuid, name, value, "");
         }
     }
 
@@ -736,7 +680,7 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public float getFlySpeed() {
-        return (float) get(HybridEntities.prop.PLAYER_FLY_SPEED) * 2;
+        return (float) get(SoulEntities.prop.PLAYER_FLY_SPEED) * 2;
     }
 
     @Override
@@ -748,14 +692,14 @@ public abstract class VPlayer extends VPlayerDisplay
         if (value < -1 || value > 1) {
             throw new IllegalArgumentException(value + " is not between -1 and 1");
         }
-        if (value / 2 != get(HybridEntities.prop.PLAYER_FLY_SPEED)) {
-            set(HybridEntities.prop.PLAYER_FLY_SPEED, value / 2);
+        if (value / 2 != get(SoulEntities.prop.PLAYER_FLY_SPEED)) {
+            set(SoulEntities.prop.PLAYER_FLY_SPEED, value / 2);
         }
     }
 
     @Override
     public float getWalkSpeed() {
-        return (float) get(HybridEntities.prop.PLAYER_WALK_SPEED) * 2;
+        return (float) get(SoulEntities.prop.PLAYER_WALK_SPEED) * 2;
     }
 
     @Override
@@ -767,41 +711,41 @@ public abstract class VPlayer extends VPlayerDisplay
         if (value < -1 || value > 1) {
             throw new IllegalArgumentException(value + " is not between -1 and 1");
         }
-        if (value / 2 != get(HybridEntities.prop.PLAYER_WALK_SPEED)) {
-            set(HybridEntities.prop.PLAYER_WALK_SPEED, value / 2);
+        if (value / 2 != get(SoulEntities.prop.PLAYER_WALK_SPEED)) {
+            set(SoulEntities.prop.PLAYER_WALK_SPEED, value / 2);
         }
     }
 
     @Override
     public boolean isGliding() {
-        return get(HybridEntities.prop.GLIDING) != 0;
+        return get(SoulEntities.prop.GLIDING) != 0;
     }
 
     /** Vanilla's player: never swimming while flying or as a spectator. */
     @Override
     public boolean isSwimming() {
-        return get(HybridEntities.prop.SWIMMING) != 0 && !isFlying() && getGameMode() != org.bukkit.GameMode.SPECTATOR;
+        return get(SoulEntities.prop.SWIMMING) != 0 && !isFlying() && getGameMode() != org.bukkit.GameMode.SPECTATOR;
     }
 
     @Override
     public boolean isSneaking() {
-        return get(HybridEntities.prop.SNEAKING) != 0;
+        return get(SoulEntities.prop.SNEAKING) != 0;
     }
 
     /** The client sets its own crouching again with its next input, as in Paper. */
     @Override
     public void setSneaking(boolean sneak) {
-        set(HybridEntities.prop.SNEAKING, sneak ? 1 : 0);
+        set(SoulEntities.prop.SNEAKING, sneak ? 1 : 0);
     }
 
     @Override
     public boolean isSprinting() {
-        return get(HybridEntities.prop.SPRINTING) != 0;
+        return get(SoulEntities.prop.SPRINTING) != 0;
     }
 
     @Override
     public void setSprinting(boolean sprinting) {
-        set(HybridEntities.prop.SPRINTING, sprinting ? 1 : 0);
+        set(SoulEntities.prop.SPRINTING, sprinting ? 1 : 0);
     }
 
     /** A level event (Vanilla's sounds and particles of blocks and mobs) for this player only. */
@@ -849,17 +793,17 @@ public abstract class VPlayer extends VPlayerDisplay
         if (time == getPlayerTimeOffset() && relative == isPlayerTimeRelative()) {
             return;
         }
-        set(relative ? HybridEntities.prop.PLAYER_TIME : HybridEntities.prop.PLAYER_TIME_FIXED, time);
+        set(relative ? SoulEntities.prop.PLAYER_TIME : SoulEntities.prop.PLAYER_TIME_FIXED, time);
     }
 
     @Override
     public boolean isPlayerTimeRelative() {
-        return get(HybridEntities.prop.PLAYER_TIME_FIXED) == 0;
+        return get(SoulEntities.prop.PLAYER_TIME_FIXED) == 0;
     }
 
     @Override
     public long getPlayerTimeOffset() {
-        return (long) get(HybridEntities.prop.PLAYER_TIME);
+        return (long) get(SoulEntities.prop.PLAYER_TIME);
     }
 
     @Override
@@ -871,12 +815,12 @@ public abstract class VPlayer extends VPlayerDisplay
         if (type == getPlayerWeather()) {
             return;
         }
-        set(HybridEntities.prop.PLAYER_WEATHER, type == org.bukkit.WeatherType.DOWNFALL ? 2 : 1);
+        set(SoulEntities.prop.PLAYER_WEATHER, type == org.bukkit.WeatherType.DOWNFALL ? 2 : 1);
     }
 
     @Override
     public org.bukkit.WeatherType getPlayerWeather() {
-        return switch ((int) get(HybridEntities.prop.PLAYER_WEATHER)) {
+        return switch ((int) get(SoulEntities.prop.PLAYER_WEATHER)) {
             case 1 -> org.bukkit.WeatherType.CLEAR;
             case 2 -> org.bukkit.WeatherType.DOWNFALL;
             default -> null;
@@ -885,19 +829,19 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public int getNoDamageTicks() {
-        return (int) get(HybridEntities.prop.NO_DAMAGE_TICKS);
+        return (int) get(SoulEntities.prop.NO_DAMAGE_TICKS);
     }
 
     @Override
     public void setNoDamageTicks(int ticks) {
-        set(HybridEntities.prop.NO_DAMAGE_TICKS, ticks);
+        set(SoulEntities.prop.NO_DAMAGE_TICKS, ticks);
     }
 
     // ----- Game state
 
     @Override
     public void setSleepingIgnored(boolean ignored) {
-        set(HybridEntities.prop.PLAYER_SLEEPING_IGNORED, ignored ? 1 : 0);
+        set(SoulEntities.prop.PLAYER_SLEEPING_IGNORED, ignored ? 1 : 0);
     }
 
     /** Bukkit's compass target; null: the world spawn. Kept by the layer, not sent to the client. */
@@ -929,7 +873,7 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public boolean isSleepingIgnored() {
-        return get(HybridEntities.prop.PLAYER_SLEEPING_IGNORED) != 0;
+        return get(SoulEntities.prop.PLAYER_SLEEPING_IGNORED) != 0;
     }
     /** A player's custom name: kept here (the server has none for players; clients do not show it). */
     private volatile net.kyori.adventure.text.Component playerCustomName;
@@ -946,51 +890,36 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public GameMode getGameMode() {
-        // players.snapshot / players.info answer on any thread (LuckPerms reads the game mode asynchronously).
-        if (isSessionInactive()) {
-            return lastGameMode;
-        }
+        // players.info answers on any thread (LuckPerms reads the game mode asynchronously).
         if (!isOnline() && Layer.server.joining(uuid) == this) {
             // Before the player is in a world (pre-login, login): the mode a new player gets.
             return Bukkit.getDefaultGameMode();
         }
-        int mode;
-        SnapshotCache snap = readLiveSnapshot();
-        if (snap != null) {
-            mode = snap.gameMode();
-        } else {
-            Native.scratch();
-            mode = info().get(JAVA_INT, HybridPlayers.PlayerInfo.game_mode);
-        }
-        GameMode gm = switch (mode) {
+        Native.scratch();
+        int mode = info().get(JAVA_INT, SoulPlayers.PlayerInfo.game_mode);
+        return switch (mode) {
             case 1 -> GameMode.CREATIVE;
             case 2 -> GameMode.ADVENTURE;
             case 3 -> GameMode.SPECTATOR;
             case 0 -> GameMode.SURVIVAL;
-            default -> lastGameMode;
+            default -> throw new IllegalStateException("Unknown player game mode " + mode);
         };
-        lastGameMode = gm;
-        return gm;
     }
 
     @Override
     public void setGameMode(GameMode mode) {
-        if (mode == null) {
-            throw new IllegalArgumentException("GameMode cannot be null");
-        }
-        if (isSessionInactive() || (!isOnline() && everJoined)) {
-            lastGameMode = mode;
-            return;
-        }
         if (Ctx.asyncTask()) {
             change(() -> setGameMode(mode));
             return;
+        }
+        if (mode == null) {
+            throw new IllegalArgumentException("GameMode cannot be null");
         }
         // Paper: the change event's cause is PLUGIN; a cancelled change leaves the mode, quietly.
         PlayerEvents.GAME_MODE_BY_PLUGIN.set(Boolean.TRUE);
         try {
             set(
-                    HybridEntities.prop.PLAYER_GAME_MODE,
+                    SoulEntities.prop.PLAYER_GAME_MODE,
                     switch (mode) {
                         case CREATIVE -> 1;
                         case ADVENTURE -> 2;
@@ -1005,7 +934,7 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public double getHealth() {
-        return get(HybridEntities.prop.HEALTH);
+        return get(SoulEntities.prop.HEALTH);
     }
 
     /** {@link #setHealthScale}: the health the client shows its hearts for (kept, not sent: the client shows real health). */
@@ -1039,23 +968,19 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setHealth(double health) {
-        if (isSessionInactive() || (!isOnline() && everJoined)) {
-            quitProps.put(HybridEntities.prop.HEALTH, health);
-            return;
-        }
         if (Ctx.asyncTask()) {
             change(() -> setHealth(health));
             return;
         }
         if (health != 0) {
-            set(HybridEntities.prop.HEALTH, health);
+            set(SoulEntities.prop.HEALTH, health);
             return;
         }
         // The death this causes comes without a hurt: Paper plays no death sound for it.
         Boolean before = SET_HEALTH_DEATH.get();
         SET_HEALTH_DEATH.set(Boolean.TRUE);
         try {
-            set(HybridEntities.prop.HEALTH, health);
+            set(SoulEntities.prop.HEALTH, health);
         } finally {
             SET_HEALTH_DEATH.set(before);
         }
@@ -1066,36 +991,32 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public int getFoodLevel() {
-        return (int) get(HybridEntities.prop.PLAYER_FOOD);
+        return (int) get(SoulEntities.prop.PLAYER_FOOD);
     }
 
     @Override
     public void setFoodLevel(int value) {
-        set(HybridEntities.prop.PLAYER_FOOD, value);
+        set(SoulEntities.prop.PLAYER_FOOD, value);
     }
 
     @Override
     public boolean getAllowFlight() {
-        return get(HybridEntities.prop.PLAYER_MAY_FLY) != 0;
+        return get(SoulEntities.prop.PLAYER_MAY_FLY) != 0;
     }
 
     @Override
     public void setAllowFlight(boolean flight) {
         // Taking flight away also lands the player (the core ends the flight).
-        set(HybridEntities.prop.PLAYER_MAY_FLY, flight ? 1 : 0);
+        set(SoulEntities.prop.PLAYER_MAY_FLY, flight ? 1 : 0);
     }
 
     @Override
     public boolean isFlying() {
-        return get(HybridEntities.prop.PLAYER_FLYING) != 0;
+        return get(SoulEntities.prop.PLAYER_FLYING) != 0;
     }
 
     @Override
     public void setFlying(boolean value) {
-        if (isSessionInactive() || (!isOnline() && everJoined)) {
-            quitProps.put(HybridEntities.prop.PLAYER_FLYING, value ? 1.0 : 0.0);
-            return;
-        }
         if (Ctx.asyncTask()) {
             change(() -> setFlying(value));
             return;
@@ -1104,23 +1025,23 @@ public abstract class VPlayer extends VPlayerDisplay
             throw new IllegalArgumentException("Player is not allowed to fly (check #getAllowFlight())");
         }
         if (value != isFlying()) {
-            set(HybridEntities.prop.PLAYER_FLYING, value ? 1 : 0);
+            set(SoulEntities.prop.PLAYER_FLYING, value ? 1 : 0);
         }
     }
 
     @Override
     public int getLevel() {
-        return (int) get(HybridEntities.prop.PLAYER_XP_LEVEL);
+        return (int) get(SoulEntities.prop.PLAYER_XP_LEVEL);
     }
 
     @Override
     public float getExp() {
-        return (float) get(HybridEntities.prop.PLAYER_XP_PROGRESS);
+        return (float) get(SoulEntities.prop.PLAYER_XP_PROGRESS);
     }
 
     @Override
     public int getTotalExperience() {
-        return (int) get(HybridEntities.prop.PLAYER_XP_TOTAL);
+        return (int) get(SoulEntities.prop.PLAYER_XP_TOTAL);
     }
 
     // ----- Teleports
@@ -1138,6 +1059,18 @@ public abstract class VPlayer extends VPlayerDisplay
     }
 
     boolean teleport(Location location, PlayerTeleportEvent.TeleportCause cause, boolean fireEvent) {
+        return teleport(location, cause, fireEvent, true);
+    }
+
+    /**
+     * A world change asked for where the server cannot move the player between worlds (an event
+     * handler on a world's owner): it runs at the next safe point unless a later teleport
+     * replaced it; null when none waits. Only touched under the layer's lock.
+     */
+    private Object pendingTransfer;
+
+    private boolean teleport(
+            Location location, PlayerTeleportEvent.TeleportCause cause, boolean fireEvent, boolean mayDefer) {
         if (location == null || location.getWorld() == null) {
             throw new IllegalArgumentException("location" + (location == null ? "" : ".world") + " cannot be null");
         }
@@ -1146,7 +1079,7 @@ public abstract class VPlayer extends VPlayerDisplay
             return false;
         }
         VWorld from = currentWorld();
-        if (from != target && HybridPlayers.hostMinor() < 18) {
+        if (from != target && SoulPlayers.hostMinor() < 18) {
             return false;
         }
         Location to = location.clone();
@@ -1169,7 +1102,7 @@ public abstract class VPlayer extends VPlayerDisplay
         }
         boolean crossWorld = destination != from;
         if (crossWorld) {
-            if (HybridPlayers.hostMinor() < 18) return false;
+            if (SoulPlayers.hostMinor() < 18) return false;
         } else {
             int x = to.getBlockX() >> 4;
             int z = to.getBlockZ() >> 4;
@@ -1190,9 +1123,12 @@ public abstract class VPlayer extends VPlayerDisplay
         localTeleport = true;
         try {
             int status = crossWorld
-                    ? HybridPlayers.move_now(Ctx.current(), s.uuid(uuid), loc)
-                    : HybridEntities.teleport(Ctx.current(), s.uuid(uuid), loc);
-            if (status != HybridCore.status.OK) {
+                    ? SoulPlayers.move_now(Ctx.current(), s.uuid(uuid), loc)
+                    : SoulEntities.teleport(Ctx.current(), s.uuid(uuid), loc);
+            if (crossWorld && status == SoulCore.status.WRONG_OWNER && mayDefer) {
+                return deferTransfer(to, cause);
+            }
+            if (status != SoulCore.status.OK) {
                 return false;
             }
         } finally {
@@ -1205,28 +1141,64 @@ public abstract class VPlayer extends VPlayerDisplay
                 return false;
             }
         }
+        pendingTransfer = null;
+        movedFrom = null;
+        return true;
+    }
+
+    /**
+     * Paper changes the world inside an event handler at once; the worlds tick in parallel here,
+     * so the player moves at the next safe point (the global owner between ticks, where the
+     * teleport event has already fired). Refused now where that move would be refused.
+     */
+    private boolean deferTransfer(Location to, PlayerTeleportEvent.TeleportCause cause) {
+        if (isDead() || Math.abs(to.getX()) >= 3.0E7 || Math.abs(to.getZ()) >= 3.0E7 || Math.abs(to.getY()) >= 2.0E7) {
+            return false;
+        }
+        Object token = new Object();
+        Location target = to.clone();
+        try {
+            Layer.server.scheduler.onMain(() -> {
+                if (pendingTransfer != token) {
+                    return;
+                }
+                pendingTransfer = null;
+                if (isValid() && !teleport(target, cause, false, false)) {
+                    Layer.server
+                            .getLogger()
+                            .warning("The world change of " + getName() + " to "
+                                    + target.getWorld().getName() + " was refused at the next tick");
+                }
+            });
+        } catch (RuntimeException e) {
+            return false;
+        }
+        pendingTransfer = token;
         movedFrom = null;
         return true;
     }
 
     private Integer teleportId() {
         var s = Native.scratch();
-        MemorySegment state = s.alloc(HybridPlayers.PlayerState.SIZE);
-        state.set(JAVA_INT, HybridPlayers.PlayerState.size, (int) HybridPlayers.PlayerState.SIZE);
-        if (HybridPlayers.state(Ctx.current(), s.uuid(uuid), state) != HybridCore.status.OK
-                || (state.get(JAVA_INT, HybridPlayers.PlayerState.flags) & HybridPlayers.player_flag.DETAILED) == 0) {
+        MemorySegment state = s.alloc(SoulPlayers.PlayerState.SIZE);
+        state.set(JAVA_INT, SoulPlayers.PlayerState.size, (int) SoulPlayers.PlayerState.SIZE);
+        if (SoulPlayers.state(Ctx.current(), s.uuid(uuid), state) != SoulCore.status.OK
+                || (state.get(JAVA_INT, SoulPlayers.PlayerState.flags) & SoulPlayers.player_flag.DETAILED) == 0) {
             return null;
         }
-        return state.get(JAVA_INT, HybridPlayers.PlayerState.teleport_id);
+        return state.get(JAVA_INT, SoulPlayers.PlayerState.teleport_id);
     }
 
     /**
      * Where the player was before the movement packet whose {@code PlayerMoveEvent} runs now;
      * null outside one. As on Paper, the player's location in the event is still that one
      * (anti-cheats compare it with the event's {@code from}); the server may not have moved
-     * the player's entity for earlier packets of this tick yet.
+     * the player's entity for earlier packets of this tick yet. During a {@code PlayerRespawnEvent}:
+     * where the player died.
      */
     Location movedFrom;
+    /** Where the player died while its {@code PlayerRespawnEvent} runs (Paper's dead player is still in that world); else null. */
+    Location diedAt;
     /** With {@link #movedFrom}: the packet's {@code onGround}, which Paper has applied already. */
     boolean movedOnGround;
     /** Where the last fired {@code PlayerMoveEvent} left the player (Paper's next {@code from}); null: none. */
@@ -1252,11 +1224,11 @@ public abstract class VPlayer extends VPlayerDisplay
     private final Player.Spigot spigot = new Player.Spigot() {
         @Override
         public void respawn() {
-            if (HybridPlayers.hostMinor() < 17) {
+            if (SoulPlayers.hostMinor() < 17) {
                 throw new UnsupportedOperationException("Requesting a respawn requires players 1.17");
             }
             request(
-                    () -> HybridPlayers.request_respawn(
+                    () -> SoulPlayers.request_respawn(
                             Ctx.current(), Native.scratch().uuid(uuid)),
                     "Player.Spigot.respawn");
         }

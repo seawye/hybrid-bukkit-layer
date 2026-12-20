@@ -2,10 +2,10 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "_cgo_export.h"
 
-const HybridLifecycle *example_lifecycle(void) {
-    static HybridLifecycle table;
+const SoulLifecycle *example_lifecycle(void) {
+    static SoulLifecycle table;
     table.size = sizeof table;
-    table.major = HYBRID_LIFECYCLE_MAJOR;
+    table.major = SOUL_LIFECYCLE_MAJOR;
     table.minor = 0;
     table.data_dir = exampleDataDir;
     return &table;

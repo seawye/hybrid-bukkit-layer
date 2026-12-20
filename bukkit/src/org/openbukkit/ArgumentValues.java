@@ -165,7 +165,7 @@ public final class ArgumentValues {
         long stack = Api.stack(VItemStack.snbt(item));
         String value;
         try {
-            value = Native.readString(buf -> HybridItems.component(
+            value = Native.readString(buf -> SoulItems.component(
                     Native.plugin, stack, Native.scratchKept().str(component), buf));
         } finally {
             Api.release(stack);

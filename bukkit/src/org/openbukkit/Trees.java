@@ -15,7 +15,7 @@ import org.openbukkit.jvm.Native;
 
 /**
  * {@code generateTree}: Vanilla's configured tree features of the data packs, placed by the
- * server as a growing sapling places them ({@code HybridWorlds.place_feature}).
+ * server as a growing sapling places them ({@code SoulWorlds.place_feature}).
  */
 final class Trees {
     private Trees() {}
@@ -78,31 +78,31 @@ final class Trees {
             int y,
             int z) {
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(HybridWorlds.FeatureSpec.SIZE);
+        MemorySegment spec = s.alloc(SoulWorlds.FeatureSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, HybridWorlds.FeatureSpec.size, (int) HybridWorlds.FeatureSpec.SIZE);
-        MemorySegment.copy(s.str(feature(type)), 0, spec, HybridWorlds.FeatureSpec.feature, HybridCore.Str.SIZE);
-        spec.set(JAVA_INT, HybridWorlds.FeatureSpec.origin + HybridCore.BlockPos.x, at.getBlockX());
-        spec.set(JAVA_INT, HybridWorlds.FeatureSpec.origin + HybridCore.BlockPos.y, at.getBlockY());
-        spec.set(JAVA_INT, HybridWorlds.FeatureSpec.origin + HybridCore.BlockPos.z, at.getBlockZ());
-        int flags = capture ? HybridWorlds.feature_flag.CAPTURE : 0;
+        spec.set(JAVA_INT, SoulWorlds.FeatureSpec.size, (int) SoulWorlds.FeatureSpec.SIZE);
+        MemorySegment.copy(s.str(feature(type)), 0, spec, SoulWorlds.FeatureSpec.feature, SoulCore.Str.SIZE);
+        spec.set(JAVA_INT, SoulWorlds.FeatureSpec.origin + SoulCore.BlockPos.x, at.getBlockX());
+        spec.set(JAVA_INT, SoulWorlds.FeatureSpec.origin + SoulCore.BlockPos.y, at.getBlockY());
+        spec.set(JAVA_INT, SoulWorlds.FeatureSpec.origin + SoulCore.BlockPos.z, at.getBlockZ());
+        int flags = capture ? SoulWorlds.feature_flag.CAPTURE : 0;
         if (random != null) {
-            flags |= HybridWorlds.feature_flag.SEEDED;
-            spec.set(JAVA_LONG, HybridWorlds.FeatureSpec.seed, random.nextLong());
+            flags |= SoulWorlds.feature_flag.SEEDED;
+            spec.set(JAVA_LONG, SoulWorlds.FeatureSpec.seed, random.nextLong());
         }
-        spec.set(JAVA_INT, HybridWorlds.FeatureSpec.flags, flags);
+        spec.set(JAVA_INT, SoulWorlds.FeatureSpec.flags, flags);
         List<Placed> out = new ArrayList<>();
         int status = Native.forEach(
                 sink -> blocks == null
-                        ? HybridWorlds.place_feature(Ctx.current(), Api.world(world.id), spec, sink)
-                        : HybridWorlds.plan_feature(
+                        ? SoulWorlds.place_feature(Ctx.current(), Api.world(world.id), spec, sink)
+                        : SoulWorlds.plan_feature(
                                 Native.plugin, spec, s.pos(x, y, z), s.items(blocks, blocks.byteSize() / 4), sink),
                 item -> out.add(new Placed(
-                        item.get(JAVA_INT, HybridWorlds.FeatureBlock.pos + HybridCore.BlockPos.x),
-                        item.get(JAVA_INT, HybridWorlds.FeatureBlock.pos + HybridCore.BlockPos.y),
-                        item.get(JAVA_INT, HybridWorlds.FeatureBlock.pos + HybridCore.BlockPos.z),
-                        item.get(JAVA_INT, HybridWorlds.FeatureBlock.state))));
-        if (status == HybridCore.status.NOT_FOUND) {
+                        item.get(JAVA_INT, SoulWorlds.FeatureBlock.pos + SoulCore.BlockPos.x),
+                        item.get(JAVA_INT, SoulWorlds.FeatureBlock.pos + SoulCore.BlockPos.y),
+                        item.get(JAVA_INT, SoulWorlds.FeatureBlock.pos + SoulCore.BlockPos.z),
+                        item.get(JAVA_INT, SoulWorlds.FeatureBlock.state))));
+        if (status == SoulCore.status.NOT_FOUND) {
             return List.of();
         }
         Ctx.check(status, "World.generateTree");

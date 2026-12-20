@@ -1,5 +1,5 @@
 <!-- A thin host for plugin libraries of the C plugin interface, on the P/Invoke bindings that
-     ClangSharp generates from hybrid.h into ../generated/ (scripts/embedding.sh).
+     ClangSharp generates from soulshale.h into ../generated/ (scripts/embedding.sh).
      SPDX-License-Identifier: Apache-2.0 -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>

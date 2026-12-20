@@ -9,7 +9,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.net.URL;
 import java.net.URLClassLoader;
-import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.SoulCore;
 
 /** Entry point called by the native library once the JVM is up. */
 public final class Boot {
@@ -38,7 +38,7 @@ public final class Boot {
      * @param id the plugin id
      * @param calls the native call table: enable and disable (written here), then two
      *     functions for measurements and the one {@link Native} calls on a thread's first upcall
-     * @return a status of {@link HybridCore.status}
+     * @return a status of {@link SoulCore.status}
      */
     public static int load(long host, int id, long calls) {
         try {
@@ -55,11 +55,11 @@ public final class Boot {
                 table.setAtIndex(
                         ADDRESS,
                         CALL_ENABLE,
-                        Native.upcall(lookup.findStatic(Boot.class, "enable", type), HybridCore.Fn.LifecycleFn));
+                        Native.upcall(lookup.findStatic(Boot.class, "enable", type), SoulCore.Fn.LifecycleFn));
                 table.setAtIndex(
                         ADDRESS,
                         CALL_DISABLE,
-                        Native.upcall(lookup.findStatic(Boot.class, "disable", type), HybridCore.Fn.LifecycleFn));
+                        Native.upcall(lookup.findStatic(Boot.class, "disable", type), SoulCore.Fn.LifecycleFn));
                 Native.noop = table.getAtIndex(ADDRESS, CALL_NOOP).address();
                 Native.upcallLoop = table.getAtIndex(ADDRESS, CALL_UPCALL_LOOP).address();
                 Native.linkMarkThread(table.getAtIndex(ADDRESS, CALL_MARK_THREAD));
@@ -79,10 +79,10 @@ public final class Boot {
                     Class.forName(main, true, loader).getConstructor().newInstance();
             plugin = created;
             created.load();
-            return HybridCore.status.OK;
+            return SoulCore.status.OK;
         } catch (Throwable t) {
-            Native.log(HybridCore.log_level.ERROR, "openbukkit-jvm: the Java plugin failed to load: " + Native.trace(t));
-            return HybridCore.status.ERROR;
+            Native.log(SoulCore.log_level.ERROR, "openbukkit-jvm: the Java plugin failed to load: " + Native.trace(t));
+            return SoulCore.status.ERROR;
         } finally {
             // JNI load has no upcall guard to rewind its last arguments.
             Native.scratch();
@@ -96,7 +96,7 @@ public final class Boot {
         try {
             old.unload();
         } catch (Throwable t) {
-            Native.log(HybridCore.log_level.WARN, "openbukkit-jvm: unloading the Java plugin failed: " + Native.trace(t));
+            Native.log(SoulCore.log_level.WARN, "openbukkit-jvm: unloading the Java plugin failed: " + Native.trace(t));
         }
         Native.releaseUpcalls();
         Leftovers.clear(main, Boot.class.getClassLoader());
@@ -111,26 +111,26 @@ public final class Boot {
     private static int enable(MemorySegment ctx) {
         JvmPlugin plugin = Boot.plugin;
         if (plugin == null) {
-            return HybridCore.status.ERROR;
+            return SoulCore.status.ERROR;
         }
         try {
             return plugin.enable(ctx);
         } catch (Throwable t) {
-            Native.log(HybridCore.log_level.ERROR, "enable failed: " + Native.trace(t));
-            return HybridCore.status.ERROR;
+            Native.log(SoulCore.log_level.ERROR, "enable failed: " + Native.trace(t));
+            return SoulCore.status.ERROR;
         }
     }
 
     private static int disable(MemorySegment ctx) {
         JvmPlugin plugin = Boot.plugin;
         if (plugin == null) {
-            return HybridCore.status.OK;
+            return SoulCore.status.OK;
         }
         try {
             return plugin.disable(ctx);
         } catch (Throwable t) {
-            Native.log(HybridCore.log_level.ERROR, "disable failed: " + Native.trace(t));
-            return HybridCore.status.ERROR;
+            Native.log(SoulCore.log_level.ERROR, "disable failed: " + Native.trace(t));
+            return SoulCore.status.ERROR;
         }
     }
 }

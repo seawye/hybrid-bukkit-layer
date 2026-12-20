@@ -28,8 +28,8 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridPlayers;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulPlayers;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -45,17 +45,17 @@ public interface VPlayerFakes extends Player {
         MemorySegment player = s.uuid(getUniqueId());
         for (int from = 0; from < changes.size(); from += 4096) {
             int n = Math.min(4096, changes.size() - from);
-            MemorySegment data = s.alloc(HybridPlayers.BlockChange.SIZE * n);
+            MemorySegment data = s.alloc(SoulPlayers.BlockChange.SIZE * n);
             for (int i = 0; i < n; i++) {
                 int[] c = changes.get(from + i);
-                long at = i * HybridPlayers.BlockChange.SIZE;
-                long pos = at + HybridPlayers.BlockChange.pos;
-                data.set(JAVA_INT, pos + HybridCore.BlockPos.x, c[0]);
-                data.set(JAVA_INT, pos + HybridCore.BlockPos.y, c[1]);
-                data.set(JAVA_INT, pos + HybridCore.BlockPos.z, c[2]);
-                data.set(JAVA_INT, at + HybridPlayers.BlockChange.state, c[3]);
+                long at = i * SoulPlayers.BlockChange.SIZE;
+                long pos = at + SoulPlayers.BlockChange.pos;
+                data.set(JAVA_INT, pos + SoulCore.BlockPos.x, c[0]);
+                data.set(JAVA_INT, pos + SoulCore.BlockPos.y, c[1]);
+                data.set(JAVA_INT, pos + SoulCore.BlockPos.z, c[2]);
+                data.set(JAVA_INT, at + SoulPlayers.BlockChange.state, c[3]);
             }
-            HybridPlayers.send_block_changes(Native.plugin, player, s.items(data, n));
+            SoulPlayers.send_block_changes(Native.plugin, player, s.items(data, n));
         }
     }
 
@@ -101,18 +101,18 @@ public interface VPlayerFakes extends Player {
             throw new IllegalArgumentException("Must have at least 4 lines");
         }
         var s = Native.scratch();
-        MemorySegment lines = s.alloc(HybridCore.Text.SIZE * 4);
+        MemorySegment lines = s.alloc(SoulCore.Text.SIZE * 4);
         for (int i = 0; i < 4; i++) {
-            MemorySegment.copy(EntityApi.json(s, json.get(i)), 0, lines, i * HybridCore.Text.SIZE, HybridCore.Text.SIZE);
+            MemorySegment.copy(EntityApi.json(s, json.get(i)), 0, lines, i * SoulCore.Text.SIZE, SoulCore.Text.SIZE);
         }
-        MemorySegment spec = s.alloc(HybridPlayers.SignSpec.SIZE);
-        spec.set(JAVA_INT, HybridPlayers.SignSpec.size, (int) HybridPlayers.SignSpec.SIZE);
-        MemorySegment.copy(s.items(lines, 4), 0, spec, HybridPlayers.SignSpec.front, HybridCore.Items.SIZE);
-        MemorySegment.copy(s.items(lines, 0), 0, spec, HybridPlayers.SignSpec.back, HybridCore.Items.SIZE);
+        MemorySegment spec = s.alloc(SoulPlayers.SignSpec.SIZE);
+        spec.set(JAVA_INT, SoulPlayers.SignSpec.size, (int) SoulPlayers.SignSpec.SIZE);
+        MemorySegment.copy(s.items(lines, 4), 0, spec, SoulPlayers.SignSpec.front, SoulCore.Items.SIZE);
+        MemorySegment.copy(s.items(lines, 0), 0, spec, SoulPlayers.SignSpec.back, SoulCore.Items.SIZE);
         MemorySegment.copy(
-                s.str(color.name().toLowerCase(Locale.ROOT)), 0, spec, HybridPlayers.SignSpec.color, HybridCore.Str.SIZE);
-        spec.set(JAVA_INT, HybridPlayers.SignSpec.flags, glowing ? HybridPlayers.sign_flag.GLOWING : 0);
-        HybridPlayers.send_sign(
+                s.str(color.name().toLowerCase(Locale.ROOT)), 0, spec, SoulPlayers.SignSpec.color, SoulCore.Str.SIZE);
+        spec.set(JAVA_INT, SoulPlayers.SignSpec.flags, glowing ? SoulPlayers.sign_flag.GLOWING : 0);
+        SoulPlayers.send_sign(
                 Native.plugin, s.uuid(getUniqueId()), s.pos(loc.getBlockX(), loc.getBlockY(), loc.getBlockZ()), spec);
     }
 
@@ -139,20 +139,20 @@ public interface VPlayerFakes extends Player {
 
     private static int slot(EquipmentSlot slot) {
         return switch (Objects.requireNonNull(slot, "slot")) {
-            case HAND -> HybridPlayers.equipment_slot.MAINHAND;
-            case OFF_HAND -> HybridPlayers.equipment_slot.OFFHAND;
-            case FEET -> HybridPlayers.equipment_slot.FEET;
-            case LEGS -> HybridPlayers.equipment_slot.LEGS;
-            case CHEST -> HybridPlayers.equipment_slot.CHEST;
-            case HEAD -> HybridPlayers.equipment_slot.HEAD;
-            case BODY -> HybridPlayers.equipment_slot.BODY;
-            case SADDLE -> HybridPlayers.equipment_slot.SADDLE;
+            case HAND -> SoulPlayers.equipment_slot.MAINHAND;
+            case OFF_HAND -> SoulPlayers.equipment_slot.OFFHAND;
+            case FEET -> SoulPlayers.equipment_slot.FEET;
+            case LEGS -> SoulPlayers.equipment_slot.LEGS;
+            case CHEST -> SoulPlayers.equipment_slot.CHEST;
+            case HEAD -> SoulPlayers.equipment_slot.HEAD;
+            case BODY -> SoulPlayers.equipment_slot.BODY;
+            case SADDLE -> SoulPlayers.equipment_slot.SADDLE;
         };
     }
 
     /** A new stack handle of a Bukkit stack (the empty stack for null or air). */
     private static long handle(ItemStack item) {
-        return item == null || item.isEmpty() ? HybridCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(item));
+        return item == null || item.isEmpty() ? SoulCore.item_stack.EMPTY : Api.stack(VItemStack.snbt(item));
     }
 
     @Override
@@ -169,18 +169,18 @@ public interface VPlayerFakes extends Player {
         }
         int id = entity.getEntityId();
         var s = Native.scratch();
-        MemorySegment data = s.alloc(HybridPlayers.EquipmentItem.SIZE * items.size());
+        MemorySegment data = s.alloc(SoulPlayers.EquipmentItem.SIZE * items.size());
         long[] handles = new long[items.size()];
         int i = 0;
         try {
             for (Map.Entry<EquipmentSlot, ItemStack> e : items.entrySet()) {
-                long at = i * HybridPlayers.EquipmentItem.SIZE;
+                long at = i * SoulPlayers.EquipmentItem.SIZE;
                 handles[i] = handle(e.getValue());
-                data.set(JAVA_INT, at + HybridPlayers.EquipmentItem.slot, slot(e.getKey()));
-                data.set(JAVA_LONG, at + HybridPlayers.EquipmentItem.stack, handles[i]);
+                data.set(JAVA_INT, at + SoulPlayers.EquipmentItem.slot, slot(e.getKey()));
+                data.set(JAVA_LONG, at + SoulPlayers.EquipmentItem.stack, handles[i]);
                 i++;
             }
-            HybridPlayers.send_equipment(Native.plugin, s.uuid(getUniqueId()), id, s.items(data, i));
+            SoulPlayers.send_equipment(Native.plugin, s.uuid(getUniqueId()), id, s.items(data, i));
         } finally {
             for (long h : handles) {
                 Api.release(h);
@@ -215,7 +215,7 @@ public interface VPlayerFakes extends Player {
             throw new IllegalStateException(what + ": no owner context");
         }
         var uuid = Native.scratch().uuid(getUniqueId());
-        Ctx.check(save ? HybridPlayers.save_live(Ctx.current(), uuid) : HybridPlayers.load_data(Ctx.current(), uuid), what);
+        Ctx.check(save ? SoulPlayers.save_live(Ctx.current(), uuid) : SoulPlayers.load_data(Ctx.current(), uuid), what);
     }
 
     // ----- Calls on the player's world
@@ -243,7 +243,7 @@ public interface VPlayerFakes extends Player {
             var s = Native.scratch();
             MemorySegment out = s.alloc(4);
             Ctx.check(
-                    HybridPlayers.cooldown(Ctx.current(), s.uuid(getUniqueId()), s.str(group), out),
+                    SoulPlayers.cooldown(Ctx.current(), s.uuid(getUniqueId()), s.str(group), out),
                     "Player.getCooldown");
             return out.get(JAVA_INT, 0);
         });
@@ -262,7 +262,7 @@ public interface VPlayerFakes extends Player {
             player.requireSession();
             var s = Native.scratch();
             Ctx.check(
-                    HybridPlayers.set_cooldown(Ctx.current(), s.uuid(getUniqueId()), s.str(group), set),
+                    SoulPlayers.set_cooldown(Ctx.current(), s.uuid(getUniqueId()), s.str(group), set),
                     "Player.setCooldown");
         });
     }
@@ -318,6 +318,18 @@ public interface VPlayerFakes extends Player {
     // ----- Books and sign editors
 
     @Override
+    default void openBook(net.kyori.adventure.inventory.Book book) {
+        Objects.requireNonNull(book, "book");
+        ItemStack item = new ItemStack(Material.WRITTEN_BOOK);
+        org.bukkit.inventory.meta.BookMeta meta = (org.bukkit.inventory.meta.BookMeta) item.getItemMeta();
+        meta.title(book.title());
+        meta.author(book.author());
+        meta.pages(book.pages());
+        item.setItemMeta(meta);
+        openBook(item);
+    }
+
+    @Override
     default void openBook(ItemStack book) {
         Objects.requireNonNull(book, "book");
         if (book.getType() != Material.WRITTEN_BOOK && book.getType() != Material.WRITABLE_BOOK) {
@@ -329,7 +341,7 @@ public interface VPlayerFakes extends Player {
                 () -> {
                     long stack = Api.stack(snbt);
                     try {
-                        return HybridPlayers.open_book(
+                        return SoulPlayers.open_book(
                                 Ctx.current(), Native.scratchKept().uuid(uuid), stack);
                     } finally {
                         Api.release(stack);
@@ -344,7 +356,7 @@ public interface VPlayerFakes extends Player {
         onWorld(
                 () -> {
                     var s = Native.scratch();
-                    return HybridPlayers.open_sign(Ctx.current(), s.uuid(uuid), s.pos(x, y, z), front ? 1 : 0);
+                    return SoulPlayers.open_sign(Ctx.current(), s.uuid(uuid), s.pos(x, y, z), front ? 1 : 0);
                 },
                 "Player.openSign");
     }

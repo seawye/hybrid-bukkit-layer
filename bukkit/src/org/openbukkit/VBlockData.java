@@ -11,19 +11,40 @@ import org.openbukkit.jvm.Native;
  * Each block is an instance of its data class ({@code Ageable} for wheat, {@code Stairs} for
  * stairs, as {@code BlockType.Typed} names it), with the properties of {@link BlockProperties}.
  */
-public abstract class VBlockData extends BlockProperties implements BlockData {
-    private static final java.util.Map<Material, MethodHandle> TYPED = new java.util.concurrent.ConcurrentHashMap<>();
+public abstract class VBlockData extends BlockProperties implements BlockData, Cloneable {
+    /**
+     * A block data of each material's data class, by ordinal, that new ones are copied from (a
+     * copy allocates as a plain {@code new} would, a constructor handle that is not constant does
+     * not); filled on first use (a race only builds one twice), never handed out.
+     */
+    private static final VBlockData[] PROTOTYPES = new VBlockData[Material.values().length];
 
     protected VBlockData(int state) {
         super(state);
     }
 
     public static BlockData of(int state) {
+        Material material = Materials.of(state);
+        VBlockData prototype = PROTOTYPES[material.ordinal()];
+        if (prototype == null) {
+            try {
+                prototype = (VBlockData) constructor(material).invokeExact(state);
+            } catch (Throwable t) {
+                throw Native.rethrow(t);
+            }
+            PROTOTYPES[material.ordinal()] = prototype;
+        }
+        VBlockData data = prototype.copy();
+        data.state = state;
+        return data;
+    }
+
+    /** A field by field copy: the constructors only store the state. */
+    private VBlockData copy() {
         try {
-            return (VBlockData) TYPED.computeIfAbsent(Materials.of(state), VBlockData::constructor)
-                    .invokeExact(state);
-        } catch (Throwable t) {
-            throw Native.rethrow(t);
+            return (VBlockData) fieldCopy();
+        } catch (CloneNotSupportedException e) {
+            throw new IllegalStateException(e);
         }
     }
 
@@ -195,7 +216,7 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
     /** The state can occlude ({@code canOcclude}), unlike the block type's, which is whether it conducts redstone. */
     @Override
     public boolean isOccluding() {
-        return BlockFacts.of(state).has(org.openbukkit.abi.HybridData.block_state_flag.OCCLUDING);
+        return BlockFacts.of(state).has(org.openbukkit.abi.SoulData.block_state_flag.OCCLUDING);
     }
 
     @Override
@@ -220,16 +241,17 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
 
     @Override
     public boolean isRandomlyTicked() {
-        return BlockFacts.of(state).has(org.openbukkit.abi.HybridData.block_state_flag.RANDOM_TICKS);
+        return BlockFacts.of(state).has(org.openbukkit.abi.SoulData.block_state_flag.RANDOM_TICKS);
     }
 
     @Override
     public boolean requiresCorrectToolForDrops() {
-        return BlockFacts.of(state).has(org.openbukkit.abi.HybridData.block_state_flag.REQUIRES_TOOL);
+        return BlockFacts.of(state).has(org.openbukkit.abi.SoulData.block_state_flag.REQUIRES_TOOL);
     }
 
     @Override
     public boolean isPreferredTool(org.bukkit.inventory.ItemStack tool) {
+        VEntityKinds.notNull(tool, "tool");
         return BlockFacts.preferredTool(tool, state);
     }
 
@@ -242,19 +264,22 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
     /** {@code isFaceSturdy} on an empty level ({@code hybrid.blocks} 1.2). */
     @Override
     public boolean isFaceSturdy(org.bukkit.block.BlockFace face, org.bukkit.block.BlockSupport support) {
+        VEntityKinds.notNull(face, "face");
+        VEntityKinds.notNull(support, "support");
         int f = BlockFacts.face(face);
         if (f < 0) {
-            throw new IllegalArgumentException("The face must be one of the six sides of a block (" + face + ")");
+            // as Paper: a face that is no side of a block has no direction
+            throw new NullPointerException("The face must be one of the six sides of a block (" + face + ")");
         }
         int kind = switch (support) {
-            case FULL -> org.openbukkit.abi.HybridBlocks.support_type.FULL;
-            case CENTER -> org.openbukkit.abi.HybridBlocks.support_type.CENTER;
-            case RIGID -> org.openbukkit.abi.HybridBlocks.support_type.RIGID;
+            case FULL -> org.openbukkit.abi.SoulBlocks.support_type.FULL;
+            case CENTER -> org.openbukkit.abi.SoulBlocks.support_type.CENTER;
+            case RIGID -> org.openbukkit.abi.SoulBlocks.support_type.RIGID;
         };
         var s = org.openbukkit.jvm.Native.scratch();
         java.lang.foreign.MemorySegment out = s.alloc(4);
         Ctx.check(
-                org.openbukkit.abi.HybridBlocks.face_sturdy(org.openbukkit.jvm.Native.plugin, state, f, kind, out),
+                org.openbukkit.abi.SoulBlocks.face_sturdy(org.openbukkit.jvm.Native.plugin, state, f, kind, out),
                 "BlockData.isFaceSturdy");
         return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != 0;
     }
@@ -267,13 +292,13 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
         }
         VWorld world = (VWorld) block.getWorld();
         var s = org.openbukkit.jvm.Native.scratch();
-        java.lang.foreign.MemorySegment pos = s.alloc(org.openbukkit.abi.HybridCore.BlockPos.SIZE);
-        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridCore.BlockPos.x, block.getX());
-        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridCore.BlockPos.y, block.getY());
-        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridCore.BlockPos.z, block.getZ());
+        java.lang.foreign.MemorySegment pos = s.alloc(org.openbukkit.abi.SoulCore.BlockPos.SIZE);
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.x, block.getX());
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.y, block.getY());
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.z, block.getZ());
         java.lang.foreign.MemorySegment out = s.alloc(4);
         Ctx.check(
-                org.openbukkit.abi.HybridBlocks.can_survive(Ctx.current(), Api.world(world.id), pos, state, out),
+                org.openbukkit.abi.SoulBlocks.can_survive(Ctx.current(), Api.world(world.id), pos, state, out),
                 "BlockData.isSupported");
         return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) != 0;
     }
@@ -290,22 +315,22 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
             throw new IllegalArgumentException("location must have a world");
         }
         var s = org.openbukkit.jvm.Native.scratch();
-        java.lang.foreign.MemorySegment pos = s.alloc(org.openbukkit.abi.HybridCore.BlockPos.SIZE);
-        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridCore.BlockPos.x, location.getBlockX());
-        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridCore.BlockPos.y, location.getBlockY());
-        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.HybridCore.BlockPos.z, location.getBlockZ());
+        java.lang.foreign.MemorySegment pos = s.alloc(org.openbukkit.abi.SoulCore.BlockPos.SIZE);
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.x, location.getBlockX());
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.y, location.getBlockY());
+        pos.set(java.lang.foreign.ValueLayout.JAVA_INT, org.openbukkit.abi.SoulCore.BlockPos.z, location.getBlockZ());
         java.util.List<org.bukkit.util.BoundingBox> boxes = new java.util.ArrayList<>();
         int status = org.openbukkit.jvm.Native.forEach(
-                sink -> org.openbukkit.abi.HybridBlocks.state_shape(org.openbukkit.jvm.Native.plugin, state, pos, sink),
+                sink -> org.openbukkit.abi.SoulBlocks.state_shape(org.openbukkit.jvm.Native.plugin, state, pos, sink),
                 b -> {
                     double[] v = new double[6];
                     for (int i = 0; i < 3; i++) {
                         v[i] = b.get(
                                 java.lang.foreign.ValueLayout.JAVA_DOUBLE,
-                                org.openbukkit.abi.HybridCore.Aabb.min + i * 8L);
+                                org.openbukkit.abi.SoulCore.Aabb.min + i * 8L);
                         v[3 + i] = b.get(
                                 java.lang.foreign.ValueLayout.JAVA_DOUBLE,
-                                org.openbukkit.abi.HybridCore.Aabb.max + i * 8L);
+                                org.openbukkit.abi.SoulCore.Aabb.max + i * 8L);
                     }
                     boxes.add(new org.bukkit.util.BoundingBox(v[0], v[1], v[2], v[3], v[4], v[5]));
                 });
@@ -317,7 +342,7 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
     @Override
     public boolean isReplaceable() {
         int[] info = NativeAccess.blockType(getMaterial().getKey().toString());
-        return info != null && (info[3] & org.openbukkit.abi.HybridData.block_type_flag.REPLACEABLE) != 0;
+        return info != null && (info[3] & org.openbukkit.abi.SoulData.block_type_flag.REPLACEABLE) != 0;
     }
 
     @Override
@@ -327,7 +352,8 @@ public abstract class VBlockData extends BlockProperties implements BlockData {
 
     @Override
     public BlockData merge(BlockData data) {
-        if (data == null || data.getMaterial() != getMaterial()) {
+        java.util.Objects.requireNonNull(data, "data");
+        if (data.getMaterial() != getMaterial()) {
             throw new IllegalArgumentException("States have different types (got " + data + ", expected " + this + ")");
         }
         return data;

@@ -25,11 +25,9 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
     /** The world index that stands for the global owner in {@link #sync}. */
     static final int GLOBAL = -1;
 
-    private static final MemorySegment RUN = Native.upcall(VScheduler.class, "run", HybridScheduler.Fn.TaskFn);
+    private static final MemorySegment RUN = Native.upcall(VScheduler.class, "run", SoulScheduler.Fn.TaskFn);
     private static final AtomicInteger IDS = new AtomicInteger();
     static final Map<Integer, Task> TASKS = new ConcurrentHashMap<>();
-    private final java.util.Set<java.util.concurrent.CompletableFuture<?>> waiters = ConcurrentHashMap.newKeySet();
-    private volatile boolean shuttingDown;
     private final ExecutorService async = Executors.newCachedThreadPool(AsyncThread::new);
 
     /** A thread of the layer's async tasks: it may wait for a world's owner ({@link #onWorldAndWait}). */
@@ -45,50 +43,31 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
      * Paper allows from async tasks (an entity's persistent data). Only from an {@link AsyncThread}.
      */
     <T> T onWorldAndWait(int world, java.util.function.Supplier<T> body) {
-        if (shuttingDown) {
-            throw new IllegalStateException("World call cancelled during shutdown");
-        }
         java.util.concurrent.CompletableFuture<T> result = new java.util.concurrent.CompletableFuture<>();
-        waiters.add(result);
         var claimed = new java.util.concurrent.atomic.AtomicBoolean();
+        onWorld(world, () -> {
+            if (!claimed.compareAndSet(false, true)) return;
+            try {
+                result.complete(body.get());
+            } catch (RuntimeException | Error e) {
+                result.completeExceptionally(e);
+            }
+        });
         try {
-            if (shuttingDown) {
-                throw new IllegalStateException("World call cancelled during shutdown");
+            return result.get(10, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (java.util.concurrent.TimeoutException | InterruptedException e) {
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+            if (claimed.compareAndSet(false, true)) {
+                throw new IllegalStateException("World call cancelled before execution", e);
             }
-            Task scheduled = sync(
-                    null,
-                    () -> {
-                        if (!claimed.compareAndSet(false, true)) return;
-                        try {
-                            result.complete(body.get());
-                        } catch (RuntimeException | Error e) {
-                            result.completeExceptionally(e);
-                        }
-                    },
-                    0,
-                    0,
-                    world);
-            try {
-                return result.get(10, java.util.concurrent.TimeUnit.SECONDS);
-            } catch (java.util.concurrent.TimeoutException
-                    | InterruptedException
-                    | java.util.concurrent.CancellationException e) {
-                if (e instanceof InterruptedException) Thread.currentThread().interrupt();
-                if (claimed.compareAndSet(false, true)) {
-                    scheduled.cancel();
-                    throw new IllegalStateException("World call cancelled before execution", e);
-                }
-                // Once the owner has started, only its actual result can settle a write.
-            } catch (java.util.concurrent.ExecutionException e) {
-                throw Native.rethrow(e.getCause());
-            }
-            try {
-                return result.join();
-            } catch (java.util.concurrent.CompletionException e) {
-                throw Native.rethrow(e.getCause());
-            }
-        } finally {
-            waiters.remove(result);
+            // Once the owner has started, only its actual result can settle a write.
+        } catch (java.util.concurrent.ExecutionException e) {
+            throw Native.rethrow(e.getCause());
+        }
+        try {
+            return result.join();
+        } catch (java.util.concurrent.CompletionException e) {
+            throw Native.rethrow(e.getCause());
         }
     }
 
@@ -117,16 +96,9 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                 body.run();
             } catch (Throwable t) {
                 RepeatedErrors.log(
-                        HybridCore.log_level.WARN,
+                        SoulCore.log_level.WARN,
                         "Task #" + id + " of " + (plugin == null ? "the layer" : plugin.getName()) + " threw",
                         t);
-                if (plugin != null) {
-                    VPluginManager.reportException(new com.destroystokyo.paper.exception.ServerSchedulerException(
-                            "Task #" + id + " of " + plugin.getName() + " generated an exception", t, this));
-                } else {
-                    VPluginManager.reportException(new com.destroystokyo.paper.exception.ServerInternalException(
-                            "Task #" + id + " of the layer generated an exception", t));
-                }
             } finally {
                 running = false;
             }
@@ -157,7 +129,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
             cancelled = true;
             TASKS.remove(id);
             if (sync) {
-                HybridScheduler.cancel(Native.plugin, nativeId);
+                SoulScheduler.cancel(Native.plugin, nativeId);
             }
         }
     }
@@ -189,7 +161,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                 if (seen == null) {
                     SEEN.put(plugin, new SlowTasks());
                     Native.log(
-                            HybridCore.log_level.WARN,
+                            SoulCore.log_level.WARN,
                             "Task of " + plugin + " (" + name(task) + ") ran " + took
                                     + " ms on the server thread; further slow ones within " + WINDOW_MS / 1000
                                     + " s are counted");
@@ -213,7 +185,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                     boolean ended = all || now - seen.since >= WINDOW_MS;
                     if (ended && seen.count > 0) {
                         Native.log(
-                                HybridCore.log_level.WARN,
+                                SoulCore.log_level.WARN,
                                 seen.count + " more slow tasks of " + e.getKey() + " in "
                                         + (now - seen.since) / 1000 + " s: " + seen.total + " ms in total, the longest "
                                         + seen.longest + " ms (" + seen.longestTask + ")");
@@ -234,7 +206,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
     private static int run(MemorySegment user, MemorySegment ctx) {
         Task task = TASKS.get((int) user.address());
         if (task == null || task.cancelled) {
-            return HybridCore.status.OK;
+            return SoulCore.status.OK;
         }
         MemorySegment previous = Ctx.current();
         Ctx.set(ctx);
@@ -255,20 +227,15 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                 TASKS.remove(task.id);
             }
         }
-        return HybridCore.status.OK;
+        return SoulCore.status.OK;
     }
 
     /** Cancels every task and ends the async threads (the layer is unloaded). */
     void shutdown() {
-        shuttingDown = true;
         SlowTasks.report(true);
         for (Task t : TASKS.values()) {
             t.cancel();
         }
-        for (java.util.concurrent.CompletableFuture<?> waiter : waiters) {
-            waiter.cancel(true);
-        }
-        waiters.clear();
         async.shutdownNow();
     }
 
@@ -283,58 +250,35 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
     }
 
     private Task sync(Plugin plugin, Runnable body, long delay, long period) {
-        int world = defaultSyncWorld(plugin);
-        return sync(plugin, body, delay, period, world);
-    }
-
-    /**
-     * Default owner for legacy Bukkit sync tasks. Using the exclusive/global owner stops every
-     * world, which makes common bStats/metrics/read-only tasks stall the whole server. Prefer a
-     * single world owner when one is available; keep exclusive for internal/layer tasks, when no
-     * world exists, or on multi-world servers where cross-world safety is unknown.
-     */
-    private int defaultSyncWorld(Plugin plugin) {
-        if (plugin == null) {
-            return GLOBAL;
-        }
-        java.util.List<org.bukkit.World> worlds = Layer.server == null ? null : Layer.server.getWorlds();
-        if (worlds == null || worlds.isEmpty()) {
-            return GLOBAL;
-        }
-        if (worlds.size() == 1 && worlds.get(0) instanceof VWorld w) {
-            return w.id();
-        }
-        // Multi-world servers still need cross-world safety for unknown legacy tasks.
-        // Plugins that know their target world should use region/entity/Folia schedulers.
-        return GLOBAL;
+        return sync(plugin, body, delay, period, GLOBAL);
     }
 
     Task sync(Plugin plugin, Runnable body, long delay, long period, int world) {
         Task task = new Task(plugin, body, true, period > 0);
         TASKS.put(task.id, task);
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(HybridScheduler.TaskSpec.SIZE);
+        MemorySegment spec = s.alloc(SoulScheduler.TaskSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, HybridScheduler.TaskSpec.size, (int) HybridScheduler.TaskSpec.SIZE);
+        spec.set(JAVA_INT, SoulScheduler.TaskSpec.size, (int) SoulScheduler.TaskSpec.SIZE);
         spec.set(
                 JAVA_INT,
-                HybridScheduler.TaskSpec.owner + HybridCore.Owner.kind,
-                world == GLOBAL ? HybridCore.owner.EXCLUSIVE : HybridCore.owner.WORLD);
+                SoulScheduler.TaskSpec.owner + SoulCore.Owner.kind,
+                world == GLOBAL ? SoulCore.owner.EXCLUSIVE : SoulCore.owner.WORLD);
         if (world != GLOBAL) {
             long handle = Api.handle(world);
-            spec.set(JAVA_INT, HybridScheduler.TaskSpec.owner + HybridCore.Owner.world + HybridCore.WorldHandle.index, (int)
+            spec.set(JAVA_INT, SoulScheduler.TaskSpec.owner + SoulCore.Owner.world + SoulCore.WorldHandle.index, (int)
                     handle);
             spec.set(
                     JAVA_INT,
-                    HybridScheduler.TaskSpec.owner + HybridCore.Owner.world + HybridCore.WorldHandle.generation,
+                    SoulScheduler.TaskSpec.owner + SoulCore.Owner.world + SoulCore.WorldHandle.generation,
                     (int) (handle >>> 32));
         }
-        spec.set(JAVA_LONG, HybridScheduler.TaskSpec.delay_ticks, Math.max(delay, 0));
-        spec.set(JAVA_LONG, HybridScheduler.TaskSpec.period_ticks, Math.max(period, 0));
-        spec.set(ADDRESS, HybridScheduler.TaskSpec.run, RUN);
-        spec.set(ADDRESS, HybridScheduler.TaskSpec.user, MemorySegment.ofAddress(task.id));
+        spec.set(JAVA_LONG, SoulScheduler.TaskSpec.delay_ticks, Math.max(delay, 0));
+        spec.set(JAVA_LONG, SoulScheduler.TaskSpec.period_ticks, Math.max(period, 0));
+        spec.set(ADDRESS, SoulScheduler.TaskSpec.run, RUN);
+        spec.set(ADDRESS, SoulScheduler.TaskSpec.user, MemorySegment.ofAddress(task.id));
         MemorySegment out = s.alloc(8);
-        Ctx.check(HybridScheduler.schedule(Native.plugin, spec, out), "schedule");
+        Ctx.check(SoulScheduler.schedule(Native.plugin, spec, out), "schedule");
         task.nativeId = out.get(JAVA_LONG, 0);
         return task;
     }

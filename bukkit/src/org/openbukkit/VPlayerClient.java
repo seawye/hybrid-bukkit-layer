@@ -12,7 +12,7 @@ import net.md_5.bungee.api.chat.BaseComponent;
 import org.bukkit.Location;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
-import org.openbukkit.abi.HybridPlayers;
+import org.openbukkit.abi.SoulPlayers;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -284,20 +284,20 @@ public interface VPlayerClient extends Player, VPlayerProgress {
 
     @Override
     default void showWinScreen() {
-        screen(org.openbukkit.abi.HybridClient.screen.CREDITS, 4, 1);
+        screen(org.openbukkit.abi.SoulClient.screen.CREDITS, 4, 1);
     }
 
     @Override
     default void showDemoScreen() {
-        screen(org.openbukkit.abi.HybridClient.screen.DEMO, 5, 0);
+        screen(org.openbukkit.abi.SoulClient.screen.DEMO, 5, 0);
     }
 
     @Override
     default void showElderGuardian(boolean silent) {
         screen(
                 silent
-                        ? org.openbukkit.abi.HybridClient.screen.ELDER_GUARDIAN_SILENT
-                        : org.openbukkit.abi.HybridClient.screen.ELDER_GUARDIAN,
+                        ? org.openbukkit.abi.SoulClient.screen.ELDER_GUARDIAN_SILENT
+                        : org.openbukkit.abi.SoulClient.screen.ELDER_GUARDIAN,
                 10,
                 silent ? 0 : 1);
     }
@@ -406,7 +406,7 @@ public interface VPlayerClient extends Player, VPlayerProgress {
                 all.add(new ClientApi.Link(
                         link.getType() != null
                                 ? link.getType().ordinal()
-                                : org.openbukkit.abi.HybridClient.server_link.CUSTOM,
+                                : org.openbukkit.abi.SoulClient.server_link.CUSTOM,
                         link.displayName(),
                         link.getUrl().toString()));
             }
@@ -439,7 +439,7 @@ public interface VPlayerClient extends Player, VPlayerProgress {
     @Override
     default void transfer(String host, int port) {
         var s = Native.scratch();
-        HybridPlayers.transfer(Native.plugin, s.uuid(getUniqueId()), s.str(host), port);
+        SoulPlayers.transfer(Native.plugin, s.uuid(getUniqueId()), s.str(host), port);
     }
 
     @Override
@@ -498,6 +498,6 @@ public interface VPlayerClient extends Player, VPlayerProgress {
         if (total < 0) {
             throw new IllegalArgumentException("total must be non-negative, was " + total);
         }
-        ((VPlayer) this).set(org.openbukkit.abi.HybridEntities.prop.PLAYER_XP_TOTAL, total);
+        ((VPlayer) this).set(org.openbukkit.abi.SoulEntities.prop.PLAYER_XP_TOTAL, total);
     }
 }

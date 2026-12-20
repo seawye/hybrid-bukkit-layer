@@ -19,7 +19,7 @@ import org.bukkit.event.entity.EntityPotionEffectEvent;
 import org.bukkit.event.entity.EntityRemoveEvent;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.util.Vector;
-import org.openbukkit.abi.HybridEvents;
+import org.openbukkit.abi.SoulEvents;
 
 /**
  * The events Paper fires while a plugin's own API call changes something (a potion effect, a pose,
@@ -60,30 +60,6 @@ final class ApiEvents {
     }
 
     // ----- Potion effects
-
-    /** A plugin adds an effect; false when the event is cancelled. */
-    static boolean potionAdded(Entity entity, PotionEffect before, PotionEffect effect) {
-        if (!(entity instanceof LivingEntity living)
-                || entity instanceof Player
-                || !Events.listens(EntityPotionEffectEvent.class)) {
-            return true;
-        }
-        boolean override = before != null
-                && (effect.getAmplifier() > before.getAmplifier()
-                        || effect.getAmplifier() == before.getAmplifier() && longer(effect, before));
-        return call(new EntityPotionEffectEvent(
-                living,
-                before,
-                effect,
-                null,
-                EntityPotionEffectEvent.Cause.PLUGIN,
-                before == null ? EntityPotionEffectEvent.Action.ADDED : EntityPotionEffectEvent.Action.CHANGED,
-                override));
-    }
-
-    private static boolean longer(PotionEffect a, PotionEffect b) {
-        return !b.isInfinite() && (a.isInfinite() || a.getDuration() > b.getDuration());
-    }
 
     /** A plugin removes an effect; false when the event is cancelled. */
     static boolean potionRemoved(Entity entity, PotionEffect before) {
@@ -144,7 +120,7 @@ final class ApiEvents {
 
     /** A plugin removes {@code entity}: Paper's removal events now, cause {@code PLUGIN}. */
     static void removed(Entity entity) {
-        VEntityBody.removed(entity, HybridEvents.remove_cause.PLUGIN);
+        VEntityBody.removed(entity, SoulEvents.remove_cause.PLUGIN);
         if (Events.listens(EntityRemoveFromWorldEvent.class)) {
             call(new EntityRemoveFromWorldEvent(entity, entity.getWorld()));
         }

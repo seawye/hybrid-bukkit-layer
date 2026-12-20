@@ -6,10 +6,10 @@
 
 #include "hybrid.h"
 
-HybridHostRoot *ob_root_new(uint16_t abi_minor);
-const HybridPluginInfo *ob_open(const char *path, const char **error);
-HybridStatus ob_load(const HybridPluginInfo *info, const HybridHostRoot *root, HybridPluginId plugin);
-HybridStatus ob_lifecycle(HybridLifecycleFn hook, HybridContext *ctx);
+SoulHostRoot *ob_root_new(uint16_t abi_minor);
+const SoulPluginInfo *ob_open(const char *path, const char **error);
+SoulStatus ob_load(const SoulPluginInfo *info, const SoulHostRoot *root, SoulPluginId plugin);
+SoulStatus ob_lifecycle(SoulLifecycleFn hook, SoulContext *ctx);
 /* This thread's last error for the root table's last_error (copied), or none. */
 void ob_set_error(const char *message);
 void ob_clear_error(void);

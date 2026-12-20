@@ -21,8 +21,8 @@ import org.bukkit.entity.Strider;
 import org.bukkit.entity.Tameable;
 import org.bukkit.entity.Vex;
 import org.bukkit.entity.Wolf;
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridEntities;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEntities;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -77,7 +77,7 @@ final class VEntityProps {
 
     /** The ticks left of a neutral mob's anger ({@code getRemainingPersistentAngerTime}). */
     static int anger(Entity e) {
-        double end = get(e, HybridEntities.prop.ANGER_END, -1);
+        double end = get(e, SoulEntities.prop.ANGER_END, -1);
         if (end < 0) {
             return 0;
         }
@@ -88,7 +88,7 @@ final class VEntityProps {
     /** {@code setRemainingPersistentAngerTime}: angry for {@code ticks} from now, not angry for 0 or less. */
     static void setAnger(Entity e, int ticks, String what) {
         double end = ticks > 0 ? (double) (e.getWorld().getGameTime() + ticks) : -1;
-        set(e, HybridEntities.prop.ANGER_END, end, what);
+        set(e, SoulEntities.prop.ANGER_END, end, what);
     }
 
     /**
@@ -133,10 +133,10 @@ final class VEntityProps {
         Object[] before =
                 target instanceof org.bukkit.entity.ArmorStand && target instanceof VEntity v ? v.dataNow() : null;
         int status = hurt(uuid, (float) amount, type, cause, hit, at);
-        if (before != null && status == HybridCore.status.OK) {
+        if (before != null && status == SoulCore.status.OK) {
             ((VEntity) target).keepIfGone(before);
         }
-        if (status == HybridCore.status.INVALID_ARGUMENT) {
+        if (status == SoulCore.status.INVALID_ARGUMENT) {
             throw new IllegalArgumentException("Damageable.damage: the amount or the location is not finite");
         }
         Ctx.check(status, "Damageable.damage");
@@ -145,43 +145,43 @@ final class VEntityProps {
     private static int hurt(UUID entity, float amount, String type, UUID causing, UUID direct, double[] pos) {
         int key = Api.key(type);
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(HybridEntities.DamageSpec.SIZE);
+        MemorySegment spec = s.alloc(SoulEntities.DamageSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, HybridEntities.DamageSpec.size, (int) HybridEntities.DamageSpec.SIZE);
-        spec.set(JAVA_INT, HybridEntities.DamageSpec.kind, key);
+        spec.set(JAVA_INT, SoulEntities.DamageSpec.size, (int) SoulEntities.DamageSpec.SIZE);
+        spec.set(JAVA_INT, SoulEntities.DamageSpec.kind, key);
         if (causing != null) {
-            MemorySegment.copy(s.uuid(causing), 0, spec, HybridEntities.DamageSpec.causing, HybridCore.Uuid.SIZE);
+            MemorySegment.copy(s.uuid(causing), 0, spec, SoulEntities.DamageSpec.causing, SoulCore.Uuid.SIZE);
         }
         if (direct != null) {
-            MemorySegment.copy(s.uuid(direct), 0, spec, HybridEntities.DamageSpec.direct, HybridCore.Uuid.SIZE);
+            MemorySegment.copy(s.uuid(direct), 0, spec, SoulEntities.DamageSpec.direct, SoulCore.Uuid.SIZE);
         }
         if (pos != null) {
-            spec.set(JAVA_INT, HybridEntities.DamageSpec.has_pos, 1);
-            spec.set(JAVA_DOUBLE, HybridEntities.DamageSpec.pos + HybridCore.Vec3.x, pos[0]);
-            spec.set(JAVA_DOUBLE, HybridEntities.DamageSpec.pos + HybridCore.Vec3.y, pos[1]);
-            spec.set(JAVA_DOUBLE, HybridEntities.DamageSpec.pos + HybridCore.Vec3.z, pos[2]);
+            spec.set(JAVA_INT, SoulEntities.DamageSpec.has_pos, 1);
+            spec.set(JAVA_DOUBLE, SoulEntities.DamageSpec.pos + SoulCore.Vec3.x, pos[0]);
+            spec.set(JAVA_DOUBLE, SoulEntities.DamageSpec.pos + SoulCore.Vec3.y, pos[1]);
+            spec.set(JAVA_DOUBLE, SoulEntities.DamageSpec.pos + SoulCore.Vec3.z, pos[2]);
         }
         MemorySegment out = s.alloc(8);
-        return HybridEntities.damage(Ctx.current(), s.uuid(entity), amount, spec, out);
+        return SoulEntities.damage(Ctx.current(), s.uuid(entity), amount, spec, out);
     }
 
     public interface KTamed extends Tameable {
         /** Tame or wild: a wild animal loses its owner, a wolf gets its tame or wild health. */
         @Override
         default void setTamed(boolean tame) {
-            set(this, HybridEntities.prop.TAMED, tame ? 1 : 0, "Tameable.setTamed");
+            set(this, SoulEntities.prop.TAMED, tame ? 1 : 0, "Tameable.setTamed");
         }
     }
 
     public interface KPlayingDead extends Axolotl {
         @Override
         default boolean isPlayingDead() {
-            return flag(this, HybridEntities.prop.PLAYING_DEAD);
+            return flag(this, SoulEntities.prop.PLAYING_DEAD);
         }
 
         @Override
         default void setPlayingDead(boolean dead) {
-            set(this, HybridEntities.prop.PLAYING_DEAD, dead ? 1 : 0, "Axolotl.setPlayingDead");
+            set(this, SoulEntities.prop.PLAYING_DEAD, dead ? 1 : 0, "Axolotl.setPlayingDead");
         }
     }
 
@@ -190,7 +190,7 @@ final class VEntityProps {
         @Override
         default Spellcaster.Spell getSpell() {
             Spellcaster.Spell[] spells = Spellcaster.Spell.values();
-            int id = (int) VEntityProps.get(this, HybridEntities.prop.SPELL, 0);
+            int id = (int) VEntityProps.get(this, SoulEntities.prop.SPELL, 0);
             return id >= 0 && id < spells.length ? spells[id] : Spellcaster.Spell.NONE;
         }
 
@@ -198,7 +198,7 @@ final class VEntityProps {
         default void setSpell(Spellcaster.Spell spell) {
             set(
                     this,
-                    HybridEntities.prop.SPELL,
+                    SoulEntities.prop.SPELL,
                     VEntityKinds.notNull(spell, "Spell").ordinal(),
                     "Spellcaster.setSpell");
         }
@@ -207,36 +207,36 @@ final class VEntityProps {
     public interface KShivering extends Strider {
         @Override
         default boolean isShivering() {
-            return flag(this, HybridEntities.prop.SHIVERING);
+            return flag(this, SoulEntities.prop.SHIVERING);
         }
 
         @Override
         default void setShivering(boolean shivering) {
-            set(this, HybridEntities.prop.SHIVERING, shivering ? 1 : 0, "Strider.setShivering");
+            set(this, SoulEntities.prop.SHIVERING, shivering ? 1 : 0, "Strider.setShivering");
         }
     }
 
     public interface KVexCharging extends Vex {
         @Override
         default boolean isCharging() {
-            return flag(this, HybridEntities.prop.CHARGING);
+            return flag(this, SoulEntities.prop.CHARGING);
         }
 
         @Override
         default void setCharging(boolean charging) {
-            set(this, HybridEntities.prop.CHARGING, charging ? 1 : 0, "Vex.setCharging");
+            set(this, SoulEntities.prop.CHARGING, charging ? 1 : 0, "Vex.setCharging");
         }
     }
 
     public interface KGhastCharging extends Ghast {
         @Override
         default boolean isCharging() {
-            return flag(this, HybridEntities.prop.CHARGING);
+            return flag(this, SoulEntities.prop.CHARGING);
         }
 
         @Override
         default void setCharging(boolean charging) {
-            set(this, HybridEntities.prop.CHARGING, charging ? 1 : 0, "Ghast.setCharging");
+            set(this, SoulEntities.prop.CHARGING, charging ? 1 : 0, "Ghast.setCharging");
         }
     }
 

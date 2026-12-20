@@ -39,8 +39,8 @@ import org.bukkit.inventory.EntityEquipment;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.loot.LootTable;
-import org.openbukkit.abi.HybridEntities;
-import org.openbukkit.abi.HybridEvents;
+import org.openbukkit.abi.SoulEntities;
+import org.openbukkit.abi.SoulEvents;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -74,7 +74,7 @@ final class VEntityBody {
     /** Whether the server has entities 1.10 (asked once). */
     private static final class On {
         static final boolean ON =
-                !Native.table(HybridEntities.NAME, HybridEntities.MAJOR, 10).equals(MemorySegment.NULL);
+                !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 10).equals(MemorySegment.NULL);
     }
 
     static void need(String what) {
@@ -89,6 +89,10 @@ final class VEntityBody {
         int world = VEntityTraits.asyncWorld(e);
         if (world >= 0) {
             return Layer.server.scheduler.onWorldAndWait(world, () -> number(e, prop, what));
+        }
+        Double kept = VEntityBase.removedKept(e, prop);
+        if (kept != null) {
+            return kept;
         }
         return Api.number(VEntityGameActs.value(e, prop, what));
     }
@@ -134,11 +138,20 @@ final class VEntityBody {
         }
     };
 
-    /** Remembers the cause ({@code HybridEvents.remove_cause}) of an entity's removal. */
+    /** Remembers the cause ({@code SoulEvents.remove_cause}) of an entity's removal. */
     static void removed(Entity e, int cause) {
         synchronized (REMOVED) {
             REMOVED.put(e.getUniqueId(), cause);
         }
+    }
+
+    /**
+     * Whether Paper's armor stand died without a removal event (its kill removes it without a cause),
+     * which a plugin's {@code remove} then still fires once, with cause {@code PLUGIN}.
+     */
+    static boolean standKilledQuietly(Entity e) {
+        return e instanceof org.bukkit.entity.ArmorStand
+                && removeCause(e) == org.openbukkit.abi.SoulEvents.remove_cause.DEATH;
     }
 
     /** The remembered cause of the entity's removal, -1 when the layer did not see it. */
@@ -326,7 +339,7 @@ final class VEntityBody {
         @Override
         default float getHurtDirection() {
             if (this instanceof VPlayer player) {
-                if (HybridEntities.hostMinor() < 14) {
+                if (SoulEntities.hostMinor() < 14) {
                     throw new UnsupportedOperationException("Player.getHurtDirection requires entities 1.14");
                 }
                 return (float) player.get(HURT_DIRECTION);
@@ -399,9 +412,9 @@ final class VEntityBody {
         /** {@code ItemStack.hurtAndBreak} of the slot's stack; viewers see it break. */
         @Override
         default void damageItemStack(EquipmentSlot slot, int amount) {
-            VEntityKinds.notNull(slot, "Slot");
             EntityEquipment eq = getEquipment();
-            if (eq == null) {
+            if (slot == null || eq == null) {
+                // as Paper: no slot holds no item to damage
                 return;
             }
             ItemStack before = eq.getItem(slot);
@@ -441,7 +454,7 @@ final class VEntityBody {
 
         @Override
         default void setHurtDirection(float hurtDirection) {
-            if (HybridEntities.hostMinor() < 14) {
+            if (SoulEntities.hostMinor() < 14) {
                 throw new UnsupportedOperationException("Player.setHurtDirection requires entities 1.14");
             }
             ((VPlayer) this).set(HURT_DIRECTION, hurtDirection);
@@ -696,8 +709,8 @@ final class VEntityBody {
         }
     }
 
-    /** {@code HybridEvents.remove_cause} is the order of {@link #CAUSES}. */
+    /** {@code SoulEvents.remove_cause} is the order of {@link #CAUSES}. */
     static {
-        assert HybridEvents.remove_cause.UNLOAD == CAUSES.length - 1;
+        assert SoulEvents.remove_cause.UNLOAD == CAUSES.length - 1;
     }
 }

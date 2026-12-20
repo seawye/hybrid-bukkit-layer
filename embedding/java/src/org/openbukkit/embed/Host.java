@@ -16,14 +16,14 @@ import java.lang.invoke.MethodType;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import org.openbukkit.embed.ffi.HybridHostRoot;
-import org.openbukkit.embed.ffi.HybridLifecycle;
-import org.openbukkit.embed.ffi.HybridStr;
-import org.openbukkit.embed.ffi.HybridStrBuf;
+import org.openbukkit.embed.ffi.SoulHostRoot;
+import org.openbukkit.embed.ffi.SoulLifecycle;
+import org.openbukkit.embed.ffi.SoulStr;
+import org.openbukkit.embed.ffi.SoulStrBuf;
 import org.openbukkit.embed.ffi.hybrid_h;
 
 /**
- * The root table ({@code HybridHostRoot}) and the interface tables a host offers.
+ * The root table ({@code SoulHostRoot}) and the interface tables a host offers.
  *
  * <p>Memory: the root table, the interface tables and the callbacks live in the host's arena and
  * stay valid until {@link #close}; strings from the plugin are borrowed for the call and copied
@@ -48,14 +48,14 @@ public final class Host implements AutoCloseable {
 
     /** Creates the root table; {@code log} receives the plugins' messages. */
     public Host(Log log) {
-        root = table(HybridHostRoot.layout());
-        HybridHostRoot.abi_major(root, ABI_MAJOR);
-        HybridHostRoot.abi_minor(root, (short) 0);
-        HybridHostRoot.interface_(root, HybridHostRoot.interface_.allocate(this::lookup, arena));
-        HybridHostRoot.log(
+        root = table(SoulHostRoot.layout());
+        SoulHostRoot.abi_major(root, ABI_MAJOR);
+        SoulHostRoot.abi_minor(root, (short) 0);
+        SoulHostRoot.interface_(root, SoulHostRoot.interface_.allocate(this::lookup, arena));
+        SoulHostRoot.log(
                 root,
-                HybridHostRoot.log.allocate((plugin, level, message) -> log.log(plugin, level, text(message)), arena));
-        HybridHostRoot.last_error(root, HybridHostRoot.last_error.allocate(Host::lastError, arena));
+                SoulHostRoot.log.allocate((plugin, level, message) -> log.log(plugin, level, text(message)), arena));
+        SoulHostRoot.last_error(root, SoulHostRoot.last_error.allocate(Host::lastError, arena));
         // Stands in for every function a table leaves out (see provide). It ignores its
         // arguments, which is safe for every C calling convention of the supported targets: the
         // caller passes and removes them, and every interface function returns its status the
@@ -74,7 +74,7 @@ public final class Host implements AutoCloseable {
 
     private static int unsupported() {
         LAST_ERROR.set("not implemented by this host");
-        return hybrid_h.HYBRID_STATUS_UNSUPPORTED();
+        return hybrid_h.SOUL_STATUS_UNSUPPORTED();
     }
 
     /** The root table to pass to a plugin's load hook. */
@@ -104,7 +104,7 @@ public final class Host implements AutoCloseable {
         long size = Integer.toUnsignedLong(table.get(ValueLayout.JAVA_INT, 0));
         long step = ValueLayout.ADDRESS.byteSize();
         // Every table starts with the same size, major and minor fields; the functions follow.
-        for (long at = HybridLifecycle.data_dir$offset(); at + step <= size; at += step) {
+        for (long at = SoulLifecycle.data_dir$offset(); at + step <= size; at += step) {
             if (table.get(ValueLayout.ADDRESS, at).equals(MemorySegment.NULL)) {
                 table.set(ValueLayout.ADDRESS, at, unsupported);
             }
@@ -115,31 +115,31 @@ public final class Host implements AutoCloseable {
     /** Records this thread's last error for {@code last_error} and returns the status ERROR. */
     public static int fail(String message) {
         LAST_ERROR.set(message);
-        return hybrid_h.HYBRID_STATUS_ERROR();
+        return hybrid_h.SOUL_STATUS_ERROR();
     }
 
-    /** Copies a string ({@code HybridStr}) the plugin passed. */
+    /** Copies a string ({@code SoulStr}) the plugin passed. */
     public static String text(MemorySegment str) {
-        long len = HybridStr.len(str);
+        long len = SoulStr.len(str);
         if (len == 0) {
             return "";
         }
-        return new String(HybridStr.ptr(str).reinterpret(len).toArray(ValueLayout.JAVA_BYTE), StandardCharsets.UTF_8);
+        return new String(SoulStr.ptr(str).reinterpret(len).toArray(ValueLayout.JAVA_BYTE), StandardCharsets.UTF_8);
     }
 
     /** Clears this thread's last error ({@code last_error} answers NOT_FOUND after a successful call) and returns OK. */
     public static int ok() {
         LAST_ERROR.remove();
-        return hybrid_h.HYBRID_STATUS_OK();
+        return hybrid_h.SOUL_STATUS_OK();
     }
 
     /**
-     * Writes a string result into the plugin's {@code HybridStrBuf} and returns the call's status:
+     * Writes a string result into the plugin's {@code SoulStrBuf} and returns the call's status:
      * OK (see {@link #ok}), or BUFFER_TOO_SMALL with the needed length when it does not fit.
      */
     public static int writeText(MemorySegment out, String value) {
         int status = write(out, value);
-        if (status == hybrid_h.HYBRID_STATUS_OK()) {
+        if (status == hybrid_h.SOUL_STATUS_OK()) {
             return ok();
         }
         LAST_ERROR.set("the buffer is too small");
@@ -147,15 +147,15 @@ public final class Host implements AutoCloseable {
     }
 
     private static int write(MemorySegment out, String value) {
-        MemorySegment buf = out.reinterpret(HybridStrBuf.sizeof());
+        MemorySegment buf = out.reinterpret(SoulStrBuf.sizeof());
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
-        HybridStrBuf.len(buf, bytes.length);
-        if (bytes.length > HybridStrBuf.cap(buf)) {
-            return hybrid_h.HYBRID_STATUS_BUFFER_TOO_SMALL();
+        SoulStrBuf.len(buf, bytes.length);
+        if (bytes.length > SoulStrBuf.cap(buf)) {
+            return hybrid_h.SOUL_STATUS_BUFFER_TOO_SMALL();
         }
         MemorySegment.copy(
-                bytes, 0, HybridStrBuf.ptr(buf).reinterpret(bytes.length), ValueLayout.JAVA_BYTE, 0, bytes.length);
-        return hybrid_h.HYBRID_STATUS_OK();
+                bytes, 0, SoulStrBuf.ptr(buf).reinterpret(bytes.length), ValueLayout.JAVA_BYTE, 0, bytes.length);
+        return hybrid_h.SOUL_STATUS_OK();
     }
 
     private MemorySegment lookup(int plugin, MemorySegment name, short major, short minMinor, MemorySegment minorOut) {
@@ -171,7 +171,7 @@ public final class Host implements AutoCloseable {
 
     private static int lastError(MemorySegment out) {
         String message = LAST_ERROR.get();
-        return message == null ? hybrid_h.HYBRID_STATUS_NOT_FOUND() : write(out, message);
+        return message == null ? hybrid_h.SOUL_STATUS_NOT_FOUND() : write(out, message);
     }
 
     /** Frees the tables and callbacks; only after every plugin of the host stopped. */

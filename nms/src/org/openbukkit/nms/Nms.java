@@ -10,8 +10,10 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import net.minecraft.SharedConstants;
 import net.minecraft.commands.Commands;
@@ -81,6 +83,9 @@ public final class Nms {
 
     private static volatile ProtocolInfo<ClientGamePacketListener> clientbound;
     private static volatile ProtocolInfo<ServerGamePacketListener> serverbound;
+    /** Counted down when {@link #start} ends, whether the shadow server started or not. */
+    private static final CountDownLatch STARTED = new CountDownLatch(1);
+
     private static final Map<String, ShadowLevel> LEVELS = new ConcurrentHashMap<>();
 
     /** Mojang's static bootstrap (built-in registries, version). Once; any thread. */
@@ -115,6 +120,31 @@ public final class Nms {
      *     shadow server exists)
      */
     public static synchronized List<String> start(Path datapacks, List<String> packs) throws Exception {
+        try {
+            return startShadow(datapacks, packs);
+        } finally {
+            STARTED.countDown();
+        }
+    }
+
+    /**
+     * Mojang's play codec of clientbound packets once {@link #start} ended; waits up to {@code
+     * millis} for it (a client connects while the plugins load: on Paper the server listens only
+     * once the registries are loaded). Null when the shadow server did not start.
+     */
+    static ProtocolInfo<ClientGamePacketListener> awaitClientbound(long millis) {
+        try {
+            if (!STARTED.await(millis, TimeUnit.MILLISECONDS)) {
+                return null;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+        return clientbound;
+    }
+
+    private static List<String> startShadow(Path datapacks, List<String> packs) throws Exception {
         Executor executor = ForkJoinPool.commonPool();
         PackRepository repository =
                 ServerPacksSource.createPackRepository(datapacks, new DirectoryValidator(p -> true));
@@ -575,16 +605,6 @@ public final class Nms {
     /** The mirror of an online player ({@code CraftPlayer.getHandle()}); null when offline. */
     public static ServerPlayer player(UUID uuid) {
         return Mirrors.player(uuid);
-    }
-
-    /** The client's real socket address (with port) from a tapped login channel, or null. */
-    public static java.net.InetSocketAddress loginAddress(UUID player, java.net.InetAddress ip) {
-        return Taps.loginAddress(player, ip);
-    }
-
-    /** Transitions a tapped connection from configuration to play before the player is listed online. */
-    public static void finishConfiguration(UUID uuid) {
-        Taps.joined(uuid);
     }
 
     /** A player joined: the mirror, and the player's tapped connection is in play from now on. */

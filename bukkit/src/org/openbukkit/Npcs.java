@@ -79,28 +79,28 @@ public final class Npcs {
             Location at, UUID id, String type, String name, String properties, boolean listed, boolean ai) {
         int kind = Api.key(type);
         if (kind == 0) {
-            Native.log(HybridCore.log_level.WARN, "NPC " + type + " " + id + " not spawned (unknown type)");
+            Native.log(SoulCore.log_level.WARN, "NPC " + type + " " + id + " not spawned (unknown type)");
             return false;
         }
         var s = Native.scratch();
-        MemorySegment spec = s.alloc(HybridAi.NpcSpec.SIZE);
+        MemorySegment spec = s.alloc(SoulAi.NpcSpec.SIZE);
         spec.fill((byte) 0);
-        spec.set(JAVA_INT, HybridAi.NpcSpec.size, (int) HybridAi.NpcSpec.SIZE);
-        spec.set(JAVA_INT, HybridAi.NpcSpec.kind, kind);
-        spec.set(JAVA_DOUBLE, HybridAi.NpcSpec.pos + HybridCore.Vec3.x, at.getX());
-        spec.set(JAVA_DOUBLE, HybridAi.NpcSpec.pos + HybridCore.Vec3.y, at.getY());
-        spec.set(JAVA_DOUBLE, HybridAi.NpcSpec.pos + HybridCore.Vec3.z, at.getZ());
-        spec.set(JAVA_FLOAT, HybridAi.NpcSpec.yaw, at.getYaw());
-        spec.set(JAVA_FLOAT, HybridAi.NpcSpec.pitch, at.getPitch());
-        MemorySegment.copy(s.uuid(id), 0, spec, HybridAi.NpcSpec.uuid, HybridCore.Uuid.SIZE);
-        MemorySegment.copy(s.str(name == null ? "" : name), 0, spec, HybridAi.NpcSpec.name, HybridCore.Str.SIZE);
+        spec.set(JAVA_INT, SoulAi.NpcSpec.size, (int) SoulAi.NpcSpec.SIZE);
+        spec.set(JAVA_INT, SoulAi.NpcSpec.kind, kind);
+        spec.set(JAVA_DOUBLE, SoulAi.NpcSpec.pos + SoulCore.Vec3.x, at.getX());
+        spec.set(JAVA_DOUBLE, SoulAi.NpcSpec.pos + SoulCore.Vec3.y, at.getY());
+        spec.set(JAVA_DOUBLE, SoulAi.NpcSpec.pos + SoulCore.Vec3.z, at.getZ());
+        spec.set(JAVA_FLOAT, SoulAi.NpcSpec.yaw, at.getYaw());
+        spec.set(JAVA_FLOAT, SoulAi.NpcSpec.pitch, at.getPitch());
+        MemorySegment.copy(s.uuid(id), 0, spec, SoulAi.NpcSpec.uuid, SoulCore.Uuid.SIZE);
+        MemorySegment.copy(s.str(name == null ? "" : name), 0, spec, SoulAi.NpcSpec.name, SoulCore.Str.SIZE);
         MemorySegment.copy(
-                s.str(properties == null ? "" : properties), 0, spec, HybridAi.NpcSpec.properties, HybridCore.Str.SIZE);
-        spec.set(JAVA_INT, HybridAi.NpcSpec.flags, (listed ? HybridAi.npc_flag.LISTED : 0) | (ai ? HybridAi.npc_flag.AI : 0));
-        MemorySegment out = s.alloc(HybridCore.Uuid.SIZE);
-        int status = HybridAi.spawn_npc(Ctx.current(), world(s, at.getWorld()), spec, out);
-        if (status != HybridCore.status.OK) {
-            Native.log(HybridCore.log_level.WARN, "NPC " + type + " " + id + " not spawned (status " + status + ")");
+                s.str(properties == null ? "" : properties), 0, spec, SoulAi.NpcSpec.properties, SoulCore.Str.SIZE);
+        spec.set(JAVA_INT, SoulAi.NpcSpec.flags, (listed ? SoulAi.npc_flag.LISTED : 0) | (ai ? SoulAi.npc_flag.AI : 0));
+        MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
+        int status = SoulAi.spawn_npc(Ctx.current(), world(s, at.getWorld()), spec, out);
+        if (status != SoulCore.status.OK) {
+            Native.log(SoulCore.log_level.WARN, "NPC " + type + " " + id + " not spawned (status " + status + ")");
             return false;
         }
         return true;
@@ -109,15 +109,15 @@ public final class Npcs {
     /** Changes a player NPC's profile; its viewers see it again. */
     public static boolean setProfile(Entity npc, String name, String properties) {
         var s = Native.scratch();
-        return HybridAi.set_npc_profile(
+        return SoulAi.set_npc_profile(
                         Ctx.current(),
                         s.uuid(npc.getUniqueId()),
                         s.str(name),
                         s.str(properties == null ? "" : properties))
-                == HybridCore.status.OK;
+                == SoulCore.status.OK;
     }
 
-    /** A property ({@code HybridEntities.prop}) of a live entity. */
+    /** A property ({@code SoulEntities.prop}) of a live entity. */
     public static double get(Entity e, int prop) {
         Native.scratch();
         int[] status = new int[1];
@@ -126,48 +126,48 @@ public final class Npcs {
         return value;
     }
 
-    /** Sets a property ({@code HybridEntities.prop}) of an entity; false when the server refuses. */
+    /** Sets a property ({@code SoulEntities.prop}) of an entity; false when the server refuses. */
     public static boolean set(Entity e, int prop, double value) {
         Native.scratch();
-        return Api.setProp(e.getUniqueId(), prop, value) == HybridCore.status.OK;
+        return Api.setProp(e.getUniqueId(), prop, value) == SoulCore.status.OK;
     }
 
     /** Lets a mob walk to a point with Hybrid's pathfinding (speed 0 stops it); false without a path. */
     public static boolean navigate(Entity mob, double x, double y, double z, double speed) {
         var s = Native.scratch();
-        return HybridAi.navigate(Ctx.current(), s.uuid(mob.getUniqueId()), s.vec3(x, y, z), speed) == HybridCore.status.OK;
+        return SoulAi.navigate(Ctx.current(), s.uuid(mob.getUniqueId()), s.vec3(x, y, z), speed) == SoulCore.status.OK;
     }
 
     /** Lets a mob walk straight towards a point for its next AI tick. */
     public static boolean moveTo(Entity mob, double x, double y, double z, double speed) {
         var s = Native.scratch();
-        return HybridAi.move_to(Ctx.current(), s.uuid(mob.getUniqueId()), s.vec3(x, y, z), speed) == HybridCore.status.OK;
+        return SoulAi.move_to(Ctx.current(), s.uuid(mob.getUniqueId()), s.vec3(x, y, z), speed) == SoulCore.status.OK;
     }
 
     /** Sets (null: forgets) a mob's target. */
     public static boolean target(Entity mob, Entity target) {
         var s = Native.scratch();
-        return HybridAi.set_target(
+        return SoulAi.set_target(
                         Ctx.current(),
                         s.uuid(mob.getUniqueId()),
                         s.uuid(target == null ? new UUID(0, 0) : target.getUniqueId()))
-                == HybridCore.status.OK;
+                == SoulCore.status.OK;
     }
 
     /** A mob's melee attack on an entity, with the swing of its arm; whether it hit. */
     public static boolean attack(Entity mob, Entity target) {
         var s = Native.scratch();
         MemorySegment hit = s.alloc(4);
-        return HybridAi.attack(Ctx.current(), s.uuid(mob.getUniqueId()), s.uuid(target.getUniqueId()), hit)
-                        == HybridCore.status.OK
+        return SoulAi.attack(Ctx.current(), s.uuid(mob.getUniqueId()), s.uuid(target.getUniqueId()), hit)
+                        == SoulCore.status.OK
                 && hit.get(JAVA_INT, 0) != 0;
     }
 
     /** Removes an NPC from its world. */
     public static void remove(Entity npc) {
         var s = Native.scratch();
-        int status = HybridEntities.remove(Ctx.current(), s.uuid(npc.getUniqueId()));
-        if (status != HybridCore.status.NOT_FOUND) {
+        int status = SoulEntities.remove(Ctx.current(), s.uuid(npc.getUniqueId()));
+        if (status != SoulCore.status.NOT_FOUND) {
             Ctx.check(status, "NPC removal");
         }
     }
@@ -180,7 +180,7 @@ public final class Npcs {
     static java.util.List<UUID> viewers(UUID id) {
         var s = Native.scratch();
         int[] status = new int[1];
-        var viewers = EntityApi.uuids(sink -> HybridEntities.viewers(Ctx.current(), s.uuid(id), sink), status);
+        var viewers = EntityApi.uuids(sink -> SoulEntities.viewers(Ctx.current(), s.uuid(id), sink), status);
         Ctx.check(status[0], "Entity viewers");
         return viewers;
     }
@@ -192,13 +192,13 @@ public final class Npcs {
     public static boolean send(UUID player, String packet, byte[] fields) {
         var s = Native.scratch();
         MemorySegment idOut = s.alloc(4);
-        if (HybridNetwork.packet_id(
+        if (SoulNetwork.packet_id(
                         Native.plugin,
-                        HybridNetwork.packet_state.PLAY,
-                        HybridNetwork.packet_direction.CLIENTBOUND,
+                        SoulNetwork.packet_state.PLAY,
+                        SoulNetwork.packet_direction.CLIENTBOUND,
                         s.str(packet),
                         idOut)
-                != HybridCore.status.OK) {
+                != SoulCore.status.OK) {
             return false;
         }
         java.io.ByteArrayOutputStream body = new java.io.ByteArrayOutputStream(fields.length + 5);
@@ -207,10 +207,15 @@ public final class Npcs {
         byte[] b = body.toByteArray();
         MemorySegment data = s.alloc(b.length);
         MemorySegment.copy(b, 0, data, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, b.length);
-        MemorySegment bytes = s.alloc(HybridCore.Bytes.SIZE);
-        bytes.set(java.lang.foreign.ValueLayout.ADDRESS, HybridCore.Bytes.ptr, data);
-        bytes.set(java.lang.foreign.ValueLayout.JAVA_LONG, HybridCore.Bytes.len, b.length);
-        return HybridNetwork.send(Native.plugin, s.uuid(player), bytes, 0) == HybridCore.status.OK;
+        MemorySegment bytes = s.alloc(SoulCore.Bytes.SIZE);
+        bytes.set(java.lang.foreign.ValueLayout.ADDRESS, SoulCore.Bytes.ptr, data);
+        bytes.set(java.lang.foreign.ValueLayout.JAVA_LONG, SoulCore.Bytes.len, b.length);
+        ServerPackets.pluginSends(player, b, 0);
+        if (SoulNetwork.send(Native.plugin, s.uuid(player), bytes, 0) != SoulCore.status.OK) {
+            ServerPackets.pluginSendFailed(player, b, 0);
+            return false;
+        }
+        return true;
     }
 
     /** Appends a protocol VarInt. */

@@ -26,7 +26,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.SoulCore;
 
 /**
  * Access to the host: the function table, the plugin id, linking of downcalls and upcalls, and
@@ -87,13 +87,13 @@ public final class Native {
 
     private static final class Root {
         static final MethodHandle INTERFACE = LINKER.downcallHandle(
-                host.get(ADDRESS, HybridCore.HostRoot.interface_),
-                FunctionDescriptor.of(ADDRESS, JAVA_INT, HybridCore.Str.LAYOUT, JAVA_SHORT, JAVA_SHORT, ADDRESS));
+                host.get(ADDRESS, SoulCore.HostRoot.interface_),
+                FunctionDescriptor.of(ADDRESS, JAVA_INT, SoulCore.Str.LAYOUT, JAVA_SHORT, JAVA_SHORT, ADDRESS));
         static final MethodHandle LOG = LINKER.downcallHandle(
-                host.get(ADDRESS, HybridCore.HostRoot.log),
-                FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, HybridCore.Str.LAYOUT));
+                host.get(ADDRESS, SoulCore.HostRoot.log),
+                FunctionDescriptor.ofVoid(JAVA_INT, JAVA_INT, SoulCore.Str.LAYOUT));
         static final MethodHandle LAST_ERROR = LINKER.downcallHandle(
-                host.get(ADDRESS, HybridCore.HostRoot.last_error), FunctionDescriptor.of(JAVA_INT, ADDRESS));
+                host.get(ADDRESS, SoulCore.HostRoot.last_error), FunctionDescriptor.of(JAVA_INT, ADDRESS));
     }
 
     /**
@@ -112,9 +112,9 @@ public final class Native {
             byte[] bytes = name.getBytes(StandardCharsets.UTF_8);
             MemorySegment data = arena.allocate(bytes.length);
             MemorySegment.copy(bytes, 0, data, JAVA_BYTE, 0, bytes.length);
-            MemorySegment str = arena.allocate(HybridCore.Str.LAYOUT);
-            str.set(ADDRESS, HybridCore.Str.ptr, data);
-            str.set(JAVA_LONG, HybridCore.Str.len, bytes.length);
+            MemorySegment str = arena.allocate(SoulCore.Str.LAYOUT);
+            str.set(ADDRESS, SoulCore.Str.ptr, data);
+            str.set(JAVA_LONG, SoulCore.Str.len, bytes.length);
             MemorySegment found = arena.allocate(JAVA_SHORT);
             MemorySegment table =
                     (MemorySegment) Root.INTERFACE.invokeExact(plugin, str, (short) major, (short) minor, found);
@@ -211,7 +211,7 @@ public final class Native {
     }
 
     private static long enterUpcall() {
-        Scratch scratch = SCRATCH.get();
+        Scratch scratch = mine();
         if (!scratch.marked) {
             markThread(scratch);
         }
@@ -233,7 +233,7 @@ public final class Native {
     }
 
     private static void leaveUpcall(long saved) {
-        SCRATCH.get().leave(saved);
+        mine().leave(saved);
     }
 
     /**
@@ -304,6 +304,18 @@ public final class Native {
     // ----- Scratch memory: one reusable buffer per thread, reset by every call that uses it.
 
     private static final ThreadLocal<Scratch> SCRATCH = ThreadLocal.withInitial(Scratch::new);
+    /** The scratch asked for last, to skip the thread-local lookup while one thread calls the host. */
+    private static Scratch lastScratch;
+
+    /** The calling thread's scratch memory. */
+    private static Scratch mine() {
+        Scratch s = lastScratch;
+        if (s == null || s.thread != Thread.currentThread()) {
+            s = SCRATCH.get();
+            lastScratch = s;
+        }
+        return s;
+    }
 
     /**
      * Debug and test runs ({@code -ea} or {@code -Dopenbukkit.abi.checks=true}): every scratch
@@ -321,6 +333,10 @@ public final class Native {
     /** Per-thread scratch memory for arguments and results of one host call. */
     public static final class Scratch {
         private static final int INITIAL = 64 * 1024;
+        private final Thread thread = Thread.currentThread();
+        /** Gets the elements of the list result in progress ({@link #forEach}). */
+        private Consumer<MemorySegment> each;
+
         private MemorySegment buf = Arena.ofAuto().allocate(INITIAL, 16);
         // ABI records hold raw addresses. Keep earlier buffers alive through nested callbacks.
         private ArrayList<MemorySegment> retained;
@@ -386,83 +402,83 @@ public final class Native {
             byte[] bytes = s.getBytes(StandardCharsets.UTF_8);
             MemorySegment data = alloc(Math.max(bytes.length, 1));
             MemorySegment.copy(bytes, 0, data, JAVA_BYTE, 0, bytes.length);
-            MemorySegment rec = alloc(HybridCore.Str.SIZE);
-            rec.set(ADDRESS, HybridCore.Str.ptr, data);
-            rec.set(JAVA_LONG, HybridCore.Str.len, bytes.length);
+            MemorySegment rec = alloc(SoulCore.Str.SIZE);
+            rec.set(ADDRESS, SoulCore.Str.ptr, data);
+            rec.set(JAVA_LONG, SoulCore.Str.len, bytes.length);
             return rec;
         }
 
         /** A {@code Uuid} record by value. */
         public MemorySegment uuid(UUID id) {
-            MemorySegment rec = alloc(HybridCore.Uuid.SIZE);
-            rec.set(JAVA_LONG, HybridCore.Uuid.hi, id.getMostSignificantBits());
-            rec.set(JAVA_LONG, HybridCore.Uuid.lo, id.getLeastSignificantBits());
+            MemorySegment rec = alloc(SoulCore.Uuid.SIZE);
+            rec.set(JAVA_LONG, SoulCore.Uuid.hi, id.getMostSignificantBits());
+            rec.set(JAVA_LONG, SoulCore.Uuid.lo, id.getLeastSignificantBits());
             return rec;
         }
 
         /** A {@code StrBuf} record with {@code cap} bytes. */
         public MemorySegment strBuf(long cap) {
             MemorySegment data = alloc(cap);
-            MemorySegment rec = alloc(HybridCore.StrBuf.SIZE);
-            rec.set(ADDRESS, HybridCore.StrBuf.ptr, data);
-            rec.set(JAVA_LONG, HybridCore.StrBuf.cap, cap);
-            rec.set(JAVA_LONG, HybridCore.StrBuf.len, 0);
+            MemorySegment rec = alloc(SoulCore.StrBuf.SIZE);
+            rec.set(ADDRESS, SoulCore.StrBuf.ptr, data);
+            rec.set(JAVA_LONG, SoulCore.StrBuf.cap, cap);
+            rec.set(JAVA_LONG, SoulCore.StrBuf.len, 0);
             return rec;
         }
 
-        /** A {@code Text} record: {@code text} in {@code format} ({@code HybridCore.text_format}). */
+        /** A {@code Text} record: {@code text} in {@code format} ({@code SoulCore.text_format}). */
         public MemorySegment text(String text, int format) {
             MemorySegment str = str(text);
-            MemorySegment rec = alloc(HybridCore.Text.SIZE);
-            MemorySegment.copy(str, 0, rec, HybridCore.Text.text, HybridCore.Str.SIZE);
-            rec.set(JAVA_INT, HybridCore.Text.format, format);
+            MemorySegment rec = alloc(SoulCore.Text.SIZE);
+            MemorySegment.copy(str, 0, rec, SoulCore.Text.text, SoulCore.Str.SIZE);
+            rec.set(JAVA_INT, SoulCore.Text.format, format);
             return rec;
         }
 
         /** A {@code WorldHandle} record of a world handle packed by {@link Native#handle}. */
         public MemorySegment world(long handle) {
-            MemorySegment rec = alloc(HybridCore.WorldHandle.SIZE);
-            rec.set(JAVA_INT, HybridCore.WorldHandle.index, (int) handle);
-            rec.set(JAVA_INT, HybridCore.WorldHandle.generation, (int) (handle >>> 32));
+            MemorySegment rec = alloc(SoulCore.WorldHandle.SIZE);
+            rec.set(JAVA_INT, SoulCore.WorldHandle.index, (int) handle);
+            rec.set(JAVA_INT, SoulCore.WorldHandle.generation, (int) (handle >>> 32));
             return rec;
         }
 
         /** A {@code Vec3} record. */
         public MemorySegment vec3(double x, double y, double z) {
-            MemorySegment rec = alloc(HybridCore.Vec3.SIZE);
-            rec.set(ValueLayout.JAVA_DOUBLE, HybridCore.Vec3.x, x);
-            rec.set(ValueLayout.JAVA_DOUBLE, HybridCore.Vec3.y, y);
-            rec.set(ValueLayout.JAVA_DOUBLE, HybridCore.Vec3.z, z);
+            MemorySegment rec = alloc(SoulCore.Vec3.SIZE);
+            rec.set(ValueLayout.JAVA_DOUBLE, SoulCore.Vec3.x, x);
+            rec.set(ValueLayout.JAVA_DOUBLE, SoulCore.Vec3.y, y);
+            rec.set(ValueLayout.JAVA_DOUBLE, SoulCore.Vec3.z, z);
             return rec;
         }
 
         /** A {@code BlockPos} record. */
         public MemorySegment pos(int x, int y, int z) {
-            MemorySegment rec = alloc(HybridCore.BlockPos.SIZE);
-            rec.set(JAVA_INT, HybridCore.BlockPos.x, x);
-            rec.set(JAVA_INT, HybridCore.BlockPos.y, y);
-            rec.set(JAVA_INT, HybridCore.BlockPos.z, z);
+            MemorySegment rec = alloc(SoulCore.BlockPos.SIZE);
+            rec.set(JAVA_INT, SoulCore.BlockPos.x, x);
+            rec.set(JAVA_INT, SoulCore.BlockPos.y, y);
+            rec.set(JAVA_INT, SoulCore.BlockPos.z, z);
             return rec;
         }
 
         /** A {@code Location} record. */
         public MemorySegment location(long world, double x, double y, double z, float yaw, float pitch) {
-            MemorySegment rec = alloc(HybridCore.Location.SIZE);
-            rec.set(JAVA_INT, HybridCore.Location.world + HybridCore.WorldHandle.index, (int) world);
-            rec.set(JAVA_INT, HybridCore.Location.world + HybridCore.WorldHandle.generation, (int) (world >>> 32));
-            rec.set(ValueLayout.JAVA_DOUBLE, HybridCore.Location.pos + HybridCore.Vec3.x, x);
-            rec.set(ValueLayout.JAVA_DOUBLE, HybridCore.Location.pos + HybridCore.Vec3.y, y);
-            rec.set(ValueLayout.JAVA_DOUBLE, HybridCore.Location.pos + HybridCore.Vec3.z, z);
-            rec.set(ValueLayout.JAVA_FLOAT, HybridCore.Location.yaw, yaw);
-            rec.set(ValueLayout.JAVA_FLOAT, HybridCore.Location.pitch, pitch);
+            MemorySegment rec = alloc(SoulCore.Location.SIZE);
+            rec.set(JAVA_INT, SoulCore.Location.world + SoulCore.WorldHandle.index, (int) world);
+            rec.set(JAVA_INT, SoulCore.Location.world + SoulCore.WorldHandle.generation, (int) (world >>> 32));
+            rec.set(ValueLayout.JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.x, x);
+            rec.set(ValueLayout.JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.y, y);
+            rec.set(ValueLayout.JAVA_DOUBLE, SoulCore.Location.pos + SoulCore.Vec3.z, z);
+            rec.set(ValueLayout.JAVA_FLOAT, SoulCore.Location.yaw, yaw);
+            rec.set(ValueLayout.JAVA_FLOAT, SoulCore.Location.pitch, pitch);
             return rec;
         }
 
         /** An {@code Items} record of {@code count} elements at {@code data}. */
         public MemorySegment items(MemorySegment data, long count) {
-            MemorySegment rec = alloc(HybridCore.Items.SIZE);
-            rec.set(ADDRESS, HybridCore.Items.ptr, data);
-            rec.set(JAVA_LONG, HybridCore.Items.len, count);
+            MemorySegment rec = alloc(SoulCore.Items.SIZE);
+            rec.set(ADDRESS, SoulCore.Items.ptr, data);
+            rec.set(JAVA_LONG, SoulCore.Items.len, count);
             return rec;
         }
     }
@@ -493,10 +509,10 @@ public final class Native {
     private static volatile MemorySegment sinkWrite;
 
     private static void sinkWrite(MemorySegment state, MemorySegment bytes) {
-        long len = bytes.get(JAVA_LONG, HybridCore.Bytes.len);
+        long len = bytes.get(JAVA_LONG, SoulCore.Bytes.len);
         if (len > 0) {
             SINK.get()
-                    .append(bytes.get(ADDRESS, HybridCore.Bytes.ptr)
+                    .append(bytes.get(ADDRESS, SoulCore.Bytes.ptr)
                             .reinterpret(len)
                             .toArray(JAVA_BYTE));
         }
@@ -506,14 +522,14 @@ public final class Native {
     public static MemorySegment sink(Scratch s) {
         MemorySegment fn = sinkWrite;
         if (fn == null) {
-            fn = upcall(Native.class, "sinkWrite", FunctionDescriptor.ofVoid(ADDRESS, HybridCore.Bytes.LAYOUT));
+            fn = upcall(Native.class, "sinkWrite", FunctionDescriptor.ofVoid(ADDRESS, SoulCore.Bytes.LAYOUT));
             sinkWrite = fn;
         }
         SINK.get().reset();
-        MemorySegment rec = s.alloc(HybridCore.ByteSink.SIZE);
-        rec.set(JAVA_INT, HybridCore.ByteSink.size, (int) HybridCore.ByteSink.SIZE);
-        rec.set(ADDRESS, HybridCore.ByteSink.state, MemorySegment.NULL);
-        rec.set(ADDRESS, HybridCore.ByteSink.write, fn);
+        MemorySegment rec = s.alloc(SoulCore.ByteSink.SIZE);
+        rec.set(JAVA_INT, SoulCore.ByteSink.size, (int) SoulCore.ByteSink.SIZE);
+        rec.set(ADDRESS, SoulCore.ByteSink.state, MemorySegment.NULL);
+        rec.set(ADDRESS, SoulCore.ByteSink.write, fn);
         return rec;
     }
 
@@ -533,7 +549,7 @@ public final class Native {
 
     /** Between calls on the owner thread, after a whole idle interval without large requests. */
     public static void trimIdleBuffers() {
-        Scratch s = SCRATCH.get();
+        Scratch s = mine();
         if (s.at != 0 || s.floor != 0) {
             return;
         }
@@ -546,7 +562,7 @@ public final class Native {
 
     /** The calling thread's scratch memory, reset. */
     public static Scratch scratch() {
-        return SCRATCH.get().reset();
+        return mine().reset();
     }
 
     /**
@@ -554,33 +570,33 @@ public final class Native {
      * arguments live in the scratch (its allocations come after theirs).
      */
     public static Scratch scratchKept() {
-        return SCRATCH.get();
+        return mine();
     }
 
     /** Reads a {@code Str} record. */
     public static String string(MemorySegment str) {
-        long len = str.get(JAVA_LONG, HybridCore.Str.len);
+        long len = str.get(JAVA_LONG, SoulCore.Str.len);
         if (len == 0) {
             return "";
         }
-        MemorySegment data = str.get(ADDRESS, HybridCore.Str.ptr).reinterpret(len);
+        MemorySegment data = str.get(ADDRESS, SoulCore.Str.ptr).reinterpret(len);
         return new String(data.toArray(JAVA_BYTE), StandardCharsets.UTF_8);
     }
 
     /** Reads a {@code StrBuf} filled by the host; null when it was too small. */
     public static String string(MemorySegment strBuf, boolean exact) {
-        long len = strBuf.get(JAVA_LONG, HybridCore.StrBuf.len);
-        long cap = strBuf.get(JAVA_LONG, HybridCore.StrBuf.cap);
+        long len = strBuf.get(JAVA_LONG, SoulCore.StrBuf.len);
+        long cap = strBuf.get(JAVA_LONG, SoulCore.StrBuf.cap);
         if (len > cap) {
             return null;
         }
-        MemorySegment data = strBuf.get(ADDRESS, HybridCore.StrBuf.ptr).reinterpret(len);
+        MemorySegment data = strBuf.get(ADDRESS, SoulCore.StrBuf.ptr).reinterpret(len);
         return new String(data.toArray(JAVA_BYTE), StandardCharsets.UTF_8);
     }
 
     /** Reads a {@code Uuid} record. */
     public static UUID uuid(MemorySegment rec) {
-        return new UUID(rec.get(JAVA_LONG, HybridCore.Uuid.hi), rec.get(JAVA_LONG, HybridCore.Uuid.lo));
+        return new UUID(rec.get(JAVA_LONG, SoulCore.Uuid.hi), rec.get(JAVA_LONG, SoulCore.Uuid.lo));
     }
 
     /** The plugin id the layer's own lines carry ({@code [openbukkit] …}). */
@@ -592,7 +608,7 @@ public final class Native {
      * {@code [openbukkit] } in front of every message. Only with a host ({@link #host} set).
      */
     private static boolean namedLog() {
-        return host.get(JAVA_SHORT, HybridCore.HostRoot.abi_minor) >= 3;
+        return host.get(JAVA_SHORT, SoulCore.HostRoot.abi_minor) >= 3;
     }
 
     /** Logs one of the layer's own lines through the host ({@code [openbukkit] …}). */
@@ -624,8 +640,8 @@ public final class Native {
 
     /** Packs a world handle record into a long (index in the low half, generation in the high one). */
     public static long handle(MemorySegment rec, long offset) {
-        return Integer.toUnsignedLong(rec.get(JAVA_INT, offset + HybridCore.WorldHandle.index))
-                | (Integer.toUnsignedLong(rec.get(JAVA_INT, offset + HybridCore.WorldHandle.generation)) << 32);
+        return Integer.toUnsignedLong(rec.get(JAVA_INT, offset + SoulCore.WorldHandle.index))
+                | (Integer.toUnsignedLong(rec.get(JAVA_INT, offset + SoulCore.WorldHandle.generation)) << 32);
     }
 
     /** The world index of a packed world handle. */
@@ -641,20 +657,19 @@ public final class Native {
         Scratch s = scratchKept();
         MemorySegment buf = s.strBuf(256);
         int status = call.apply(buf);
-        if (status == HybridCore.status.BUFFER_TOO_SMALL) {
-            buf = s.strBuf(buf.get(JAVA_LONG, HybridCore.StrBuf.len));
+        if (status == SoulCore.status.BUFFER_TOO_SMALL) {
+            buf = s.strBuf(buf.get(JAVA_LONG, SoulCore.StrBuf.len));
             status = call.apply(buf);
         }
-        return status == HybridCore.status.OK ? string(buf, true) : null;
+        return status == SoulCore.status.OK ? string(buf, true) : null;
     }
 
     // ----- List sinks: the host pushes the elements of a list result one after another.
 
-    private static final ThreadLocal<Consumer<MemorySegment>> EACH = new ThreadLocal<>();
     private static volatile MemorySegment eachPush;
 
     private static void eachPush(MemorySegment state, MemorySegment item) {
-        Consumer<MemorySegment> f = EACH.get();
+        Consumer<MemorySegment> f = mine().each;
         if (f != null) {
             f.accept(item.reinterpret(Long.MAX_VALUE));
         }
@@ -668,19 +683,20 @@ public final class Native {
     public static int forEach(Function<MemorySegment, Integer> call, Consumer<MemorySegment> f) {
         MemorySegment fn = eachPush;
         if (fn == null) {
-            fn = upcall(Native.class, "eachPush", HybridCore.ListSink.PUSH);
+            fn = upcall(Native.class, "eachPush", SoulCore.ListSink.PUSH);
             eachPush = fn;
         }
-        Consumer<MemorySegment> previous = EACH.get();
-        EACH.set(f);
+        Scratch scratch = mine();
+        Consumer<MemorySegment> previous = scratch.each;
+        scratch.each = f;
         try {
-            MemorySegment rec = scratchKept().alloc(HybridCore.ListSink.SIZE);
-            rec.set(JAVA_INT, HybridCore.ListSink.size, (int) HybridCore.ListSink.SIZE);
-            rec.set(ADDRESS, HybridCore.ListSink.state, MemorySegment.NULL);
-            rec.set(ADDRESS, HybridCore.ListSink.push, fn);
+            MemorySegment rec = scratch.alloc(SoulCore.ListSink.SIZE);
+            rec.set(JAVA_INT, SoulCore.ListSink.size, (int) SoulCore.ListSink.SIZE);
+            rec.set(ADDRESS, SoulCore.ListSink.state, MemorySegment.NULL);
+            rec.set(ADDRESS, SoulCore.ListSink.push, fn);
             return call.apply(rec);
         } finally {
-            EACH.set(previous);
+            scratch.each = previous;
         }
     }
 
@@ -688,13 +704,13 @@ public final class Native {
     public static java.util.List<String> strings(Function<MemorySegment, Integer> call) {
         java.util.List<String> out = new java.util.ArrayList<>();
         int status = forEach(call, item -> out.add(string(item)));
-        return status == HybridCore.status.OK ? out : null;
+        return status == SoulCore.status.OK ? out : null;
     }
 
     /** The UUIDs of a list result of {@code Uuid} elements. */
     public static java.util.List<UUID> uuids(Function<MemorySegment, Integer> call) {
         java.util.List<UUID> out = new java.util.ArrayList<>();
         int status = forEach(call, item -> out.add(uuid(item)));
-        return status == HybridCore.status.OK ? out : null;
+        return status == SoulCore.status.OK ? out : null;
     }
 }

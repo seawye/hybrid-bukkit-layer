@@ -3,13 +3,13 @@ resolver = "3"
 members = ["openbukkit-jvm"]
 
 [workspace.package]
-version = "0.1.43"
+version = "0.1.46"
 edition = "2024"
 rust-version = "1.88"
 license = "Apache-2.0"
 authors = ["Hybrid Contributors"]
 repository = "https://github.com/seawye/hybrid-bukkit-layer"
-homepage = "https://github.com/seawye/hybrid-bukkit-layer"
+homepage = "https://hybrid.local"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

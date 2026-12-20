@@ -1,4 +1,4 @@
-// Example host: loads a plugin library, offers it hybrid.lifecycle with its data folder, runs
+// Example host: loads a plugin library, offers it soulshale.lifecycle with its data folder, runs
 // its load, enable and disable hooks and stops. Usage: go run ./example <plugin library>
 //
 // SPDX-License-Identifier: Apache-2.0
@@ -6,8 +6,8 @@ package main
 
 /*
 #cgo CFLAGS: -I${SRCDIR}/../../include
-#include "hybrid.h"
-const HybridLifecycle *example_lifecycle(void);
+#include "soulshale.h"
+const SoulLifecycle *example_lifecycle(void);
 */
 import "C"
 
@@ -16,12 +16,12 @@ import (
 	"os"
 	"unsafe"
 
-	"github.com/seawye/hybrid-bukkit-layer/embedding/go/openbukkit"
+	"github.com/hthoene/open-bukkit-layer/embedding/go/openbukkit"
 )
 
 //export exampleDataDir
-func exampleDataDir(plugin C.HybridPluginId, out *C.HybridStrBuf) C.HybridStatus {
-	return C.HybridStatus(openbukkit.WriteText(unsafe.Pointer(out), "plugins/hello/"))
+func exampleDataDir(plugin C.SoulPluginId, out *C.SoulStrBuf) C.SoulStatus {
+	return C.SoulStatus(openbukkit.WriteText(unsafe.Pointer(out), "plugins/hello/"))
 }
 
 func main() {
@@ -37,7 +37,7 @@ func run(path string) error {
 		fmt.Printf("[plugin %d] %s\n", plugin, message)
 	})
 	defer host.Close()
-	host.Provide(C.HYBRID_LIFECYCLE_NAME, C.HYBRID_LIFECYCLE_MAJOR, 0, unsafe.Pointer(C.example_lifecycle()))
+	host.Provide(C.SOUL_LIFECYCLE_NAME, C.SOUL_LIFECYCLE_MAJOR, 0, unsafe.Pointer(C.example_lifecycle()))
 	plugin, err := openbukkit.Open(path)
 	if err != nil {
 		return err

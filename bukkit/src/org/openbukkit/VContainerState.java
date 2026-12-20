@@ -113,11 +113,12 @@ public abstract class VContainerState extends VTileState implements Container {
 
     public boolean setHasPlayerLooted(java.util.UUID player, boolean looted) {
         Map<String, Object> players = looted();
-        boolean before = players.containsKey(player.toString());
+        String id = String.valueOf(player);
+        boolean before = players.containsKey(id);
         if (looted) {
-            players.put(player.toString(), System.currentTimeMillis());
+            players.put(id, System.currentTimeMillis());
         } else {
-            players.remove(player.toString());
+            players.remove(id);
         }
         Map<String, Object> data = lootable();
         data.put("looted", players);
@@ -274,7 +275,7 @@ public abstract class VContainerState extends VTileState implements Container {
         public boolean isBlocked() {
             return isPlaced()
                     && NativeProps.blockNumber(
-                                    this, org.openbukkit.abi.HybridBlocks.block_prop.CHEST_BLOCKED, "Chest.isBlocked")
+                                    this, org.openbukkit.abi.SoulBlocks.block_prop.CHEST_BLOCKED, "Chest.isBlocked")
                             != 0;
         }
 

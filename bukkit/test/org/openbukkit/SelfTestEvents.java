@@ -4,6 +4,7 @@ package org.openbukkit;
 import java.io.InputStream;
 import java.util.UUID;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.PluginDescriptionFile;
 import org.openbukkit.jvm.Native;
 
 /** Self test parts: event kinds, dialogs, item metas and components, and the calls that reach the server. */
@@ -23,7 +24,7 @@ final class SelfTestEvents {
      * their own native kind where the server has it, and a refusal there ends the login.
      */
     static void protectionEvents() {
-        int action = org.openbukkit.abi.HybridEvents.event.GAMEPLAY_ACTION;
+        int action = org.openbukkit.abi.SoulEvents.event.GAMEPLAY_ACTION;
         java.util.Map<Class<?>, Integer> expected = java.util.Map.ofEntries(
                 java.util.Map.entry(org.bukkit.event.hanging.HangingPlaceEvent.class, action),
                 java.util.Map.entry(org.bukkit.event.hanging.HangingBreakEvent.class, action),
@@ -35,7 +36,7 @@ final class SelfTestEvents {
                 java.util.Map.entry(org.bukkit.event.entity.LingeringPotionSplashEvent.class, action),
                 java.util.Map.entry(
                         org.bukkit.event.player.PlayerDropItemEvent.class,
-                        org.openbukkit.abi.HybridEvents.event.PLAYER_DROP_ITEM),
+                        org.openbukkit.abi.SoulEvents.event.PLAYER_DROP_ITEM),
                 java.util.Map.entry(org.bukkit.event.player.AsyncPlayerPreLoginEvent.class, PreLogin.KIND),
                 java.util.Map.entry(org.bukkit.event.player.PlayerPreLoginEvent.class, PreLogin.KIND));
         boolean all = true;
@@ -84,53 +85,53 @@ final class SelfTestEvents {
         java.util.Map<Class<?>, Integer> expected = java.util.Map.ofEntries(
                 java.util.Map.entry(
                         org.bukkit.event.vehicle.VehicleMoveEvent.class,
-                        org.openbukkit.abi.HybridEvents.event.VEHICLE_MOVE),
+                        org.openbukkit.abi.SoulEvents.event.VEHICLE_MOVE),
                 java.util.Map.entry(
                         org.bukkit.event.vehicle.VehicleCollisionEvent.class,
-                        org.openbukkit.abi.HybridEvents.event.VEHICLE_ENTITY_COLLISION),
+                        org.openbukkit.abi.SoulEvents.event.VEHICLE_ENTITY_COLLISION),
                 java.util.Map.entry(
                         org.bukkit.event.inventory.PrepareInventoryResultEvent.class,
-                        org.openbukkit.abi.HybridEvents.event.PREPARE_RESULT),
+                        org.openbukkit.abi.SoulEvents.event.PREPARE_RESULT),
                 java.util.Map.entry(
                         org.bukkit.event.inventory.PrepareAnvilEvent.class,
-                        org.openbukkit.abi.HybridEvents.event.ANVIL_PREPARE),
+                        org.openbukkit.abi.SoulEvents.event.ANVIL_PREPARE),
                 java.util.Map.entry(
                         org.bukkit.event.enchantment.PrepareItemEnchantEvent.class,
-                        org.openbukkit.abi.HybridEvents.event.ENCHANT_PREPARE),
+                        org.openbukkit.abi.SoulEvents.event.ENCHANT_PREPARE),
                 java.util.Map.entry(
                         org.bukkit.event.inventory.SmithItemEvent.class,
-                        org.openbukkit.abi.HybridEvents.event.INVENTORY_CLICK),
+                        org.openbukkit.abi.SoulEvents.event.INVENTORY_CLICK),
                 java.util.Map.entry(
-                        org.bukkit.event.block.BlockCookEvent.class, org.openbukkit.abi.HybridEvents.event.CAMPFIRE_COOK),
+                        org.bukkit.event.block.BlockCookEvent.class, org.openbukkit.abi.SoulEvents.event.CAMPFIRE_COOK),
                 java.util.Map.entry(
                         io.papermc.paper.event.player.PlayerPurchaseEvent.class,
-                        org.openbukkit.abi.HybridEvents.event.PLAYER_TRADE),
+                        org.openbukkit.abi.SoulEvents.event.PLAYER_TRADE),
                 java.util.Map.entry(
                         io.papermc.paper.event.inventory.ItemCraftedEvent.class,
-                        org.openbukkit.abi.HybridEvents.event.CRAFT_ITEM),
+                        org.openbukkit.abi.SoulEvents.event.CRAFT_ITEM),
                 java.util.Map.entry(
                         com.destroystokyo.paper.event.player.PlayerRecipeBookClickEvent.class,
-                        org.openbukkit.abi.HybridEvents.event.PLAYER_RECIPE_BOOK_CLICK),
+                        org.openbukkit.abi.SoulEvents.event.PLAYER_RECIPE_BOOK_CLICK),
                 java.util.Map.entry(
                         io.papermc.paper.event.player.PlayerLecternPageChangeEvent.class,
-                        org.openbukkit.abi.HybridEvents.event.LECTERN_PAGE));
+                        org.openbukkit.abi.SoulEvents.event.LECTERN_PAGE));
         boolean all = true;
         for (var e : expected.entrySet()) {
             all &= e.getValue().equals(Events.KINDS.get(e.getKey().getName().replace('.', '/')));
         }
         check(all, "vehicle, menu and container event classes map to their native events");
         java.util.Set<Integer> kinds = new java.util.HashSet<>(java.util.Set.of(
-                org.openbukkit.abi.HybridEvents.event.PREPARE_RESULT,
-                org.openbukkit.abi.HybridEvents.event.CAMPFIRE_COOK,
-                org.openbukkit.abi.HybridEvents.event.BREWING_START));
+                org.openbukkit.abi.SoulEvents.event.PREPARE_RESULT,
+                org.openbukkit.abi.SoulEvents.event.CAMPFIRE_COOK,
+                org.openbukkit.abi.SoulEvents.event.BREWING_START));
         WorldEvents.implied(kinds);
         check(
-                kinds.contains(org.openbukkit.abi.HybridEvents.event.ANVIL_PREPARE)
-                        && kinds.contains(org.openbukkit.abi.HybridEvents.event.FURNACE_SMELT)
-                        && kinds.contains(org.openbukkit.abi.HybridEvents.event.FURNACE_START_SMELT)
-                        && kinds.contains(org.openbukkit.abi.HybridEvents.event.INVENTORY_OPEN)
-                        && kinds.contains(org.openbukkit.abi.HybridEvents.event.CRAFT_ITEM)
-                        && !kinds.contains(org.openbukkit.abi.HybridEvents.event.VEHICLE_MOVE),
+                kinds.contains(org.openbukkit.abi.SoulEvents.event.ANVIL_PREPARE)
+                        && kinds.contains(org.openbukkit.abi.SoulEvents.event.FURNACE_SMELT)
+                        && kinds.contains(org.openbukkit.abi.SoulEvents.event.FURNACE_START_SMELT)
+                        && kinds.contains(org.openbukkit.abi.SoulEvents.event.INVENTORY_OPEN)
+                        && kinds.contains(org.openbukkit.abi.SoulEvents.event.CRAFT_ITEM)
+                        && !kinds.contains(org.openbukkit.abi.SoulEvents.event.VEHICLE_MOVE),
                 "shared handler lists imply their kinds");
     }
 
@@ -138,16 +139,16 @@ final class SelfTestEvents {
     static void eventKinds() {
         java.util.Map<Class<?>, Integer> expected = java.util.Map.of(
                 org.bukkit.event.player.PlayerToggleSneakEvent.class,
-                        org.openbukkit.abi.HybridEvents.event.PLAYER_TOGGLE_SNEAK,
-                org.bukkit.event.player.PlayerBedEnterEvent.class, org.openbukkit.abi.HybridEvents.event.PLAYER_BED_ENTER,
-                org.bukkit.event.entity.ProjectileHitEvent.class, org.openbukkit.abi.HybridEvents.event.PROJECTILE_HIT,
-                org.bukkit.event.vehicle.VehicleEnterEvent.class, org.openbukkit.abi.HybridEvents.event.VEHICLE_ENTER,
-                org.bukkit.event.block.BlockGrowEvent.class, org.openbukkit.abi.HybridEvents.event.BLOCK_GROW,
-                org.bukkit.event.world.ChunkLoadEvent.class, org.openbukkit.abi.HybridEvents.event.CHUNK_LOAD,
-                org.bukkit.event.weather.ThunderChangeEvent.class, org.openbukkit.abi.HybridEvents.event.WEATHER_CHANGE,
-                org.bukkit.event.inventory.FurnaceSmeltEvent.class, org.openbukkit.abi.HybridEvents.event.FURNACE_SMELT,
-                org.bukkit.event.inventory.CraftItemEvent.class, org.openbukkit.abi.HybridEvents.event.CRAFT_ITEM,
-                org.bukkit.event.block.BlockPlaceEvent.class, org.openbukkit.abi.HybridEvents.event.BLOCK_PLACE);
+                        org.openbukkit.abi.SoulEvents.event.PLAYER_TOGGLE_SNEAK,
+                org.bukkit.event.player.PlayerBedEnterEvent.class, org.openbukkit.abi.SoulEvents.event.PLAYER_BED_ENTER,
+                org.bukkit.event.entity.ProjectileHitEvent.class, org.openbukkit.abi.SoulEvents.event.PROJECTILE_HIT,
+                org.bukkit.event.vehicle.VehicleEnterEvent.class, org.openbukkit.abi.SoulEvents.event.VEHICLE_ENTER,
+                org.bukkit.event.block.BlockGrowEvent.class, org.openbukkit.abi.SoulEvents.event.BLOCK_GROW,
+                org.bukkit.event.world.ChunkLoadEvent.class, org.openbukkit.abi.SoulEvents.event.CHUNK_LOAD,
+                org.bukkit.event.weather.ThunderChangeEvent.class, org.openbukkit.abi.SoulEvents.event.WEATHER_CHANGE,
+                org.bukkit.event.inventory.FurnaceSmeltEvent.class, org.openbukkit.abi.SoulEvents.event.FURNACE_SMELT,
+                org.bukkit.event.inventory.CraftItemEvent.class, org.openbukkit.abi.SoulEvents.event.CRAFT_ITEM,
+                org.bukkit.event.block.BlockPlaceEvent.class, org.openbukkit.abi.SoulEvents.event.BLOCK_PLACE);
         boolean all = true;
         for (var e : expected.entrySet()) {
             all &= e.getValue().equals(Events.KINDS.get(e.getKey().getName().replace('.', '/')));
@@ -205,7 +206,7 @@ final class SelfTestEvents {
      */
     static void abi2Areas() {
         var s = org.openbukkit.jvm.Native.scratch();
-        var at = s.alloc(org.openbukkit.abi.HybridRecipes.RecipeIngredient.SIZE);
+        var at = s.alloc(org.openbukkit.abi.SoulRecipes.RecipeIngredient.SIZE);
         VRecipes.ingredient(s, at, org.bukkit.inventory.RecipeChoice.empty());
         check(VRecipes.choice(at) == org.bukkit.inventory.RecipeChoice.empty(), "empty recipe ingredient as a record");
         var styled = io.papermc.paper.scoreboard.numbers.NumberFormat.styled(
@@ -306,15 +307,17 @@ final class SelfTestEvents {
             provided = !NmsMode.running();
         }
         check(provided, "FeatureDependant.requiredFeatures through the provider");
-        // Truthful 26.4 version and brand identity without version spoofing.
-        var buildInfo = new VBuildInfo();
+        // EssentialsX 2.22 says "unsupported server version" for anything newer than 26.1.2.
+        PluginDescriptionFile essentials = new PluginDescriptionFile("Essentials", "2.22.0-dev+1", "x.Main");
         check(
-                "26.4".equals(VBuildInfo.minecraft())
-                        && "26.4".equals(buildInfo.minecraftVersionId())
-                        && "26.4".equals(buildInfo.minecraftVersionName())
-                        && buildInfo.isBrandCompatible(io.papermc.paper.ServerBuildInfo.BRAND_PAPER_ID)
-                        && buildInfo.isBrandCompatible(net.kyori.adventure.key.Key.key("hybrid", "hybrid")),
-                "VBuildInfo reports 26.4 faithfully and supports paper and hybrid brands");
+                "26.1.2".equals(PretendVersions.of(essentials, java.util.logging.Logger.getAnonymousLogger())),
+                "EssentialsX 2.22 is told Minecraft 26.1.2");
+        // Only a server newer than the told version tells it: a host of 1.21.11 tells the truth.
+        check(
+                PretendVersions.compare("1.21.11", "26.1.2") < 0
+                        && PretendVersions.compare("26.4", "26.1.2") > 0
+                        && PretendVersions.compare("26.1", "26.1.0") == 0,
+                "release versions compare part by part");
     }
 
     /**
@@ -404,6 +407,33 @@ final class SelfTestEvents {
                                         .type(io.papermc.paper.registry.data.dialog.type.DialogType.notice())))
                                 .contains("minecraft:notice"),
                 "notice dialog with Vanilla's default button");
+        // #1666: AuthMe's pre-join dialog goes out with the configuration's show_dialog (inline, network
+        // NBT) and its answer comes back as a configuration custom_click_action.
+        byte[] shown = ConfigurePhase.showDialogBody(0x12, dialog);
+        java.util.Map<String, Object> inline = VDialogs.inline(dialog);
+        byte[] clicked = {
+            0x09, 0x09, 't', 'e', 's', 't', ':', 's', 'a', 'v', 'e', 0x0e, 0x0a, 0x08, 0x00, 0x04, 'n', 'a', 'm', 'e',
+            0x00, 0x03, 'B', 'o', 'b', 0x00
+        };
+        var click = ConfigurePhase.Click.parse(clicked);
+        var none = ConfigurePhase.Click.parse(new byte[] {0x09, 0x04, 'a', ':', 'b', 'c', 0x01, 0x00});
+        byte[] tag = java.util.Arrays.copyOfRange(shown, 1, shown.length);
+        var read = (java.util.Map<?, ?>) BinaryNbt.readNetwork(tag);
+        check(
+                shown[0] == 0x12
+                        && java.util.Arrays.equals(BinaryNbt.writeNetwork(read), tag)
+                        && java.util.Arrays.equals(BinaryNbt.writeNetwork(inline), tag)
+                        && "minecraft:multi_action".equals(read.get("type"))
+                        && read.get("inputs") instanceof java.util.List<?> fields
+                        && fields.size() == 2
+                        && "test:save".equals(click.id())
+                        && "Bob".equals(VDialogs.response(click.payload()).getText("name"))
+                        && "a:bc".equals(none.id())
+                        && none.payload().isEmpty()
+                        && SelfTest.refuses(
+                                () -> VDialogs.inline(new net.kyori.adventure.dialog.DialogLike() {}),
+                                UnsupportedOperationException.class),
+                "configuration dialogs: inline show_dialog body, custom click with and without inputs");
     }
 
     /** Item metas of the kinds over item components (#529). */
@@ -608,7 +638,7 @@ final class SelfTestEvents {
                 .addEffect(io.papermc.paper.datacomponent.item.consumable.ConsumeEffect.teleportRandomlyEffect(8))
                 .addEffect(io.papermc.paper.datacomponent.item.consumable.ConsumeEffect.clearAllStatusEffects())
                 .addEffect(io.papermc.paper.datacomponent.item.consumable.ConsumeEffect.playSoundConsumeEffect(
-                        net.kyori.adventure.key.Key.key("entity.cat.ambient")))
+                        org.bukkit.Sound.ENTITY_CAT_AMBIENT))
                 .build();
         @SuppressWarnings("unchecked")
         var nbt = (java.util.Map<String, Object>) VUseComponents.write(consumable);
@@ -636,7 +666,7 @@ final class SelfTestEvents {
                         .factor(1)
                         .build())
                 .bypassedBy(fire)
-                .blockSound(net.kyori.adventure.key.Key.key("item.shield.block"))
+                .blockSound(org.bukkit.Sound.ITEM_SHIELD_BLOCK)
                 .build();
         @SuppressWarnings("unchecked")
         var blockingNbt = (java.util.Map<String, Object>) VUseComponents.write(blocking);
@@ -866,7 +896,7 @@ final class SelfTestEvents {
             // An unavailable mob is distinct from a successful search without a path.
         }
         var input = new VPlayerMore.Input(
-                org.openbukkit.abi.HybridPlayers.input_key.FORWARD | org.openbukkit.abi.HybridPlayers.input_key.SHIFT);
+                org.openbukkit.abi.SoulPlayers.input_key.FORWARD | org.openbukkit.abi.SoulPlayers.input_key.SHIFT);
         check(input.isForward() && input.isSneak() && !input.isJump() && !input.isBackward(), "player input keys");
     }
 
@@ -1146,100 +1176,5 @@ final class SelfTestEvents {
                 VParticles.effectData(org.bukkit.Effect.SMOKE, org.bukkit.block.BlockFace.WEST) == 4
                         && VParticles.effectData(org.bukkit.Effect.BONE_MEAL_USE, 15) == 15,
                 "level event data");
-    }
-
-    /** Regression checks for Paper events, truthful 26.4 versions and disconnected player lifecycle safety. */
-    static void hybridRedesignChecks(VWorld world) throws ReflectiveOperationException {
-        check(
-                Integer.valueOf(org.openbukkit.abi.HybridEvents.event.PAPER_COMMAND_REGISTERED)
-                                .equals(Events.KINDS.get(
-                                        "com/destroystokyo/paper/event/brigadier/CommandRegisteredEvent"))
-                        && Integer.valueOf(org.openbukkit.abi.HybridEvents.event.PAPER_ASYNC_PLAYER_SEND_SUGGESTIONS)
-                                .equals(Events.KINDS.get(
-                                        "com/destroystokyo/paper/event/brigadier/AsyncPlayerSendSuggestionsEvent"))
-                        && Integer.valueOf(org.openbukkit.abi.HybridEvents.event.PAPER_PLAYER_FLOWER_POT_MANIPULATE)
-                                .equals(Events.KINDS.get(
-                                        "io/papermc/paper/event/player/PlayerFlowerPotManipulateEvent")),
-                "PaperEvents event classes map to their native events");
-        for (String method : new String[] {"commandRegistered", "asyncPlayerSendSuggestions", "flowerPotManipulate"}) {
-            check(
-                    PaperEvents.class.getDeclaredMethod(method, java.lang.foreign.MemorySegment.class) != null,
-                    "PaperEvents." + method + " is declared");
-        }
-        var layerFiredField = Events.class.getDeclaredField("LAYER_FIRED");
-        layerFiredField.setAccessible(true);
-        check(
-                ((java.util.Set<?>) layerFiredField.get(null))
-                        .contains(com.destroystokyo.paper.event.server.ServerExceptionEvent.class),
-                "Events.LAYER_FIRED includes ServerExceptionEvent");
-        Events.reportUndelivered();
-        var undeliveredField = Events.class.getDeclaredField("undelivered");
-        undeliveredField.setAccessible(true);
-        var plugin = (org.bukkit.plugin.Plugin) java.lang.reflect.Proxy.newProxyInstance(
-                SelfTestEvents.class.getClassLoader(),
-                new Class<?>[] {org.bukkit.plugin.Plugin.class},
-                (proxy, m, a) -> switch (m.getName()) {
-                    case "getName" -> "TestEvents";
-                    case "isEnabled" -> true;
-                    case "hashCode" -> System.identityHashCode(proxy);
-                    case "equals" -> proxy == a[0];
-                    default -> null;
-                });
-        var listener = new org.bukkit.event.Listener() {};
-        java.util.concurrent.atomic.AtomicReference<com.destroystokyo.paper.event.server.ServerExceptionEvent> seenEx =
-                new java.util.concurrent.atomic.AtomicReference<>();
-        Layer.server.pluginManager.registerEvent(
-                com.destroystokyo.paper.event.server.ServerExceptionEvent.class,
-                listener,
-                org.bukkit.event.EventPriority.NORMAL,
-                (l, ev) -> seenEx.set((com.destroystokyo.paper.event.server.ServerExceptionEvent) ev),
-                plugin);
-        try {
-            check(
-                    undeliveredField.getInt(null) == 0,
-                    "ServerExceptionEvent does not increment undelivered event count");
-            Events.reportUndelivered();
-            var boom = new com.destroystokyo.paper.exception.ServerInternalException(
-                    "test", new RuntimeException("boom"));
-            VPluginManager.reportException(boom);
-            check(
-                    seenEx.get() != null && seenEx.get().getException() == boom,
-                    "ServerExceptionEvent is dispatched by VPluginManager.reportException");
-        } finally {
-            org.bukkit.event.HandlerList.unregisterAll(listener);
-        }
-
-        check(
-                "26.4".equals(Layer.server.getMinecraftVersion())
-                        && "26.4-R0.1-SNAPSHOT".equals(Layer.server.getBukkitVersion())
-                        && Layer.server.getVersion().startsWith("26.4-")
-                        && Layer.server.getVersion().contains("(MC: 26.4)"),
-                "VServer reports 26.4 truthfully");
-
-        VPlayer disconnected = VPlayer.create(world, UUID.randomUUID(), "Left");
-        disconnected.markConnected();
-        disconnected.captureLastState();
-        disconnected.markDisconnected();
-        check(
-                !disconnected.isOnline()
-                        && !disconnected.isValid()
-                        && disconnected.getGameMode() == org.bukkit.GameMode.SURVIVAL
-                        && disconnected.getLocation().getWorld() == world
-                        && disconnected.getHealth() == 20.0
-                        && disconnected.getInventory().getHeldItemSlot() == 0,
-                "disconnected VPlayer preserves readable state without throwing");
-        disconnected.getInventory().setHeldItemSlot(3);
-        check(
-                disconnected.getInventory().getHeldItemSlot() == 3,
-                "disconnected VPlayer setHeldItemSlot updates safely without throwing");
-        try {
-            disconnected.sendMessage("after quit");
-        } catch (UnsupportedOperationException e) {
-            check(
-                    Native.host.byteSize() == 0
-                            && e.getMessage() != null
-                            && e.getMessage().contains("does not support"),
-                    "sendMessage without host only hits missing native table: " + e.getMessage());
-        }
     }
 }

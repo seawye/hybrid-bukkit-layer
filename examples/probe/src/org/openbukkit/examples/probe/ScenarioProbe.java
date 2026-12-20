@@ -52,13 +52,15 @@ import org.bukkit.plugin.RegisteredServiceProvider;
  * pickups of {@link ArrowProbe} ({@code arrows_mode}, {@code arrows_seen}), the drops and picks of
  * {@link DropPickProbe} ({@code drops_mode}, {@code drops_seen}, {@code picks_mode}, {@code
  * picks_seen}, {@code held}, {@code item_types}), the vehicle events of
- * {@link VehicleProbe} ({@code vehicles_mode}, {@code vehicles_seen}, {@code vehicles_spawn}).
+ * {@link VehicleProbe} ({@code vehicles_mode}, {@code vehicles_seen}, {@code vehicles_spawn}), the
+ * visibility reads of {@link VisibilityProbe} ({@code visibility <viewer>}, {@code visibility_result}).
  */
 final class ScenarioProbe implements CommandExecutor {
     private static final PlainTextComponentSerializer PLAIN = PlainTextComponentSerializer.plainText();
     private final ProbePlugin plugin;
     private InteractionDrops interactionDrops;
     private GameModeProbe gameMode;
+    private VisibilityProbe visibility;
     private volatile String asyncItem;
     private DeathAttributes deathAttributes;
     private InteractionProbe interaction;
@@ -114,6 +116,26 @@ final class ScenarioProbe implements CommandExecutor {
                         health.getModifiers().size());
             }
         }
+    }
+
+    /** Where a respawning player is while {@code PlayerRespawnEvent} runs: Paper's dead player. */
+    private static final class RespawnWorld implements Listener {
+        private volatile String result;
+
+        @EventHandler
+        public void onRespawn(org.bukkit.event.player.PlayerRespawnEvent event) {
+            Player player = event.getPlayer();
+            result = player.getWorld().getEnvironment() + "/"
+                    + player.getLocation().getWorld().getEnvironment() + "/"
+                    + event.getRespawnLocation().getWorld().getEnvironment();
+        }
+    }
+
+    private RespawnWorld respawnWorld;
+
+    private String listen(Listener listener) {
+        Bukkit.getPluginManager().registerEvents(listener, plugin);
+        return "started";
     }
 
     @Override
@@ -185,12 +207,19 @@ final class ScenarioProbe implements CommandExecutor {
                 yield "started";
             }
             case "game_mode_result" -> gameMode.result();
+            case "visibility" -> {
+                visibility = new VisibilityProbe(plugin, Bukkit.getPlayerExact(a[0]));
+                yield "started";
+            }
+            case "visibility_result" -> visibility.result();
             case "death_attributes" -> {
                 deathAttributes = new DeathAttributes();
                 Bukkit.getPluginManager().registerEvents(deathAttributes, plugin);
                 yield "started";
             }
             case "death_attributes_result" -> deathAttributes.result;
+            case "respawn_world" -> listen(respawnWorld = new RespawnWorld());
+            case "respawn_world_result" -> respawnWorld.result;
             case "async_stat" -> asyncStatistic(a[0]);
             case "async_stat_result" -> ASYNC_STATISTICS.get(a[0]);
             case "exact" -> exactRecipe(a);
@@ -250,6 +279,8 @@ final class ScenarioProbe implements CommandExecutor {
             case "damage_glow" ->
                 new DamageGlowProbe().run(plugin, Bukkit.getPlayerExact(a[0]).getLocation());
             case "husk_damage" -> new HuskDamage().run(plugin, Bukkit.getPlayerExact(a[0]));
+            case "bundle" -> BundleProbe.run(Bukkit.getPlayerExact(a[0]), a[1]);
+            case "bundle_result" -> BundleProbe.result(Bukkit.getPlayerExact(a[0]));
             case "vehicles_mode" -> VehicleProbe.mode(a);
             case "vehicles_seen" -> VehicleProbe.seen();
             case "vehicles_spawn" -> VehicleProbe.spawn(a);

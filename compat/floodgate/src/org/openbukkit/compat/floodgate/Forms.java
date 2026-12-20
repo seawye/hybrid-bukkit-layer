@@ -34,7 +34,7 @@ final class Forms {
         }
         var s = Native.scratch();
         MemorySegment out = s.alloc(4);
-        if (HybridBedrock.send_form(Native.plugin, s.uuid(player), s.str(json), out) != HybridCore.status.OK) {
+        if (SoulBedrock.send_form(Native.plugin, s.uuid(player), s.str(json), out) != SoulCore.status.OK) {
             return false;
         }
         PENDING.put(out.get(JAVA_INT, 0), new Pending(player, answer));
@@ -42,9 +42,9 @@ final class Forms {
     }
 
     static void answer(MemorySegment header) {
-        MemorySegment e = header.reinterpret(HybridEvents.FormResponseEvent.SIZE);
-        int id = e.get(JAVA_INT, HybridEvents.FormResponseEvent.form);
-        UUID player = Native.uuid(e.asSlice(HybridEvents.FormResponseEvent.player, HybridCore.Uuid.SIZE));
+        MemorySegment e = header.reinterpret(SoulEvents.FormResponseEvent.SIZE);
+        int id = e.get(JAVA_INT, SoulEvents.FormResponseEvent.form);
+        UUID player = Native.uuid(e.asSlice(SoulEvents.FormResponseEvent.player, SoulCore.Uuid.SIZE));
         Pending pending;
         synchronized (Forms.class) {
             pending = PENDING.get(id);
@@ -53,13 +53,13 @@ final class Forms {
             }
             PENDING.remove(id);
         }
-        String data = e.get(JAVA_INT, HybridEvents.FormResponseEvent.closed) != 0
+        String data = e.get(JAVA_INT, SoulEvents.FormResponseEvent.closed) != 0
                 ? "null"
-                : Native.string(e.asSlice(HybridEvents.FormResponseEvent.data, HybridCore.Str.SIZE));
+                : Native.string(e.asSlice(SoulEvents.FormResponseEvent.data, SoulCore.Str.SIZE));
         try {
             pending.answer.accept(data);
         } catch (Throwable t) {
-            Native.log(HybridCore.log_level.ERROR, "[floodgate] A form handler failed: " + Native.trace(t));
+            Native.log(SoulCore.log_level.ERROR, "[floodgate] A form handler failed: " + Native.trace(t));
         }
     }
 

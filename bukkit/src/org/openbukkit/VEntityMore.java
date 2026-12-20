@@ -85,23 +85,23 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
 
     // ----- Collisions with the world
 
-    /** What a box overlaps in the entity's world ({@link HybridWorlds.box_hit} bits), the world border included. */
+    /** What a box overlaps in the entity's world ({@link SoulWorlds.box_hit} bits), the world border included. */
     private int boxCheck(double minX, double minY, double minZ, double maxX, double maxY, double maxZ) {
         var s = Native.scratch();
-        MemorySegment area = s.alloc(HybridCore.Aabb.SIZE);
-        area.set(JAVA_DOUBLE, HybridCore.Aabb.min + HybridCore.Vec3.x, minX);
-        area.set(JAVA_DOUBLE, HybridCore.Aabb.min + HybridCore.Vec3.y, minY);
-        area.set(JAVA_DOUBLE, HybridCore.Aabb.min + HybridCore.Vec3.z, minZ);
-        area.set(JAVA_DOUBLE, HybridCore.Aabb.max + HybridCore.Vec3.x, maxX);
-        area.set(JAVA_DOUBLE, HybridCore.Aabb.max + HybridCore.Vec3.y, maxY);
-        area.set(JAVA_DOUBLE, HybridCore.Aabb.max + HybridCore.Vec3.z, maxZ);
+        MemorySegment area = s.alloc(SoulCore.Aabb.SIZE);
+        area.set(JAVA_DOUBLE, SoulCore.Aabb.min + SoulCore.Vec3.x, minX);
+        area.set(JAVA_DOUBLE, SoulCore.Aabb.min + SoulCore.Vec3.y, minY);
+        area.set(JAVA_DOUBLE, SoulCore.Aabb.min + SoulCore.Vec3.z, minZ);
+        area.set(JAVA_DOUBLE, SoulCore.Aabb.max + SoulCore.Vec3.x, maxX);
+        area.set(JAVA_DOUBLE, SoulCore.Aabb.max + SoulCore.Vec3.y, maxY);
+        area.set(JAVA_DOUBLE, SoulCore.Aabb.max + SoulCore.Vec3.z, maxZ);
         MemorySegment out = s.alloc(4);
         Ctx.check(
-                HybridWorlds.box_check(
+                SoulWorlds.box_check(
                         Ctx.current(),
                         Api.world(((VEntity) this).worldId()),
                         area,
-                        HybridWorlds.collide_flag.BORDER,
+                        SoulWorlds.collide_flag.BORDER,
                         out),
                 "Entity collision check");
         return out.get(JAVA_INT, 0);
@@ -119,7 +119,7 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
                                 location.getX() + half - 1e-7,
                                 location.getY() + getHeight() - 1e-7,
                                 location.getZ() + half - 1e-7)
-                        & HybridWorlds.box_hit.COLLISION)
+                        & SoulWorlds.box_hit.COLLISION)
                 != 0;
     }
 
@@ -132,7 +132,7 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
                                 box.getMaxX() - 1e-7,
                                 box.getMaxY() - 1e-7,
                                 box.getMaxZ() - 1e-7)
-                        & HybridWorlds.box_hit.COLLISION)
+                        & SoulWorlds.box_hit.COLLISION)
                 != 0;
     }
 
@@ -233,7 +233,7 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
         if (this instanceof VEntity v
                 && VEntityKinds.detached(this) == null
                 && v.removedData == null
-                && org.openbukkit.abi.HybridEntities.hostMinor() < 19
+                && org.openbukkit.abi.SoulEntities.hostMinor() < 19
                 && !getPersistentDataContainer().isEmpty()) {
             throw new UnsupportedOperationException("Copying persistent data requires entities 1.19");
         }
@@ -266,7 +266,10 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
                 throw new IllegalArgumentException("Location has no world");
             }
             Entity e = createEntity(to.getWorld());
-            if (!e.spawnAt(to)) throw new IllegalArgumentException("Could not spawn " + type + " at " + to);
+            // Paper's World.addEntity: the copy also when a listener cancelled its spawn
+            if (VWorldGaps.Unspawned.add(e, to, to.getWorld()) == null) {
+                throw new IllegalArgumentException("Could not spawn " + type + " at " + to);
+            }
             return e;
         }
     }
@@ -302,6 +305,9 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
     @Override
     default void setInvulnerableTime(int ticks) {
         // Paper's field apart from a living entity's no-damage ticks: neither saved nor sent, kept here
+        if (ticks < 0) {
+            throw new IllegalArgumentException("ticks must be >= 0");
+        }
         if (this instanceof VEntity v) {
             v.keep(VEntity.KEPT_INVULNERABLE_TIME, ticks);
         }
@@ -484,8 +490,8 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
     /** A player's {@code lookAt}: Vanilla turns the server's player at once too; the client answers with the same rotation. */
     static void turn(VPlayer p, double x, double y, double z, io.papermc.paper.entity.LookAnchor anchor) {
         float[] r = rotationTo(p, x, y, z, anchor);
-        p.setProp(HybridEntities.prop.YAW, Location.normalizeYaw(r[0]), "Player.lookAt");
-        p.setProp(HybridEntities.prop.PITCH, Location.normalizePitch(r[1]), "Player.lookAt");
+        p.setProp(SoulEntities.prop.YAW, Location.normalizeYaw(r[0]), "Player.lookAt");
+        p.setProp(SoulEntities.prop.PITCH, Location.normalizePitch(r[1]), "Player.lookAt");
     }
 
     /**

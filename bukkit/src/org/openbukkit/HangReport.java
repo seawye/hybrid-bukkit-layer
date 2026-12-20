@@ -20,8 +20,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridHosting;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulHosting;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -37,24 +37,24 @@ final class HangReport {
     private static final int CHUNK = 64 * 1024;
 
     /** Calls the host's {@code ByteSinkFn} at an address. */
-    private static final MethodHandle SINK_WRITE = Linker.nativeLinker().downcallHandle(HybridCore.BYTE_SINK_WRITE);
+    private static final MethodHandle SINK_WRITE = Linker.nativeLinker().downcallHandle(SoulCore.BYTE_SINK_WRITE);
 
     /** Registers the report; servers without hosting 1.2 go without it. */
     static void register() {
-        if (HybridHosting.hostMinor() < 2) {
+        if (SoulHosting.hostMinor() < 2) {
             return;
         }
-        MemorySegment spec = Native.scratch().alloc(HybridHosting.HangReport.SIZE);
-        spec.set(JAVA_INT, HybridHosting.HangReport.size, (int) HybridHosting.HangReport.SIZE);
+        MemorySegment spec = Native.scratch().alloc(SoulHosting.HangReport.SIZE);
+        spec.set(JAVA_INT, SoulHosting.HangReport.size, (int) SoulHosting.HangReport.SIZE);
         spec.set(
                 ADDRESS,
-                HybridHosting.HangReport.write,
-                Native.upcall(HangReport.class, "write", HybridHosting.Fn.HangReportFn));
-        spec.set(ADDRESS, HybridHosting.HangReport.drop, MemorySegment.NULL);
-        spec.set(ADDRESS, HybridHosting.HangReport.user, MemorySegment.NULL);
-        int status = HybridHosting.set_hang_report(Native.plugin, spec);
-        if (status != HybridCore.status.OK) {
-            Native.log(HybridCore.log_level.WARN, "The Java thread dump on hangs is off (status " + status + ")");
+                SoulHosting.HangReport.write,
+                Native.upcall(HangReport.class, "write", SoulHosting.Fn.HangReportFn));
+        spec.set(ADDRESS, SoulHosting.HangReport.drop, MemorySegment.NULL);
+        spec.set(ADDRESS, SoulHosting.HangReport.user, MemorySegment.NULL);
+        int status = SoulHosting.set_hang_report(Native.plugin, spec);
+        if (status != SoulCore.status.OK) {
+            Native.log(SoulCore.log_level.WARN, "The Java thread dump on hangs is off (status " + status + ")");
         }
     }
 
@@ -66,18 +66,18 @@ final class HangReport {
         } catch (Throwable t) {
             text = "The Java thread dump failed: " + t;
         }
-        MemorySegment rec = sink.reinterpret(HybridCore.ByteSink.SIZE);
-        MemorySegment state = rec.get(ADDRESS, HybridCore.ByteSink.state);
-        MemorySegment fn = rec.get(ADDRESS, HybridCore.ByteSink.write);
+        MemorySegment rec = sink.reinterpret(SoulCore.ByteSink.SIZE);
+        MemorySegment state = rec.get(ADDRESS, SoulCore.ByteSink.state);
+        MemorySegment fn = rec.get(ADDRESS, SoulCore.ByteSink.write);
         byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment data = arena.allocate(Math.max(1, Math.min(bytes.length, CHUNK)));
-            MemorySegment view = arena.allocate(HybridCore.Bytes.LAYOUT);
+            MemorySegment view = arena.allocate(SoulCore.Bytes.LAYOUT);
             for (int at = 0; at < bytes.length; at += CHUNK) {
                 int len = Math.min(CHUNK, bytes.length - at);
                 MemorySegment.copy(bytes, at, data, JAVA_BYTE, 0, len);
-                view.set(ADDRESS, HybridCore.Bytes.ptr, data);
-                view.set(JAVA_LONG, HybridCore.Bytes.len, len);
+                view.set(ADDRESS, SoulCore.Bytes.ptr, data);
+                view.set(JAVA_LONG, SoulCore.Bytes.len, len);
                 SINK_WRITE.invokeExact(fn, state, view);
             }
         } catch (Throwable t) {

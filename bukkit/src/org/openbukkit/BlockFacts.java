@@ -24,8 +24,8 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.map.MapPalette;
 import org.bukkit.util.BoundingBox;
 import org.bukkit.util.VoxelShape;
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridData;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulData;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -43,7 +43,7 @@ final class BlockFacts {
     }
 
     private static final Map<Integer, Facts> FACTS = new ConcurrentHashMap<>();
-    private static final Facts NONE = new Facts(0, 0, 0, HybridData.push_reaction.NORMAL, 0, null);
+    private static final Facts NONE = new Facts(0, 0, 0, SoulData.push_reaction.NORMAL, 0, null);
 
     /** The facts of a state id; empty facts for an unknown state. */
     static Facts of(int state) {
@@ -52,25 +52,25 @@ final class BlockFacts {
 
     private static Facts read(int state) {
         var s = Native.scratch();
-        MemorySegment out = s.alloc(HybridData.BlockStateInfo.SIZE);
-        out.set(JAVA_INT, HybridData.BlockStateInfo.size, (int) HybridData.BlockStateInfo.SIZE);
-        if (HybridData.block_state_info(Native.plugin, state, out) != HybridCore.status.OK) {
+        MemorySegment out = s.alloc(SoulData.BlockStateInfo.SIZE);
+        out.set(JAVA_INT, SoulData.BlockStateInfo.size, (int) SoulData.BlockStateInfo.SIZE);
+        if (SoulData.block_state_info(Native.plugin, state, out) != SoulCore.status.OK) {
             return NONE;
         }
         int[] keys = {
-            out.get(JAVA_INT, HybridData.BlockStateInfo.break_sound),
-                    out.get(JAVA_INT, HybridData.BlockStateInfo.step_sound),
-            out.get(JAVA_INT, HybridData.BlockStateInfo.place_sound),
-                    out.get(JAVA_INT, HybridData.BlockStateInfo.hit_sound),
-            out.get(JAVA_INT, HybridData.BlockStateInfo.fall_sound),
+            out.get(JAVA_INT, SoulData.BlockStateInfo.break_sound),
+                    out.get(JAVA_INT, SoulData.BlockStateInfo.step_sound),
+            out.get(JAVA_INT, SoulData.BlockStateInfo.place_sound),
+                    out.get(JAVA_INT, SoulData.BlockStateInfo.hit_sound),
+            out.get(JAVA_INT, SoulData.BlockStateInfo.fall_sound),
         };
-        float volume = out.get(JAVA_FLOAT, HybridData.BlockStateInfo.sound_volume);
-        float pitch = out.get(JAVA_FLOAT, HybridData.BlockStateInfo.sound_pitch);
-        int flags = out.get(JAVA_INT, HybridData.BlockStateInfo.flags);
-        int light = out.get(JAVA_INT, HybridData.BlockStateInfo.light_emission);
-        int mapColor = out.get(JAVA_INT, HybridData.BlockStateInfo.map_color);
-        int push = out.get(JAVA_INT, HybridData.BlockStateInfo.push_reaction);
-        float destroySpeed = out.get(JAVA_FLOAT, HybridData.BlockStateInfo.destroy_speed);
+        float volume = out.get(JAVA_FLOAT, SoulData.BlockStateInfo.sound_volume);
+        float pitch = out.get(JAVA_FLOAT, SoulData.BlockStateInfo.sound_pitch);
+        int flags = out.get(JAVA_INT, SoulData.BlockStateInfo.flags);
+        int light = out.get(JAVA_INT, SoulData.BlockStateInfo.light_emission);
+        int mapColor = out.get(JAVA_INT, SoulData.BlockStateInfo.map_color);
+        int push = out.get(JAVA_INT, SoulData.BlockStateInfo.push_reaction);
+        float destroySpeed = out.get(JAVA_FLOAT, SoulData.BlockStateInfo.destroy_speed);
         // The key names are further host calls on the scratch buffer: read the record first.
         Sounds sound = new Sounds(
                 volume, pitch, sound(keys[0]), sound(keys[1]), sound(keys[2]), sound(keys[3]), sound(keys[4]));
@@ -78,10 +78,10 @@ final class BlockFacts {
     }
 
     private static Sound sound(int key) {
-        return key == HybridCore.key.NONE ? null : VEntityKinds.registry(RegistryKey.SOUND_EVENT, Api.keyName(key));
+        return key == SoulCore.key.NONE ? null : VEntityKinds.registry(RegistryKey.SOUND_EVENT, Api.keyName(key));
     }
 
-    /** A block sound type ({@code SoundType}) as Bukkit's and Paper's sound groups. */
+    /** A block sound type ({@code SoundType}) as Bukkit's sound group. */
     record Sounds(
             float volume,
             float pitch,
@@ -90,38 +90,7 @@ final class BlockFacts {
             Sound placeSound,
             Sound hitSound,
             Sound fallSound)
-            implements SoundGroup, com.destroystokyo.paper.block.BlockSoundGroup {
-        /** Paper's older form ({@code Block.getSoundGroup}): the sounds without volume and pitch. */
-        com.destroystokyo.paper.block.BlockSoundGroup paper() {
-            Sounds s = this;
-            return new com.destroystokyo.paper.block.BlockSoundGroup() {
-                @Override
-                public Sound getBreakSound() {
-                    return s.breakSound;
-                }
-
-                @Override
-                public Sound getStepSound() {
-                    return s.stepSound;
-                }
-
-                @Override
-                public Sound getPlaceSound() {
-                    return s.placeSound;
-                }
-
-                @Override
-                public Sound getHitSound() {
-                    return s.hitSound;
-                }
-
-                @Override
-                public Sound getFallSound() {
-                    return s.fallSound;
-                }
-            };
-        }
-
+            implements SoundGroup {
         @Override
         public float getVolume() {
             return volume;
@@ -161,9 +130,9 @@ final class BlockFacts {
     /** Bukkit's piston reaction of a state's {@code PushReaction}. */
     static PistonMoveReaction pistonReaction(int state) {
         return switch (of(state).pushReaction) {
-            case HybridData.push_reaction.DESTROY -> PistonMoveReaction.BREAK;
-            case HybridData.push_reaction.BLOCK -> PistonMoveReaction.BLOCK;
-            case HybridData.push_reaction.PUSH_ONLY -> PistonMoveReaction.PUSH_ONLY;
+            case SoulData.push_reaction.DESTROY -> PistonMoveReaction.BREAK;
+            case SoulData.push_reaction.BLOCK -> PistonMoveReaction.BLOCK;
+            case SoulData.push_reaction.PUSH_ONLY -> PistonMoveReaction.PUSH_ONLY;
             default -> PistonMoveReaction.MOVE;
         };
     }
@@ -233,7 +202,7 @@ final class BlockFacts {
     private static double miningEfficiency(String enchantment, int level) {
         var s = Native.scratch();
         String json = Native.readString(
-                buf -> HybridData.registry_entry(Native.plugin, s.str("minecraft:enchantment"), s.str(enchantment), buf));
+                buf -> SoulData.registry_entry(Native.plugin, s.str("minecraft:enchantment"), s.str(enchantment), buf));
         if (json == null
                 || !(com.google.gson.JsonParser.parseString(json) instanceof com.google.gson.JsonObject def)
                 || !(def.get("effects") instanceof com.google.gson.JsonObject effects)
@@ -295,18 +264,18 @@ final class BlockFacts {
 
     /** Bukkit's {@code isPreferredTool}: the state drops without a correct tool or {@code tool} is one. */
     static boolean preferredTool(ItemStack tool, int state) {
-        return !of(state).has(HybridData.block_state_flag.REQUIRES_TOOL) || correctTool(tool, state);
+        return !of(state).has(SoulData.block_state_flag.REQUIRES_TOOL) || correctTool(tool, state);
     }
 
     /** The ABI face of a block face; -1 for other faces ({@code SELF}, diagonals). */
     static int face(BlockFace face) {
         return switch (face) {
-            case DOWN -> HybridCore.face.DOWN;
-            case UP -> HybridCore.face.UP;
-            case NORTH -> HybridCore.face.NORTH;
-            case SOUTH -> HybridCore.face.SOUTH;
-            case WEST -> HybridCore.face.WEST;
-            case EAST -> HybridCore.face.EAST;
+            case DOWN -> SoulCore.face.DOWN;
+            case UP -> SoulCore.face.UP;
+            case NORTH -> SoulCore.face.NORTH;
+            case SOUTH -> SoulCore.face.SOUTH;
+            case WEST -> SoulCore.face.WEST;
+            case EAST -> SoulCore.face.EAST;
             default -> -1;
         };
     }

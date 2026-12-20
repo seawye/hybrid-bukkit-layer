@@ -170,8 +170,9 @@ public final class NmsMode {
             boolean ownNetty = file.getEntry(NETTY + "Channel.class") != null
                     || file.getEntry(NETTY_CONCURRENT + "DefaultThreadFactory.class") != null;
             for (JarEntry e : java.util.Collections.list(file.entries())) {
-                if (replaced.stream().anyMatch(e.getName()::startsWith)) {
-                    // The classes a plugin's adapter replaces: the layer brings its own.
+                if (e.getName().startsWith(OWN_ADAPTERS) || replaced.stream().anyMatch(e.getName()::startsWith)) {
+                    // WorldEdit's and FAWE's adapters per Minecraft version and the classes a
+                    // plugin's adapter replaces: the layer brings its own
                     continue;
                 }
                 if (e.getName().endsWith(CLOUD_ARGUMENT_TYPES)
@@ -239,11 +240,10 @@ public final class NmsMode {
                             .orElseThrow()
                             .substring(PACKAGE.length());
         }
-        List<String> classes = reflected.stream()
-                .filter(n -> n.startsWith("net/minecraft/") || n.startsWith("org/bukkit/craftbukkit/"))
-                .toList();
+        List<String> classes =
+                reflected.stream().filter(n -> n.startsWith("net/minecraft/")).toList();
         if (classes.size() >= MINECRAFT_CLASSES) {
-            return classes.size() + " Minecraft/CraftBukkit classes named for reflection, e.g. " + classes.getFirst();
+            return classes.size() + " Minecraft classes named for reflection, e.g. " + classes.getFirst();
         }
         long names = reflected.size() - packages;
         return names >= REFLECTED
@@ -326,6 +326,9 @@ public final class NmsMode {
             }
         }
     }
+
+    /** Where WorldEdit and FastAsyncWorldEdit keep their adapters per Minecraft version. */
+    private static final String OWN_ADAPTERS = "com/sk89q/worldedit/bukkit/adapter/";
 
     /**
      * The server's Netty channels: plugins that hook into the network (ViaVersion, PacketEvents)
@@ -449,12 +452,12 @@ public final class NmsMode {
         if (VBuildInfo.otherMinecraft()) {
             off = "the server runs Minecraft " + VServer.MINECRAFT + "; NMS mode is made for Minecraft "
                     + VBuildInfo.NMS_MINECRAFT + " only (plugins that use only the Bukkit/Paper API are not affected)";
-            Native.log(HybridCore.log_level.WARN, "NMS mode is off for " + String.join(", ", names) + ": " + off);
+            Native.log(SoulCore.log_level.WARN, "NMS mode is off for " + String.join(", ", names) + ": " + off);
             return;
         }
         if (!(NmsMode.class.getClassLoader() instanceof LayerLoader loader)) {
             off = "the layer runs from the JVM's class path (jvm.class-path); NMS mode needs the default";
-            Native.log(HybridCore.log_level.WARN, "NMS mode is off: " + off);
+            Native.log(SoulCore.log_level.WARN, "NMS mode is off: " + off);
             return;
         }
         long start = System.nanoTime();
@@ -488,12 +491,12 @@ public final class NmsMode {
             attached = true;
         } catch (Throwable t) {
             off = "Mojang's classes could not be loaded: " + t;
-            Native.log(HybridCore.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
+            Native.log(SoulCore.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
             return;
         }
-        Native.log(HybridCore.log_level.INFO, "NMS mode for " + String.join(", ", names));
+        Native.log(SoulCore.log_level.INFO, "NMS mode for " + String.join(", ", names));
         Native.log(
-                HybridCore.log_level.DEBUG,
+                SoulCore.log_level.DEBUG,
                 "NMS mode for " + String.join(", ", reasons) + ": Mojang's classes attached in "
                         + (System.nanoTime() - start) / 1_000_000 + " ms; bootstrapping in the background");
         bootstrap = CompletableFuture.runAsync(NmsBridge::bootstrap, r -> {
@@ -532,14 +535,16 @@ public final class NmsMode {
             return;
         }
         Native.log(
-                HybridCore.log_level.INFO,
+                SoulCore.log_level.INFO,
                 "NMS mode: " + jar.getName() + " waited " + (System.nanoTime() - start) / 1_000_000
                         + " ms for Mojang's bootstrap (PacketEvents reads the server while it loads)");
     }
 
     /**
-     * A PacketEvents (also shaded into a plugin) without this Minecraft version in its version
-     * table ({@code ServerVersion}) takes the server for 1.8.8 and fails to start with a
+     * PacketEvents (also shaded into a plugin) takes the newest release of its version table
+     * ({@code ServerVersion}) whose name is part of {@code getBukkitVersion()} (26.4 for
+     * 26.4.1-R0.1-SNAPSHOT: it starts, as on Paper, and says itself that it does not know the
+     * exact version). Without any it takes the server for 1.8.8 and fails to start with a
      * NullPointerException (on Paper as well): packet ids and block states change between
      * releases, so it cannot be told an older one either. Says so before the plugin loads.
      */
@@ -555,12 +560,17 @@ public final class NmsMode {
         try (InputStream in = file.getInputStream(table)) {
             bytes = in.readAllBytes();
         }
-        String constant = "V_" + VServer.MINECRAFT.replace('.', '_');
-        if (!new String(bytes, StandardCharsets.ISO_8859_1).contains(constant)) {
+        String bukkitVersion = VServer.MINECRAFT + "-R0.1-SNAPSHOT";
+        boolean known = java.util.regex.Pattern.compile("V_\\d+(?:_\\d+)+")
+                .matcher(new String(bytes, StandardCharsets.ISO_8859_1))
+                .results()
+                .anyMatch(m -> bukkitVersion.contains(m.group().substring(2).replace('_', '.')));
+        if (!known) {
             Native.log(
-                    HybridCore.log_level.WARN,
+                    SoulCore.log_level.WARN,
                     jar.getName() + " contains a PacketEvents that does not know Minecraft " + VServer.MINECRAFT
-                            + " (no " + constant + "): it cannot start, as on Paper " + VServer.MINECRAFT
+                            + " (no release of its version table is part of " + bukkitVersion
+                            + "): it cannot start, as on Paper " + VServer.MINECRAFT
                             + ". Update the plugin to a version for Minecraft " + VServer.MINECRAFT);
         }
     }
@@ -600,7 +610,7 @@ public final class NmsMode {
             try {
                 org.openbukkit.nms.Nms.shutdown();
             } catch (Throwable t) {
-                Native.log(HybridCore.log_level.WARN, "NMS mode did not stop cleanly: " + t);
+                Native.log(SoulCore.log_level.WARN, "NMS mode did not stop cleanly: " + t);
             }
         }
     }
@@ -621,7 +631,7 @@ public final class NmsMode {
             List<String> differences = NmsBridge.start();
             if (!differences.isEmpty()) {
                 off = "Mojang's registries differ from the server's: " + String.join("; ", differences);
-                Native.log(HybridCore.log_level.ERROR, "NMS mode is off: " + off);
+                Native.log(SoulCore.log_level.ERROR, "NMS mode is off: " + off);
                 return;
             }
             running = true;
@@ -637,12 +647,12 @@ public final class NmsMode {
                     1,
                     VScheduler.GLOBAL);
             Native.log(
-                    HybridCore.log_level.INFO,
+                    SoulCore.log_level.INFO,
                     "NMS mode ready in " + (System.nanoTime() - start) / 1_000_000 + " ms (waited "
                             + (booted - start) / 1_000_000 + " ms for the bootstrap)");
         } catch (Throwable t) {
             off = "the shadow server failed to start: " + t;
-            Native.log(HybridCore.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
+            Native.log(SoulCore.log_level.ERROR, "NMS mode is off: " + Native.trace(t));
         }
     }
 
@@ -808,18 +818,6 @@ public final class NmsMode {
         return NmsRegistries.registries();
     }
 
-    /** The Bukkit entity type of a network entity type id; null outside NMS mode or when unknown. */
-    static org.bukkit.entity.EntityType entityType(int id) {
-        if (!running) {
-            return null;
-        }
-        try {
-            return NmsBridge.entityType(id);
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
     /** The class of Mojang's entities of a Bukkit entity interface (their mirrors); null when unknown. */
     static Class<?> entityClass(Class<?> bukkit) {
         return NmsRegistries.entityClass(bukkit);
@@ -884,32 +882,7 @@ public final class NmsMode {
             try {
                 NmsBridge.afterJoin(player);
             } catch (Throwable t) {
-                Native.log(HybridCore.log_level.ERROR, "NMS mode: after the join of " + player + ": " + Native.trace(t));
-            }
-        }
-    }
-
-    /** The client's real socket address (with port) during login when tapped, else null. */
-    static java.net.InetSocketAddress loginAddress(UUID player, java.net.InetAddress ip) {
-        if (running) {
-            try {
-                return NmsBridge.loginAddress(player, ip);
-            } catch (Throwable ignored) {
-                return null;
-            }
-        }
-        return null;
-    }
-
-    /** Finishes tapped configuration validation before the player is inserted into onlinePlayers. */
-    static void finishConfiguration(UUID player) {
-        if (running) {
-            try {
-                NmsBridge.finishConfiguration(player);
-            } catch (Throwable t) {
-                Native.log(
-                        HybridCore.log_level.ERROR,
-                        "NMS mode: configuration finish for " + player + ": " + Native.trace(t));
+                Native.log(SoulCore.log_level.ERROR, "NMS mode: after the join of " + player + ": " + Native.trace(t));
             }
         }
     }
@@ -921,7 +894,7 @@ public final class NmsMode {
                 NmsBridge.joined(player);
             } catch (Throwable t) {
                 Native.log(
-                        HybridCore.log_level.ERROR, "NMS mode: no mirror for player " + player + ": " + Native.trace(t));
+                        SoulCore.log_level.ERROR, "NMS mode: no mirror for player " + player + ": " + Native.trace(t));
             }
         }
     }
@@ -957,7 +930,7 @@ public final class NmsMode {
                         .orElse(null);
             }
         } catch (Exception e) {
-            Native.log(HybridCore.log_level.WARN, "No " + path + " from Minecraft's server jar: " + e);
+            Native.log(SoulCore.log_level.WARN, "No " + path + " from Minecraft's server jar: " + e);
             return null;
         }
     }
@@ -969,8 +942,8 @@ public final class NmsMode {
                 .normalize();
         var s = Native.scratch();
         MemorySegment buf = s.strBuf(4096);
-        int status = HybridHosting.vanilla_server_jar(Native.plugin, buf);
-        if (status != HybridCore.status.OK) {
+        int status = SoulHosting.vanilla_server_jar(Native.plugin, buf);
+        if (status != SoulCore.status.OK) {
             throw new IOException("the server has no Minecraft server jar (status " + status + ")");
         }
         Path jar = Path.of(Native.string(buf, true));

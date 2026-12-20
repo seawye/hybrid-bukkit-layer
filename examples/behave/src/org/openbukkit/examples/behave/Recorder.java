@@ -39,7 +39,7 @@ import org.bukkit.event.vehicle.VehicleEvent;
 /**
  * Records every event of the Paper API: at start it finds all event classes of the API jar that
  * have a handler list of their own and registers one MONITOR listener for each (and a LOWEST one
- * for the mutation policy). An event is recorded with its API class name, whether it is
+ * for the mutation policy, a NORMAL one for the {@link Probe}). An event is recorded with its API class name, whether it is
  * asynchronous and cancelled, and the values of all its getters, normalized ({@link Norm}).
  * Frequent timing events (ticks, chunk loading, movement of mobs) are only counted.
  */
@@ -110,7 +110,7 @@ final class Recorder implements Listener {
     private volatile boolean recording = true;
     final Set<String> registered = new TreeSet<>();
     final Set<String> seen = ConcurrentHashMap.newKeySet();
-    /** Mutation policy: event name → action ("cancel", "uncancel", "set:<method>:<value>"). */
+    /** Mutation policy: event name → action ("cancel", "uncancel", "set:<method>:<value>", "call:<target>:<method>[:<arg>...]"). */
     final Map<String, String> policy = new ConcurrentHashMap<>();
 
     Recorder(BehavePlugin plugin) {
@@ -131,6 +131,9 @@ final class Recorder implements Listener {
             try {
                 Bukkit.getPluginManager()
                         .registerEvent(c, this, EventPriority.LOWEST, (l, e) -> mutate(e), plugin, false);
+                // A plugin's usual reads and harmless writes of the event's objects (Probe).
+                Bukkit.getPluginManager()
+                        .registerEvent(c, this, EventPriority.NORMAL, (l, e) -> plugin.probe.on(e), plugin, false);
                 Bukkit.getPluginManager()
                         .registerEvent(c, this, EventPriority.MONITOR, (l, e) -> record(e), plugin, false);
                 registered.add(c.getSimpleName());
@@ -207,6 +210,9 @@ final class Recorder implements Listener {
         } else if (p.startsWith("set:")) {
             String[] parts = p.split(":", 3);
             Fuzz.callSetter(e, parts[1], parts.length > 2 ? parts[2] : "");
+        } else if (p.startsWith("call:")) {
+            policy.remove(name);
+            plugin.fuzz.callInside(e, plugin.call(p.substring(5).split(":")));
         } else if (p.startsWith("fuzz:")) {
             policy.remove(name);
             String[] parts = p.split(":");
@@ -242,6 +248,7 @@ final class Recorder implements Listener {
         for (Method m : getters.computeIfAbsent(Norm.apiClass(e.getClass()), Recorder::gettersOf)) {
             Object v;
             try {
+                Fuzz.touched(m);
                 Object raw = m.invoke(e);
                 // The command list whole (it is longer than lists are kept): every command counts.
                 v = e instanceof org.bukkit.event.player.PlayerCommandSendEvent
@@ -255,6 +262,9 @@ final class Recorder implements Listener {
                 }
             } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
                 v = "!" + ex.getClass().getSimpleName();
+                if (TRACE) {
+                    plugin.getLogger().log(java.util.logging.Level.WARNING, name + "." + m.getName(), ex);
+                }
             }
             fields.put(m.getName(), v);
         }
@@ -345,6 +355,24 @@ final class Recorder implements Listener {
                 out.add(e.get("ev") + (Boolean.TRUE.equals(e.get("cancelled")) ? "!" : ""));
             }
             events.clear();
+        }
+        return out;
+    }
+
+    /** How many events were recorded since the last take. */
+    int count() {
+        synchronized (events) {
+            return events.size();
+        }
+    }
+
+    /** The names of the events recorded after the first {@code from} (kept for the scenario's recording). */
+    List<String> namesFrom(int from) {
+        List<String> out = new ArrayList<>();
+        synchronized (events) {
+            for (Map<String, Object> e : events.subList(Math.min(from, events.size()), events.size())) {
+                out.add(e.get("ev") + (Boolean.TRUE.equals(e.get("cancelled")) ? "!" : ""));
+            }
         }
         return out;
     }

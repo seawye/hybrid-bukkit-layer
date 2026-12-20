@@ -28,56 +28,68 @@ final class PreLogin {
 
     /** Whether the server fires the pre-login on its login threads (hybrid.events 1.10). */
     static final boolean SUPPORTED =
-            !Native.table(HybridEvents.NAME, HybridEvents.MAJOR, 10).equals(MemorySegment.NULL);
+            !Native.table(SoulEvents.NAME, SoulEvents.MAJOR, 10).equals(MemorySegment.NULL);
 
     /** The native kind the pre-login events come with: their own one where the server has it. */
-    static final int KIND = SUPPORTED ? HybridEvents.event.PLAYER_PRE_LOGIN : HybridEvents.event.PLAYER_LOGIN;
+    static final int KIND = SUPPORTED ? SoulEvents.event.PLAYER_PRE_LOGIN : SoulEvents.event.PLAYER_LOGIN;
 
     /** Whether the pre-login events come on the login threads (else with the login on the tick). */
     static volatile boolean async;
 
     /** Subscribes the concurrent handler; whether the server took it. */
     static boolean subscribe() {
-        var upcall = Native.upcall(PreLogin.class, "event", HybridEvents.Fn.EventFn);
+        var upcall = Native.upcall(PreLogin.class, "event", SoulEvents.Fn.EventFn);
         try (Arena arena = Arena.ofConfined()) {
-            MemorySegment spec = arena.allocate(HybridEvents.SubscribeSpec.LAYOUT);
+            MemorySegment spec = arena.allocate(SoulEvents.SubscribeSpec.LAYOUT);
             MemorySegment out = arena.allocate(JAVA_LONG);
-            spec.set(JAVA_INT, HybridEvents.SubscribeSpec.size, (int) HybridEvents.SubscribeSpec.SIZE);
-            spec.set(JAVA_INT, HybridEvents.SubscribeSpec.kind, HybridEvents.event.PLAYER_PRE_LOGIN);
-            spec.set(JAVA_INT, HybridEvents.SubscribeSpec.priority, HybridCore.priority.LOWEST);
-            spec.set(JAVA_INT, HybridEvents.SubscribeSpec.flags, HybridEvents.subscribe_flag.CONCURRENT);
-            spec.set(ADDRESS, HybridEvents.SubscribeSpec.run, upcall);
-            spec.set(ADDRESS, HybridEvents.SubscribeSpec.drop, MemorySegment.NULL);
-            spec.set(ADDRESS, HybridEvents.SubscribeSpec.user, MemorySegment.NULL);
-            async = HybridEvents.subscribe(Native.plugin, spec, out) == HybridCore.status.OK;
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.size, (int) SoulEvents.SubscribeSpec.SIZE);
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.kind, SoulEvents.event.PLAYER_PRE_LOGIN);
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.priority, SoulCore.priority.LOWEST);
+            spec.set(JAVA_INT, SoulEvents.SubscribeSpec.flags, SoulEvents.subscribe_flag.CONCURRENT);
+            spec.set(ADDRESS, SoulEvents.SubscribeSpec.run, upcall);
+            spec.set(ADDRESS, SoulEvents.SubscribeSpec.drop, MemorySegment.NULL);
+            spec.set(ADDRESS, SoulEvents.SubscribeSpec.user, MemorySegment.NULL);
+            async = SoulEvents.subscribe(Native.plugin, spec, out) == SoulCore.status.OK;
         }
         return async;
     }
 
     private static int event(MemorySegment user, MemorySegment ctx, MemorySegment header) {
         try {
-            MemorySegment e = header.reinterpret(HybridEvents.LoginEvent.SIZE);
-            Component refusal = refusal(
-                    Events.uuid(e, HybridEvents.LoginEvent.player),
-                    Events.str(e, HybridEvents.LoginEvent.name),
-                    Events.str(e, HybridEvents.LoginEvent.address),
-                    hostname(e));
+            boolean profiles = NativeProps.hasEvents35();
+            MemorySegment e = header.reinterpret(SoulEvents.LoginEvent.SIZE);
+            UUID id = Events.uuid(e, SoulEvents.LoginEvent.player);
+            PlayerProfile profile = VProfile.create(id, Events.str(e, SoulEvents.LoginEvent.name));
+            if (profiles) {
+                VProfile.readProperties(profile, Events.str(e, SoulEvents.LoginEvent.properties));
+            }
+            String before = VProfile.json(profile);
+            PlayerProfile[] after = {profile};
+            Component refusal = refusal(profile, Events.str(e, SoulEvents.LoginEvent.address), hostname(e), after);
             if (refusal != null) {
-                e.set(JAVA_INT, HybridCore.EventHeader.cancelled, 1);
+                e.set(JAVA_INT, SoulCore.EventHeader.cancelled, 1);
                 Events.setText(
-                        e.get(ADDRESS, HybridEvents.LoginEvent.message_out),
+                        e.get(ADDRESS, SoulEvents.LoginEvent.message_out),
                         Texts.json(refusal),
-                        HybridCore.text_format.JSON);
+                        SoulCore.text_format.JSON);
+            } else if (profiles) {
+                // Paper logs the player in with the profile the handlers left (setPlayerProfile or
+                // changed in place), for this connection.
+                String changed = VProfile.json(after[0]);
+                if (!changed.equals(before)) {
+                    Events.setText(
+                            e.get(ADDRESS, SoulEvents.LoginEvent.profile_out), changed, SoulCore.text_format.PLAIN);
+                }
             }
         } catch (Throwable t) {
-            Native.log(HybridCore.log_level.ERROR, "Pre-login dispatch failed: " + Native.trace(t));
+            Native.log(SoulCore.log_level.ERROR, "Pre-login dispatch failed: " + Native.trace(t));
         }
-        return HybridCore.status.OK;
+        return SoulCore.status.OK;
     }
 
     /** The address and port the client connected to (its handshake), empty when the server does not tell. */
     static String hostname(MemorySegment e) {
-        return NativeProps.hasEvents18() ? Events.str(e, HybridEvents.LoginEvent.hostname) : "";
+        return NativeProps.hasEvents18() ? Events.str(e, SoulEvents.LoginEvent.hostname) : "";
     }
 
     /**
@@ -85,10 +97,17 @@ final class PreLogin {
      * refusal message, or null when the login goes on.
      */
     static Component preLogin(String name, InetAddress inet, UUID id, PlayerProfile profile, String hostname) {
+        return preLogin(name, inet, id, profile, hostname, new PlayerProfile[1]);
+    }
+
+    /** {@link #preLogin}; {@code after[0]} is the profile the handlers left the event with. */
+    static Component preLogin(
+            String name, InetAddress inet, UUID id, PlayerProfile profile, String hostname, PlayerProfile[] after) {
         VLoginConnection connection = new VLoginConnection(profile, inet);
         AsyncPlayerPreLoginEvent pre = new AsyncPlayerPreLoginEvent(
                 name, inet, new java.net.InetSocketAddress(inet, 0), id, false, profile, hostname, connection);
         Layer.server.pluginManager.callEvent(pre);
+        after[0] = pre.getPlayerProfile();
         if (pre.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) {
             return pre.kickMessage();
         }
@@ -124,7 +143,7 @@ final class PreLogin {
                         || event.getPropertiesJson() != null)) {
             forwardingWarned = true;
             Native.log(
-                    HybridCore.log_level.WARN,
+                    SoulCore.log_level.WARN,
                     "A plugin's PlayerHandshakeEvent set proxy forwarding data: it is not used,"
                             + " the server takes a proxy's forwarding from its own settings");
         }
@@ -132,8 +151,19 @@ final class PreLogin {
     }
 
     /** Runs the pre-login listeners of a login: the refusal message, or null to let it go on. */
-    @SuppressWarnings("deprecation")
     static Component refusal(UUID id, String name, String address, String hostname) {
+        return refusal(VProfile.create(id, name), address, hostname, new PlayerProfile[1]);
+    }
+
+    /**
+     * {@link #refusal(UUID, String, String, String)} of a login with {@code profile} (its id, name
+     * and properties); {@code after[0]} is the profile the player logs in with.
+     */
+    @SuppressWarnings("deprecation")
+    static Component refusal(PlayerProfile profile, String address, String hostname, PlayerProfile[] after) {
+        UUID id = profile.getId();
+        String name = profile.getName();
+        after[0] = profile;
         InetAddress inet;
         try {
             inet = InetAddress.getByName(address.isEmpty() ? "127.0.0.1" : address);
@@ -145,7 +175,7 @@ final class PreLogin {
             return failed;
         }
         if (Events.listens(AsyncPlayerPreLoginEvent.class)) {
-            Component refused = preLogin(name, inet, id, VProfile.create(id, name), hostname);
+            Component refused = preLogin(name, inet, id, profile, hostname, after);
             if (refused != null) {
                 return refused;
             }

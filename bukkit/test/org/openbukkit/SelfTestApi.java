@@ -466,23 +466,23 @@ final class SelfTestApi {
                         && VCustomInventory.menuType("SHULKER_BOX", 27).equals("minecraft:shulker_box"),
                 "window type of plugin inventories");
         check(
-                WorldEvents.clickType(org.openbukkit.abi.HybridEvents.click.PICKUP, 0, 3)
+                WorldEvents.clickType(org.openbukkit.abi.SoulEvents.click.PICKUP, 0, 3)
                                 == org.bukkit.event.inventory.ClickType.LEFT
-                        && WorldEvents.clickType(org.openbukkit.abi.HybridEvents.click.PICKUP, 1, 3)
+                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.click.PICKUP, 1, 3)
                                 == org.bukkit.event.inventory.ClickType.RIGHT
-                        && WorldEvents.clickType(org.openbukkit.abi.HybridEvents.click.PICKUP, 0, -999)
+                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.click.PICKUP, 0, -999)
                                 == org.bukkit.event.inventory.ClickType.WINDOW_BORDER_LEFT
-                        && WorldEvents.clickType(org.openbukkit.abi.HybridEvents.click.QUICK_MOVE, 0, 3)
+                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.click.QUICK_MOVE, 0, 3)
                                 == org.bukkit.event.inventory.ClickType.SHIFT_LEFT
-                        && WorldEvents.clickType(org.openbukkit.abi.HybridEvents.click.SWAP, 4, 3)
+                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.click.SWAP, 4, 3)
                                 == org.bukkit.event.inventory.ClickType.NUMBER_KEY
-                        && WorldEvents.clickType(org.openbukkit.abi.HybridEvents.click.SWAP, 40, 3)
+                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.click.SWAP, 40, 3)
                                 == org.bukkit.event.inventory.ClickType.SWAP_OFFHAND
-                        && WorldEvents.clickType(org.openbukkit.abi.HybridEvents.click.THROW, 1, 3)
+                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.click.THROW, 1, 3)
                                 == org.bukkit.event.inventory.ClickType.CONTROL_DROP
-                        && WorldEvents.clickType(org.openbukkit.abi.HybridEvents.click.PICKUP_ALL, 0, 3)
+                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.click.PICKUP_ALL, 0, 3)
                                 == org.bukkit.event.inventory.ClickType.DOUBLE_CLICK
-                        && WorldEvents.clickType(org.openbukkit.abi.HybridEvents.click.CLONE, 2, 3)
+                        && WorldEvents.clickType(org.openbukkit.abi.SoulEvents.click.CLONE, 2, 3)
                                 == org.bukkit.event.inventory.ClickType.MIDDLE,
                 "click types of menu clicks");
         check(
@@ -570,7 +570,7 @@ final class SelfTestApi {
                 org.bukkit.inventory.AnvilInventory.class.isAssignableFrom(VMenuViews.AnvilSlots.class),
                 "anvil slots are an AnvilInventory");
         check(
-                Integer.valueOf(org.openbukkit.abi.HybridEvents.event.ANVIL_PREPARE)
+                Integer.valueOf(org.openbukkit.abi.SoulEvents.event.ANVIL_PREPARE)
                         .equals(Events.KINDS.get("org/bukkit/event/inventory/PrepareAnvilEvent")),
                 "PrepareAnvilEvent comes from the anvil");
     }
@@ -689,8 +689,8 @@ final class SelfTestApi {
                         null, 0, 0, 0, 0, new java.util.LinkedHashMap<>(java.util.Map.of("id", "minecraft:furnace"))))
                 .getSnapshotInventory();
         check(
-                VFolia.callbackOwner(7, true) == 7 && VFolia.callbackOwner(7, false) == 7,
-                "Folia callbacks stay on their owning world thread");
+                VFolia.callbackOwner(7, true) == VScheduler.GLOBAL && VFolia.callbackOwner(7, false) == 7,
+                "menu-capable callbacks borrow worlds before plugin invocation");
         var storage = new VirtualStorage();
         var first = storage.reserve(key, inv);
         var next = storage.reserve(new VirtualStorage.Block(2L, 3, 4, 5, 8), inv);
@@ -1063,6 +1063,21 @@ final class SelfTestApi {
         check(
                 blue.removeEntry("Alex") && !blue.removeEntry("Alex") && board.getEntryTeam("Alex") == null,
                 "team entry removal");
+        var unnamed = board.registerNewTeam("");
+        var spaced = board.registerNewTeam("a b");
+        unnamed.addEntry("");
+        check(
+                board.getTeam("") == unnamed
+                        && board.getEntryTeam("") == unnamed
+                        && "a b".equals(spaced.getName())
+                        && board.registerNewObjective(
+                                        "",
+                                        org.bukkit.scoreboard.Criteria.DUMMY,
+                                        net.kyori.adventure.text.Component.text("x"))
+                                == board.getObjective("")
+                        && unnamed.removeEntry("")
+                        && !unnamed.removeEntry(""),
+                "empty and spaced team names, an empty objective name and an empty entry, as on Paper");
         ClientPackets.Buf b = new ClientPackets.Buf().component(net.kyori.adventure.text.Component.text("a"));
         check(java.util.Arrays.equals(b.out.toByteArray(), new byte[] {8, 0, 1, 'a'}), "plain text as an NBT string");
         b = new ClientPackets.Buf()

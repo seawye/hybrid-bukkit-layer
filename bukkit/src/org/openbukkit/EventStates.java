@@ -10,7 +10,7 @@ import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventPriority;
 import org.bukkit.plugin.RegisteredListener;
-import org.openbukkit.abi.HybridEvents;
+import org.openbukkit.abi.SoulEvents;
 
 /**
  * The native events of the areas in {@link PlayerEvents}, {@link EntityEvents},
@@ -64,17 +64,17 @@ final class EventStates {
         if (SYSTEM_KINDS.contains(kind)) {
             return BlockSystemEvents.create(kind, header);
         }
-        if (kind >= HybridEvents.event.CHUNK_LOAD && kind <= HybridEvents.event.WORLD_UNLOAD
-                || kind == HybridEvents.event.STRUCTURES_LOCATE) {
+        if (kind >= SoulEvents.event.CHUNK_LOAD && kind <= SoulEvents.event.WORLD_UNLOAD
+                || kind == SoulEvents.event.STRUCTURES_LOCATE) {
             return WorldStateEvents.create(kind, header);
         }
-        if (kind >= HybridEvents.event.VEHICLE_CREATE && kind <= HybridEvents.event.VEHICLE_ENTITY_COLLISION) {
+        if (kind >= SoulEvents.event.VEHICLE_CREATE && kind <= SoulEvents.event.VEHICLE_ENTITY_COLLISION) {
             return VehicleEvents.create(kind, header);
         }
-        if (kind >= HybridEvents.event.TAB_COMPLETE && kind <= HybridEvents.event.PERMISSIONS_CHANGED
-                || kind >= HybridEvents.event.TICK_START && kind <= HybridEvents.event.RESOURCES_RELOADED
-                || kind == HybridEvents.event.ENTITIES_LOAD
-                || kind == HybridEvents.event.ENTITIES_UNLOAD) {
+        if (kind >= SoulEvents.event.TAB_COMPLETE && kind <= SoulEvents.event.PERMISSIONS_CHANGED
+                || kind >= SoulEvents.event.TICK_START && kind <= SoulEvents.event.RESOURCES_RELOADED
+                || kind == SoulEvents.event.ENTITIES_LOAD
+                || kind == SoulEvents.event.ENTITIES_UNLOAD) {
             return ServerStateEvents.create(kind, header);
         }
         Events.State s = GameplayEvents.create(kind, header);
@@ -125,45 +125,45 @@ final class EventStates {
      * InventoryClickEvent} crafts and creative slots. Menu events need the open menu (its view).
      */
     static void implied(Set<Integer> kinds) {
-        if (kinds.contains(HybridEvents.event.PREPARE_RESULT)) {
-            kinds.add(HybridEvents.event.ANVIL_PREPARE);
+        if (kinds.contains(SoulEvents.event.PREPARE_RESULT)) {
+            kinds.add(SoulEvents.event.ANVIL_PREPARE);
         }
-        if (kinds.contains(HybridEvents.event.CAMPFIRE_COOK)) {
-            kinds.add(HybridEvents.event.FURNACE_SMELT);
+        if (kinds.contains(SoulEvents.event.CAMPFIRE_COOK)) {
+            kinds.add(SoulEvents.event.FURNACE_SMELT);
         }
-        if (kinds.contains(HybridEvents.event.VEHICLE_ENTITY_COLLISION)) {
-            kinds.add(HybridEvents.event.VEHICLE_BLOCK_COLLISION);
+        if (kinds.contains(SoulEvents.event.VEHICLE_ENTITY_COLLISION)) {
+            kinds.add(SoulEvents.event.VEHICLE_BLOCK_COLLISION);
         }
         List<Integer> starts = List.of(
-                HybridEvents.event.FURNACE_START_SMELT, HybridEvents.event.CAMPFIRE_START, HybridEvents.event.BREWING_START);
+                SoulEvents.event.FURNACE_START_SMELT, SoulEvents.event.CAMPFIRE_START, SoulEvents.event.BREWING_START);
         if (starts.stream().anyMatch(kinds::contains)) {
             kinds.addAll(starts);
         }
         List<Integer> menus = List.of(
-                HybridEvents.event.INVENTORY_OPEN,
-                HybridEvents.event.INVENTORY_CLICK,
-                HybridEvents.event.INVENTORY_DRAG,
-                HybridEvents.event.INVENTORY_CLOSE,
-                HybridEvents.event.CRAFT_PREPARE,
-                HybridEvents.event.CRAFT_ITEM,
-                HybridEvents.event.ANVIL_PREPARE,
-                HybridEvents.event.ENCHANT_ITEM,
-                HybridEvents.event.PREPARE_RESULT,
-                HybridEvents.event.ENCHANT_PREPARE,
-                HybridEvents.event.INVENTORY_CREATIVE,
-                HybridEvents.event.TRADE_SELECT,
-                HybridEvents.event.PLAYER_TRADE,
-                HybridEvents.event.MENU_SELECT,
-                HybridEvents.event.BUNDLE_SELECT,
-                HybridEvents.event.ANVIL_DAMAGE,
-                HybridEvents.event.BEACON_EFFECT);
+                SoulEvents.event.INVENTORY_OPEN,
+                SoulEvents.event.INVENTORY_CLICK,
+                SoulEvents.event.INVENTORY_DRAG,
+                SoulEvents.event.INVENTORY_CLOSE,
+                SoulEvents.event.CRAFT_PREPARE,
+                SoulEvents.event.CRAFT_ITEM,
+                SoulEvents.event.ANVIL_PREPARE,
+                SoulEvents.event.ENCHANT_ITEM,
+                SoulEvents.event.PREPARE_RESULT,
+                SoulEvents.event.ENCHANT_PREPARE,
+                SoulEvents.event.INVENTORY_CREATIVE,
+                SoulEvents.event.TRADE_SELECT,
+                SoulEvents.event.PLAYER_TRADE,
+                SoulEvents.event.MENU_SELECT,
+                SoulEvents.event.BUNDLE_SELECT,
+                SoulEvents.event.ANVIL_DAMAGE,
+                SoulEvents.event.BEACON_EFFECT);
         if (menus.stream().anyMatch(kinds::contains)) {
             kinds.addAll(List.of(
-                    HybridEvents.event.INVENTORY_OPEN,
-                    HybridEvents.event.INVENTORY_CLOSE,
-                    HybridEvents.event.INVENTORY_CLICK,
-                    HybridEvents.event.CRAFT_ITEM,
-                    HybridEvents.event.INVENTORY_CREATIVE));
+                    SoulEvents.event.INVENTORY_OPEN,
+                    SoulEvents.event.INVENTORY_CLOSE,
+                    SoulEvents.event.INVENTORY_CLICK,
+                    SoulEvents.event.CRAFT_ITEM,
+                    SoulEvents.event.INVENTORY_CREATIVE));
         }
     }
 

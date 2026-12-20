@@ -68,7 +68,7 @@ final class Diagnostics {
         for (String line : lines) {
             sender.sendMessage(line);
             if (sender != server().console) {
-                Native.log(HybridCore.log_level.INFO, line);
+                Native.log(SoulCore.log_level.INFO, line);
             }
         }
     }
@@ -188,13 +188,13 @@ final class Diagnostics {
             VWorld world = server().world(0);
             VBlock block = (VBlock) world.getBlockAt(0, 64, 0);
             var s = Native.scratch();
-            MemorySegment pos = s.alloc(HybridCore.BlockPos.SIZE);
-            pos.set(JAVA_INT, HybridCore.BlockPos.x, 0);
-            pos.set(JAVA_INT, HybridCore.BlockPos.y, 64);
-            pos.set(JAVA_INT, HybridCore.BlockPos.z, 0);
+            MemorySegment pos = s.alloc(SoulCore.BlockPos.SIZE);
+            pos.set(JAVA_INT, SoulCore.BlockPos.x, 0);
+            pos.set(JAVA_INT, SoulCore.BlockPos.y, 64);
+            pos.set(JAVA_INT, SoulCore.BlockPos.z, 0);
             MemorySegment id = s.alloc(4);
             MemorySegment handle = Api.world(0);
-            int status = HybridBlocks.get(Ctx.current(), handle, pos, id);
+            int status = SoulBlocks.get(Ctx.current(), handle, pos, id);
             out.add("blocks.get status " + status + " (0 = loaded, 3 = not loaded)");
             out.add(String.format(
                     "host blocks.get, critical: %.1f ns",
@@ -202,7 +202,7 @@ final class Diagnostics {
                             5_000_000,
                             n -> timed(n, k -> {
                                 for (long i = 0; i < k; i++) {
-                                    HybridBlocks.get(Ctx.current(), handle, pos, id);
+                                    SoulBlocks.get(Ctx.current(), handle, pos, id);
                                 }
                             }))));
             out.add(String.format(
@@ -211,7 +211,7 @@ final class Diagnostics {
                             5_000_000,
                             n -> timed(n, k -> {
                                 for (long i = 0; i < k; i++) {
-                                    HybridBlocks.get_transition(Ctx.current(), handle, pos, id);
+                                    SoulBlocks.get_transition(Ctx.current(), handle, pos, id);
                                 }
                             }))));
             out.add(String.format(
@@ -227,7 +227,7 @@ final class Diagnostics {
                             }))));
         } catch (Throwable t) {
             out.add("bench failed: " + t);
-            Native.log(HybridCore.log_level.ERROR, Native.trace(t));
+            Native.log(SoulCore.log_level.ERROR, Native.trace(t));
         }
         return out;
     }
@@ -291,7 +291,7 @@ final class Diagnostics {
                     }
                     ticker.cancel();
                     Native.log(
-                            HybridCore.log_level.INFO,
+                            SoulCore.log_level.INFO,
                             "gc stress done: " + (gcCount() - count) + " collections, " + (gcTime() - before)
                                     + " ms total pause");
                 },

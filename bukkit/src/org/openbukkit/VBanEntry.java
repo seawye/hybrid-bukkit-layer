@@ -42,7 +42,7 @@ final class VBanEntry<T> implements org.bukkit.BanEntry<T> {
         permanent(expires);
         var entry = new VBanEntry<>(
                 VProfile.create(uuid, name),
-                HybridServer.access_list.BAN,
+                SoulServer.access_list.BAN,
                 uuid,
                 name == null ? "" : name,
                 reason,
@@ -67,7 +67,7 @@ final class VBanEntry<T> implements org.bukkit.BanEntry<T> {
             java.net.InetAddress address, String reason, Date expires, String source) {
         permanent(expires);
         var entry = new VBanEntry<>(
-                address, HybridServer.access_list.IP_BAN, new UUID(0, 0), address.getHostAddress(), reason, source);
+                address, SoulServer.access_list.IP_BAN, new UUID(0, 0), address.getHostAddress(), reason, source);
         entry.save();
         return entry;
     }

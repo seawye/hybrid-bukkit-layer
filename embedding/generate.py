@@ -43,8 +43,8 @@ def python(header, out):
 
     decls, ints, strings = read(header)
     ffi = cffi.FFI()
-    # The entry point every plugin library exports (`HybridEntryFn`).
-    entry = "const HybridPluginInfo *hybrid_plugin_abi(void);\n"
+    # The entry point every plugin library exports (`SoulEntryFn`).
+    entry = "const SoulPluginInfo *hybrid_plugin_abi(void);\n"
     ffi.cdef(decls + "\n" + entry + "".join(f"#define {k} {v}\n" for k, v in ints.items()))
     ffi.set_source("_hybrid_cffi", None)
     ffi.emit_python_code(str(out / "_hybrid_cffi.py"))
@@ -181,7 +181,7 @@ def typescript(header, out):
         elif isinstance(node, c_ast.Typedef):
             k.add(node.name, t)
             order.append(node.name)
-    # Records the header only declares are opaque handles (`HybridContext`).
+    # Records the header only declares are opaque handles (`SoulContext`).
     opaque = [n for n in declared if n not in k.entries]
     k.known.update(opaque)
     for name in order:

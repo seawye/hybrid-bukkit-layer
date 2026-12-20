@@ -105,6 +105,13 @@ SCENARIOS = [
         r"STONE/respawn=4\.5/200\.1/1\.5", r"interact/respawn=4\.5/200\.1/1\.5",
         r"COAL_ORE/respawn=4\.5/200\.1/1\.5", r"after/respawn=4\.5/200\.1/1\.5",
     ]}},
+    # Paper fires PlayerRespawnEvent for the dead player, still in the world it died in: world
+    # plugins (Multiverse) pick the respawn world from it.
+    {"name": "Respawn event world", "plugins": [], "steps": [
+        "probe listen respawn_world",
+        "con execute in minecraft:the_nether run tp pt00001 0.5 120 0.5", "wait 3",
+        "con kill pt00001", "wait 4", "probe died respawn_world_result",
+    ], "expect": {"died": [r'^"NETHER/NETHER/NORMAL"$']}},
     {"name": "Removal data", "plugins": [], "steps": [
         "probe data removal_data pt00000",
     ], "expect": {"data": [r'^\["PLUGIN/true/true/42", "PLUGIN/false/false/null"\]$']}},
@@ -114,6 +121,31 @@ SCENARIOS = [
     ], "expect": {
         "glow": [r'^\[false, true, false, true, true\]$'],
         "husk": [r'^\[0\.94, 3\.0, -0\.06, 2\.94, 17\.06\]$'],
+    }},
+    # Bundle contents a plugin wrote, changed by slot commands and loot (#1649): refused and
+    # overflowing changes (Vanilla's 32-bit weight fractions) leave every entry, fitting ones keep
+    # the others; the item totals before and after show nothing lost or doubled.
+    {"name": "Bundle contents", "plugins": [], "steps": [
+        # The slot command runs after the probe command that dispatches it, so a second probe reads it.
+        *(step for case in (
+            "refused", "fits", "replace_overflow", "append_overflow", "append", "loot_overflow",
+            "invalid_weight") for step in (
+                f"probe {case}_start bundle pt00000 {case}", f"probe {case} bundle_result pt00000")),
+        "probe invalid_slot bundle pt00000 invalid_slot",
+    ], "deviations": {
+        "invalid_weight": {"why": "Vanilla edits bundle contents without a valid weight as empty, so the"
+                                  " plugin's fourteen stones are lost and only the dirt stays; Hybrid"
+                                  " leaves them untouched",
+                           "expect": [r'"after": \["STONE:1/61", "STONE:1/59", .*"STONE:1/11"\], '
+                                      r'"before": \[.*\], "total": \[14, 14\]']},
+    }, "expect": {
+        "refused": [r'"after": \["DIRT:1/64", "STONE:63/64"\].*"total": \[64, 64\]'],
+        "fits": [r'"after": \["STONE:64/64"\].*"total": \[64, 64\]'],
+        **{label: [r'"total": \[(\d+), \1\]'] for label in (
+            "replace_overflow", "append_overflow", "loot_overflow")},
+        "append": [r'"after": \["STONE:1/61", "STONE:1/59", "STONE:1/53", "STONE:1/47", "STONE:1/43"\]'],
+        "invalid_slot": [r'"after": \["STONE:1/61", "STONE:1/59", "STONE:1/53"\], "bundles": 1, '
+                         r'"outcome": "refused"'],
     }},
     {"name": "Baseline (no plugins)", "plugins": [], "steps": [
         "a /give pt00001 diamond 5", "a /tp pt00001 6.5 200 2.5", "wait 1",
@@ -129,6 +161,16 @@ SCENARIOS = [
         r'\["SURVIVAL", "CREATIVE", "PLUGIN", true, 7, 13, "APPLE", 3\], "CREATIVE", '
         r'\["CREATIVE", "SURVIVAL", "PLUGIN", true, 7, 13, "APPLE", 3\], "CREATIVE"\]$',
     ]}},
+    # The voice chat handles its plugin messages in the sender's world tick and checks canSee for
+    # every online player, also one in another world (its handshake and a state change, then the
+    # probe's own message reads the same).
+    {"name": "Simple Voice Chat", "plugins": ["Simple Voice Chat"],
+     "files": {"plugins/voicechat/voicechat-server.properties": "port=-1\n"}, "steps": [
+        "con execute in minecraft:the_nether run tp pt00001 0.5 120 0.5", "wait 3",
+        "probe start visibility pt00000", "a !payload voicechat:request_secret 00000014",
+        "a !payload voicechat:update_state 00", "a !payload openbukkit:see", "wait 2",
+        "probe seen visibility_result",
+    ], "expect": {"seen": [r'^\[\["pt00000=true/true", "pt00001=true/true"\], \[\]\]$']}},
     {"name": "EssentialsX", "plugins": ["EssentialsX", "Vault"], "mask": [r"\d+ seconds?"], "steps": [
         "a /sethome base", "con tp pt00000 20.5 200 20.5", "a /home base", "wait 2",
         "probe home player pt00000", "chat homes",
@@ -286,10 +328,23 @@ SCENARIOS = [
     {"name": "Multiverse-Core", "plugins": ["Multiverse-Core"], "steps": [
         "a /mv setspawn", "wait 1",
         "con mv create scenworld normal -s 7", "wait 30", "probe worlds worlds",
+        # Destination completion: the suggestions replace only the last word.
+        "view _prelude", "a !tab /mv tp ", "wait 1", "a !tab /mv tp sc", "wait 1", "a !tab /mv tp e:", "wait 1",
+        "a !tab /mv tp pt00000 ", "wait 2", "view tab",
         "con mv tp pt00000 scenworld",
         # Multiverse sets the world's game mode a tick after the player arrived there.
         "await 30 player pt00000 ~ \"gamemode\": \"SURVIVAL\"", "probe tp player pt00000",
         "run list mv list", "a /mv tp world", "wait 2", "probe back player pt00000", "chat tp_chat",
+        # Multiverse loads its world again at the next start (autoload), after its check of the
+        # world's folder (getLevelDirectory()/dimensions/<namespace>/<key>).
+        "restart", "probe restarted worlds", "run relist mv list",
+        # /mv delete removes the world's folder (World.getWorldFolder): nothing of it stays.
+        "con mv config confirm-mode DISABLE_CONSOLE", "wait 1", "con mv delete scenworld", "wait 5",
+        "files deleted world/dimensions/minecraft",
+        # A world in Multiverse's settings whose folder an admin deleted: its autoload fails at the
+        # next start (WORLD_FOLDER_INVALID), the same error as on Paper.
+        "con mv create gone normal -s 7", "wait 30", "restart world/dimensions/minecraft/gone",
+        "probe gone_worlds worlds", "run gone_list mv list",
     ]},
     # Worlds creates its worlds through Paper's ServerLevel constructor and the server's level
     # methods (Mojang's classes); a world of its key worlds:scen is named worlds_scen, and the
@@ -333,7 +388,7 @@ SCENARIOS = [
         "probe trusted blocks world 23 199 3 23 199 3", "a /claimslist", "chat trusted",
     ]},
     {"name": "DecentHolograms", "plugins": ["DecentHolograms"],
-     # 2.10.2 has NMS modules up to 26.3 only.
+     # 2.10.2 has NMS modules up to 26.3 only; the layer tells it 26.3 (PretendVersions).
      "reference_gap": "DecentHolograms 2.10.2 has no support for Minecraft 26.4 and disables itself on Paper",
      "steps": [
         "a /dh create scenholo &aHello World", "wait 1", "a /dh line add scenholo 1 Second line", "wait 1",
@@ -545,6 +600,13 @@ SCENARIOS = [
         "b !click 30", "b !click 0", "wait 1", "b !click 2", "b !click 31", "wait 1",
         "run uses_open ct uses", "b !close", "wait 1", "probe traded player pt00001", "run uses_closed ct uses",
         "con clear pt00001",
+        # A plugin's own chest whose click and close listeners rewrite every slot unchanged (an empty
+        # slot emptied, the contents set to themselves): the clicks still run and close returns the
+        # cursor; no item is lost, doubled or put back (stone picked up and put back, the sword into
+        # the player's slot 12, the stone on the cursor when the menu closes).
+        "con ct menu pt00001", "wait 2", "b !click 0", "wait 1", "b !click 0", "wait 1", "b !click 4", "wait 1",
+        "b !click 30", "wait 1", "run menu_click ct menuitems pt00001", "b !click 0", "wait 1", "b !close",
+        "wait 1", "run menu_closed ct menuitems pt00001", "con clear pt00001",
         # A chest and its comparator: plugin writes, comparator output after the tick, /data get.
         "con setblock -2 200 -2 chest[facing=south]", "con setblock -2 200 -1 comparator[facing=north]",
         "run put ct put -2 200 -2 0 DIAMOND 64", "wait 1", "run cmp_one data get block -2 200 -1 OutputSignal",
@@ -558,6 +620,10 @@ SCENARIOS = [
         "run put_out ct put -2 200 -2 27 DIAMOND 1",
         # The chest as a structure (block entity data read and written), placed 6 blocks north.
         "run struct ct struct -2 200 -2 -2 200 -2 0 0 -6", "wait 1", "run struct_get ct get -2 200 -8",
+        # Stacks with and without components, cut to the stack size, changed through a mirror.
+        "run kinds ct kinds -2 200 -2",
+        # Reads within one command see every write made before them (another inventory, a mirror).
+        "run reread ct reread -2 200 -2",
         # A double chest: the player's click and shift-click while a plugin moves the clicked stack
         # out in the click event; nothing may be doubled.
         "con setblock 5 200 -2 chest[facing=south,type=right]", "con setblock 6 200 -2 chest[facing=south,type=left]",
@@ -640,7 +706,7 @@ SCENARIOS = [
     # eco, libreforge and EcoItems: EcoItems loads libreforge from its own jar while it loads
     # (PluginManager.loadPlugin) and gives an item eco builds through Minecraft's internals (NMS
     # mode). eco 2026.50 picks its internals by version and has none for 26.4: Paper leaves it
-    # disabled.
+    # disabled, the layer tells it 26.3 (PretendVersions).
     {"name": "EcoItems", "plugins": ["eco", "EcoItems"],
      "reference_gap": "eco 2026.50 has no internals adapter for Minecraft 26.4 (Paper leaves it disabled)",
      "steps": [
@@ -730,8 +796,28 @@ SCENARIOS = [
                                      " every entity at its type's Vanilla range, the range the caller passes in",
                               "expect": [r"tracking: zombie 128 -> 128"]},
      }},
+    # A one-block plugin's drop toss: its ItemSpawnEvent listener cancels a block's drop and spawns a
+    # copy 0.8 higher (Entity.copy(Location)); Paper returns the copy also when the copy's own spawn
+    # event is cancelled, and no item is duplicated or lost.
+    {"name": "Drop copies", "plugins": ["local:serverapi"], "steps": [
+        "con setblock 6 200 -3 oak_log", "con sa dropcopy", "con setblock 6 200 -3 air destroy", "wait 2",
+        "run copied sa dropcopied", "con kill @e[type=item]",
+        "con setblock 6 200 -3 oak_log", "con sa dropcopycancel", "con setblock 6 200 -3 air destroy", "wait 2",
+        "run cancelled sa dropcopied",
+    ],
+     "expect": {"console:copied": [r"drop copies: \[ITEM valid true OAK_LOG x1\] lying \[OAK_LOG x1\]"],
+                "console:cancelled": [r"drop copies: \[ITEM valid false OAK_LOG x1\] lying \[\]"]}},
+    # A one-block plugin sets its block again one tick after a player broke it: Paper's scheduler
+    # runs that task before the clocks and the world tick after the break's packet (at the same
+    # game and day time).
+    {"name": "Block regeneration", "plugins": ["local:serverapi"], "steps": [
+        "con setblock 2 200 -2 stone", "wait 1", "con sa regen", "a !dig 2 200 -2", "wait 1",
+        "run regen sa regenerated", "probe block blocks world 2 200 -2 2 200 -2",
+    ],
+     "expect": {"console:regen": [r"regen: set at the break's game time true day time true"]}},
     {"name": "Server calls", "plugins": ["local:serverapi"], "steps": [
         "run projectile sa projectile", "run creatures sa creatures",
+        "run cmi sa cmi", "wait 1", "run cmiview sa cmiview",
         "con sa build", "wait 1", "run capture sa capture", "run place sa place", "wait 1",
         "probe source blocks world 0 205 -3 2 207 -1", "probe rotated blocks world 8 205 -3 10 207 -1",
         "probe mirrored blocks world 0 205 8 2 207 10",
@@ -746,11 +832,17 @@ SCENARIOS = [
         "probe stat_start async_stat pt00000", "wait 2", "probe stat async_stat_result pt00000",
         # A plugin recipe of an exact stack (ExactChoice): matched by item and components, not count.
         "probe exact_add exact add", "wait 1", "probe exact exact test", "probe book exact book pt00000",
+        "run edge sa edge",
         "con sa preparequit", "wait 1", "con kick pt00001", "wait 2", "run quit sa quit",
     ],
      "expect": {"console:projectile": [r"temporary projectile true"],
+                "console:cmi": [r"cmi: minecraft:max_health false true false 120 true false"],
+                "console:cmiview": [r"cmi view: true true"],
                 "console:creatures": [r"prepared creatures true"],
-                "console:quit": [r"quit: world CREATIVE 11 0\.3 7\.0 13, online after: false"]}},
+                "console:edge": [r"edge: STONE"],
+                "console:seen": [r"callback world sa_callback"],
+                "console:quit": [r"quit: world CREATIVE 11 0\.3 7\.0 13, online after: false, after quit: "
+                                 r"0\.2 false world CREATIVE 7\.0 \d+ STONE x5 null null 127\.0\.0\.1 AIR true"]}},
     {"name": "Client views", "plugins": ["local:clientviews"],
      "drop": [r"view: got level_event (1025|2001) ", r"view: got health 20\.0 food=20 ",
               r"view: got (entity_event (self|other) (3|15|19|22|23|24|28)|experience 0\.00 level=0 total=0)$",
@@ -802,8 +894,12 @@ SCENARIOS = [
                       " the plot world is Vanilla terrain without plots, the bots drown",
      # No road block (quartz) of PlotSquared's generator around the first plot.
      "gap_when": ["ground", r"^\{(?!.*quartz_block)"],
-     "drop": [r"[Gg]enerat", r"Preparing", r"took \d+"], "steps": [
+     "drop": [r"[Gg]enerat", r"Preparing", r"took \d+"],
+     # The chunks around the spawn are generated while Multiverse's createWorld runs: PlotSquared's
+     # generator looks its world up by name there and must find it.
+     "expect": {"spawn": [r"quartz_block"]}, "steps": [
         "con mv create plots normal -s 7 -g PlotSquared", "wait 40", "probe worlds worlds",
+        "probe spawn blocks plots -3 60 -3 3 66 3",
         "con mv tp pt00000 plots", "con mv tp pt00001 plots", "wait 5", "chat _tp",
         "a /plot auto", "wait 8", "probe auto player pt00000", "chat auto",
         # The generated plot world around the first plot: plot top, wall and road.
@@ -820,8 +916,12 @@ SCENARIOS = [
         "a !click 0", "wait 2", "probe clicked player pt00000", "chat clicked",
         "a !close", "wait 1", "probe closed player pt00000",
     ]},
-    {"name": "SkinsRestorer", "plugins": ["SkinsRestorer"], "steps": [
+    # SkinsRestorer sets the stored skin in the AsyncPlayerPreLoginEvent: after a rejoin the player
+    # itself and the other bot see it in their player lists. Its launcher warning after a join
+    # comes before or after the join message, as the timing goes.
+    {"name": "SkinsRestorer", "plugins": ["SkinsRestorer"], "drop": [r"third-party launchers"], "steps": [
         "wait 3", "a /skin set Notch", "wait 10", "probe set skin pt00000", "chat set",
+        "rejoin", "wait 5", "probe rejoined skin pt00000", "a !skins", "b !skins", "wait 2", "chat rejoined",
         "a /skin clear", "wait 8", "probe cleared skin pt00000", "chat clear",
         "b /skin set jeb_", "wait 10", "probe set_b skin pt00001", "chat set_b",
     ]},
@@ -829,12 +929,26 @@ SCENARIOS = [
         "b hello there", "wait 1", "b my secret word", "wait 2", "chat incoming",
         "con tellraw @a \"visible line\"", "con tellraw @a \"hidden line\"", "wait 2", "chat outgoing",
         "a /plsend", "wait 2", "chat title",
+        # AuthMe's inventory hiding: the plugin reads the inventory packet, cancels it and sends one of
+        # empty slots; the server keeps the items.
+        "con give pt00000 stone 3", "wait 1", "a /plinv", "wait 2", "chat inventory",
+        "probe kept player pt00000",
         # Every packet type ProtocolLib knows resolves to a packet of this release as on Paper.
         "a /pltypes", "wait 2", "chat types",
         "run version protocol version",
         # ProtocolLib's particles convert through CraftParticle.
         "run plparticles it plparticles",
     ], "mask": [r"(?<=ProtocolLib )\d\S*"]},
+    # The layer's own ProtocolLib (NMS mode off, so it replaces the real jar) against the real one
+    # on Paper: the same listeners, cancelled and built packets and inventory hiding.
+    {"name": "ProtocolLib (layer's own)", "plugins": ["ProtocolLib", "local:packets"],
+     "files": {"plugins/openbukkit/config.toml": '[bukkit]\nnms = "off"\n'}, "steps": [
+        "b hello there", "wait 1", "b my secret word", "wait 2", "chat incoming",
+        "con tellraw @a \"visible line\"", "con tellraw @a \"hidden line\"", "wait 2", "chat outgoing",
+        "a /plsend", "wait 2", "chat title",
+        "con give pt00000 stone 3", "wait 1", "a /plinv", "wait 2", "chat inventory",
+        "probe kept player pt00000",
+    ]},
     {"name": "Citizens", "plugins": ["Citizens"],
      "reference_gap": "Citizens 2.0.44 b4278 disables itself on Minecraft 26.4 (not compatible)",
      "steps": [
@@ -844,8 +958,8 @@ SCENARIOS = [
         "a /npc list", "wait 1", "chat list",
         "a /npc remove", "wait 2", "probe removed entities world 4.5 200 2.5 4", "chat remove",
     ]},
-    # Multiverse before 5.8: its spawn category lookup uses CraftSpawnCategory.toBukkit in NMS mode.
-    # With animal spawning off in the world, it cancels the
+    # Multiverse before 5.8: its spawn category lookup returns the category itself, not an Option
+    # (the adapter has both). With animal spawning off in the world, it cancels the
     # PreCreatureSpawnEvent of a pig spawner (pigs spawn on grass): no pig comes.
     {"name": "Multiverse-Core 5.7", "plugins": ["Multiverse-Core 5.7"], "steps": [
         "con mv entity-spawn-config modify world animal set spawn false", "wait 1",
@@ -948,13 +1062,14 @@ SCENARIOS = [
          "why": "Paper 26.4 has no ArgumentTypeInfos, so cloud's entity selector (shaded in GrimAC) fails there with"
                 " an internal error; the layer's stand-in parses it with Paper's selector",
          "expect": [r"Profile for pt#", r"Client Brand: vanilla"]}}},
-    # InteractiveChat shows the item in hand for [item] through its internals and ProtocolLib.
+    # InteractiveChat shows the item in hand for [item] through its internals of 26.3 (it is
+    # told 26.3, see PretendVersions) and ProtocolLib.
     {"name": "InteractiveChat", "plugins": ["InteractiveChat", "ProtocolLib"], "steps": [
         "con give pt00001 diamond_sword", "wait 2", "b look at my [item]", "wait 3", "chat item",
     ],
-     "reference_gap": "InteractiveChat 2026.1.3 has no internals for Paper 26.4 and leaves its [item] marker in the line",
      "deviations": {"chat:item": {
-         "why": "InteractiveChat 2026.1.3 has no internals for Paper 26.4 and leaves its [item] marker in the line",
+         "why": "InteractiveChat 2026.1.3 has no internals for Paper 26.4 and leaves its [item] marker in the line"
+                " there; told 26.3 by the layer, it shows the item",
          "expect": [r"look at my \[item\.minecraft\.diamond_sword\]"]}}},
 ]
 
@@ -964,12 +1079,12 @@ SUITE = [
     "Player interaction actions",
     "Block break statistics", "Interaction drops", "Inventory session",
     "Baseline (no plugins)", "Player.loadData", "WorldEdit", "PlotSquared", "Multiverse-Core", "LuckPerms",
-    "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "Citizens", "CoreProtect", "WorldGuard",
+    "EssentialsX", "EssentialsX Chat", "SkinsRestorer", "ProtocolLib", "ProtocolLib (layer's own)", "Citizens", "CoreProtect", "WorldGuard",
     "DecentHolograms", "CommandPanels", "PlaceholderAPI", "floodgate", "StructuresLocateEvent",
     "World creation reentrancy", "Client views", "Server calls", "Internals calls", "BlockLocker", "EcoItems", "LagFixer",
     "Craftorithm",
     "Arrow pickup", "ExcellentCrates", "Multiverse-Core 5.7", "VillagersRemember",
-    "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data",
+    "CrazyEnvoys", "Vehicle create", "Damage display glow", "Removal data", "Respawn event world", "Bundle contents",
     "GrimAC", "InteractiveChat", "TPort",
-    "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner",
+    "CommandAPI", "PlugManX", "Dialog responses", "CommandAPI arguments", "VeinMiner", "Simple Voice Chat",
 ]

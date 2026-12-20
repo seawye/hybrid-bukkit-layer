@@ -35,3 +35,4 @@ hybrid.worldgen.*
 hybrid.client.*
 hybrid.structures.*
 hybrid.trim.*
+hybrid.services.*

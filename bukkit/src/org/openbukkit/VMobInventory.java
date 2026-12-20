@@ -7,7 +7,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.InventoryHolder;
-import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.SoulCore;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -39,7 +39,7 @@ public abstract class VMobInventory extends VInventory {
         String[] snbt = container == null ? new String[1] : NativeBatch.slots(container, index, 1);
         if (snbt == null
                 || container == null
-                        && EntityApi.slot(mob.getUniqueId(), "mob.inventory." + index, snbt) != HybridCore.status.OK) {
+                        && EntityApi.slot(mob.getUniqueId(), "mob.inventory." + index, snbt) != SoulCore.status.OK) {
             return null;
         }
         VItemStack v = VItemStack.fromSnbt(snbt[0]);

@@ -20,6 +20,7 @@ name = "openbukkit-jvm-bindgen"
 path = "src/bin/bindgen.rs"
 
 [dependencies]
+# Vendored from seawye/hybrid (crates/hybrid-abi) for 0.1.0-beta.35 / MC 26.4.1.
 hybrid-abi = { path = "../vendor/hybrid-abi" }
 libloading = "0.8"
 jni-sys = "0.4"

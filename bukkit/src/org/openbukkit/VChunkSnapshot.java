@@ -16,8 +16,8 @@ import org.openbukkit.jvm.Native;
 
 /**
  * A chunk's blocks and biomes as they were when it was taken ({@code Chunk.getChunkSnapshot}):
- * every section read at once from the server ({@code HybridChunks.read}), with its sky and block light
- * ({@code HybridChunks.light}), then readable from any thread. A light section of one value shares one
+ * every section read at once from the server ({@code SoulChunks.read}), with its sky and block light
+ * ({@code SoulChunks.light}), then readable from any thread. A light section of one value shares one
  * array, so mostly dark or fully lit sections cost nothing.
  */
 public abstract class VChunkSnapshot implements ChunkSnapshot {
@@ -84,7 +84,7 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
     /** The entries of a registry, in the server's order; none when the registry is unknown. */
     static String[] registryEntries(String registry) {
         MemorySegment name = Native.scratch().str(registry);
-        java.util.List<String> entries = Native.strings(sink -> HybridData.registry_entries(Native.plugin, name, sink));
+        java.util.List<String> entries = Native.strings(sink -> SoulData.registry_entries(Native.plugin, name, sink));
         return entries == null ? new String[0] : entries.toArray(String[]::new);
     }
 
@@ -96,20 +96,20 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
         int minSection = world.getMinHeight() >> 4;
         int count = (world.getMaxHeight() - world.getMinHeight()) >> 4;
         try (Arena arena = Arena.ofConfined()) {
-            MemorySegment sections = arena.allocate(HybridChunks.ChunkSection.SIZE * count, 8);
+            MemorySegment sections = arena.allocate(SoulChunks.ChunkSection.SIZE * count, 8);
             MemorySegment[] palette = new MemorySegment[count];
             MemorySegment[] index = new MemorySegment[count];
             MemorySegment[] biome = new MemorySegment[count];
             for (int i = 0; i < count; i++) {
-                MemorySegment sec = sections.asSlice(HybridChunks.ChunkSection.SIZE * i, HybridChunks.ChunkSection.SIZE);
+                MemorySegment sec = sections.asSlice(SoulChunks.ChunkSection.SIZE * i, SoulChunks.ChunkSection.SIZE);
                 palette[i] = arena.allocate(4L * 4096, 4);
                 index[i] = arena.allocate(2L * 4096, 2);
                 biome[i] = arena.allocate(4L * 64, 4);
                 WorldApi.section(sec, minSection + i, palette[i], index[i], biome[i]);
             }
-            MemorySegment req = arena.allocate(HybridChunks.ChunkData.SIZE, 8);
-            WorldApi.chunkData(req, x, z, load ? HybridChunks.batch_flag.LOAD : 0);
-            WorldApi.items(req, HybridChunks.ChunkData.sections, sections, count);
+            MemorySegment req = arena.allocate(SoulChunks.ChunkData.SIZE, 8);
+            WorldApi.chunkData(req, x, z, load ? SoulChunks.batch_flag.LOAD : 0);
+            WorldApi.items(req, SoulChunks.ChunkData.sections, sections, count);
             Native.scratch();
             Ctx.check(WorldApi.read(world.id, req), "Chunk.getChunkSnapshot");
             int[][] palettes = new int[count][];
@@ -117,7 +117,7 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
             int[][] biomes = new int[count][];
             for (int i = 0; i < count; i++) {
                 int len =
-                        sections.get(JAVA_INT, HybridChunks.ChunkSection.SIZE * i + HybridChunks.ChunkSection.palette_len);
+                        sections.get(JAVA_INT, SoulChunks.ChunkSection.SIZE * i + SoulChunks.ChunkSection.palette_len);
                 palettes[i] = palette[i].asSlice(0, 4L * len).toArray(JAVA_INT);
                 indices[i] = len == 1 ? null : index[i].toArray(JAVA_SHORT);
                 biomes[i] = biome[i].toArray(JAVA_INT);
@@ -186,11 +186,11 @@ public abstract class VChunkSnapshot implements ChunkSnapshot {
         MemorySegment sink = Native.sink(Native.scratch());
         int status;
         try {
-            status = HybridChunks.light(Ctx.current(), Api.world(world.id), x, z, sink);
+            status = SoulChunks.light(Ctx.current(), Api.world(world.id), x, z, sink);
         } catch (UnsupportedOperationException e) {
             return null;
         }
-        if (status != HybridCore.status.OK) {
+        if (status != SoulCore.status.OK) {
             return null;
         }
         byte[] all = Native.sunkBytes();

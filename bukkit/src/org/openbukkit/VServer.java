@@ -86,7 +86,7 @@ public abstract class VServer extends VServerWorlds {
             try {
                 String id = validateAndCorrectChannel(channel);
                 Ctx.check(
-                        org.openbukkit.abi.HybridNetwork.register_channel(
+                        org.openbukkit.abi.SoulNetwork.register_channel(
                                 org.openbukkit.jvm.Native.plugin,
                                 org.openbukkit.jvm.Native.scratch().str(id)),
                         "Register incoming plugin channel " + id);
@@ -172,11 +172,6 @@ public abstract class VServer extends VServerWorlds {
         } else if (world != null) {
             p.world = world;
         }
-        p.markConnected();
-        // Finish tapped configuration validation (PlayerConnectionValidateLoginEvent) BEFORE
-        // adding the player to onlinePlayers, so single-session plugins like AuthMe 6 do not
-        // see the joining player as already online.
-        NmsMode.finishConfiguration(id);
         VPlayer before = players.put(id, p);
         if (before != null) {
             joinOrder.remove(before);
@@ -184,6 +179,7 @@ public abstract class VServer extends VServerWorlds {
         }
         joinOrder.remove(p);
         joinOrder.add(p);
+        p.arrived();
         connectOrder.remove(p);
         connectOrder.add(p);
         offline.remove(id);
@@ -209,7 +205,6 @@ public abstract class VServer extends VServerWorlds {
     }
 
     void left(VPlayer player) {
-        player.captureLastState();
         players.remove(player.getUniqueId(), player);
         joinOrder.remove(player);
         connectOrder.remove(player);
@@ -218,7 +213,6 @@ public abstract class VServer extends VServerWorlds {
         ServerPackets.forget(player.getUniqueId());
         player.leaveScoreboard();
         NmsMode.quit(player.getUniqueId());
-        player.markDisconnected();
         if (players.isEmpty()) {
             IdleGc.schedule(this);
         }
@@ -257,22 +251,28 @@ public abstract class VServer extends VServerWorlds {
     /** The Minecraft version the server implements. */
     static final String MINECRAFT = ServerGame.get().minecraft();
 
+    // The versions: a plugin that refuses newer ones may be told an older one (PretendVersions).
+
     @Override
     public String getVersion() {
-        return MINECRAFT + "-"
-                + ServerGame.get().brand().toLowerCase(java.util.Locale.ROOT).replace(' ', '-') + " (MC: " + MINECRAFT
+        String pretend = PretendVersions.forCaller();
+        String release = pretend == null ? MINECRAFT : PretendVersions.release(pretend);
+        return release + "-"
+                + ServerGame.get().brand().toLowerCase(java.util.Locale.ROOT).replace(' ', '-') + " (MC: " + release
                 + ")";
     }
 
     @Override
     public String getBukkitVersion() {
-        return MINECRAFT + "-R0.1-SNAPSHOT";
+        String pretend = PretendVersions.forCaller();
+        return (pretend == null ? MINECRAFT : PretendVersions.release(pretend)) + "-R0.1-SNAPSHOT";
     }
 
     @Override
     @Impl.Mirrored
     public String getMinecraftVersion() {
-        return MINECRAFT;
+        String pretend = PretendVersions.forCaller();
+        return pretend == null ? MINECRAFT : pretend;
     }
 
     @Override
@@ -469,7 +469,7 @@ public abstract class VServer extends VServerWorlds {
     @Override
     public int getSpawnRadius() {
         MemorySegment out = Native.scratch().alloc(4);
-        Ctx.check(HybridServer.spawn_protection(Native.plugin, out), "Server.getSpawnRadius");
+        Ctx.check(SoulServer.spawn_protection(Native.plugin, out), "Server.getSpawnRadius");
         return out.get(JAVA_INT, 0);
     }
 
@@ -508,14 +508,14 @@ public abstract class VServer extends VServerWorlds {
 
             @Override
             public boolean isProxyEnabled() {
-                return serverFlag(org.openbukkit.abi.HybridServer.tick_flag.PROXY_ENABLED);
+                return serverFlag(org.openbukkit.abi.SoulServer.tick_flag.PROXY_ENABLED);
             }
         };
     }
 
     @Override
     public int getMaxPlayers() {
-        return stats().get(JAVA_INT, HybridServer.ServerStats.max_players);
+        return stats().get(JAVA_INT, SoulServer.ServerStats.max_players);
     }
 
     @Override
@@ -638,6 +638,13 @@ public abstract class VServer extends VServerWorlds {
         }
     }
 
+    /** {@code status-contact-details}: the contact the server list shows, null when not set. */
+    @Override
+    public String getContact() {
+        String c = property("status-contact-details", "");
+        return c.isEmpty() ? null : c;
+    }
+
     /** The message of the day a plugin set, null while it is the configured one. */
     private volatile Component motd;
 
@@ -666,7 +673,7 @@ public abstract class VServer extends VServerWorlds {
     public void motd(Component motd) {
         Component m = motd == null ? Component.empty() : motd;
         var s = Native.scratch();
-        Ctx.check(HybridServer.set_motd(Native.plugin, s.text(Texts.json(m), HybridCore.text_format.JSON)), "Server.motd");
+        Ctx.check(SoulServer.set_motd(Native.plugin, s.text(Texts.json(m), SoulCore.text_format.JSON)), "Server.motd");
         this.motd = m;
     }
 
@@ -707,7 +714,7 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public boolean hasWhitelist() {
-        return VOfflinePlayer.onList(HybridServer.access_list.WHITELIST_ON, new UUID(0, 0), "");
+        return VOfflinePlayer.onList(SoulServer.access_list.WHITELIST_ON, new UUID(0, 0), "");
     }
 
     /** Switches the whitelist on or off, as {@code /whitelist on|off}. */
@@ -715,13 +722,13 @@ public abstract class VServer extends VServerWorlds {
     public void setWhitelist(boolean on) {
         Native.scratch();
         Ctx.check(
-                Api.accessSet(HybridServer.access_list.WHITELIST_ON, new UUID(0, 0), "", on, ""), "Server.setWhitelist");
+                Api.accessSet(SoulServer.access_list.WHITELIST_ON, new UUID(0, 0), "", on, ""), "Server.setWhitelist");
     }
 
     @Override
     public boolean isWhitelistEnforced() {
         MemorySegment out = Native.scratch().alloc(4);
-        Ctx.check(HybridServer.whitelist_enforced(Native.plugin, out), "Server.isWhitelistEnforced");
+        Ctx.check(SoulServer.whitelist_enforced(Native.plugin, out), "Server.isWhitelistEnforced");
         return out.get(JAVA_INT, 0) != 0;
     }
 
@@ -768,7 +775,7 @@ public abstract class VServer extends VServerWorlds {
     /** Paper's tick counter (WorldEdit's click debouncer reads it); 0 before the first tick. */
     @Override
     public int getCurrentTick() {
-        return (int) stats().get(JAVA_LONG, HybridServer.ServerStats.tick);
+        return (int) stats().get(JAVA_LONG, SoulServer.ServerStats.tick);
     }
 
     @Override
@@ -779,7 +786,7 @@ public abstract class VServer extends VServerWorlds {
     @Override
     public void shutdown() {
         var s = Native.scratch();
-        Ctx.check(HybridCommands.run_console(Native.plugin, s.str("stop")), "Server.shutdown");
+        Ctx.check(SoulCommands.run_console(Native.plugin, s.str("stop")), "Server.shutdown");
     }
 
     // ----- Players
@@ -886,6 +893,16 @@ public abstract class VServer extends VServerWorlds {
     }
 
     @Override
+    final OfflinePlayer offlineObject(UUID id) {
+        VOfflinePlayer o = offline.get(id);
+        if (o != null) {
+            return o;
+        }
+        Player p = players.get(id);
+        return VOfflinePlayer.create(id, p != null ? p.getName() : null);
+    }
+
+    @Override
     public OfflinePlayer getOfflinePlayer(String name) {
         Player p = getPlayerExact(name);
         if (p != null) {
@@ -943,7 +960,7 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public Set<OfflinePlayer> getOperators() {
-        return onList(HybridServer.access_list.OPERATOR, "Server.getOperators");
+        return onList(SoulServer.access_list.OPERATOR, "Server.getOperators");
     }
     // ----- Commands and messages
 
@@ -978,7 +995,7 @@ public abstract class VServer extends VServerWorlds {
             }
         }
         var s = Native.scratch();
-        HybridServer.broadcast(Native.plugin, s.text(Texts.json(message), HybridCore.text_format.JSON));
+        SoulServer.broadcast(Native.plugin, s.text(Texts.json(message), SoulCore.text_format.JSON));
         // Paper counts every recipient: the players and the console.
         return players.size() + 1;
     }
@@ -1013,19 +1030,7 @@ public abstract class VServer extends VServerWorlds {
     @Override
     public boolean dispatchCommand(CommandSender sender, String line) {
         if (sender == null || line == null) throw new IllegalArgumentException("Sender and command are required");
-        try {
-            return commandMap.dispatch(sender, line) || VanillaDispatch.run(sender, line, false);
-        } catch (Throwable t) {
-            String trimmed = line.trim();
-            int space = trimmed.indexOf(' ');
-            String label = space < 0 ? trimmed : trimmed.substring(0, space);
-            String[] args = space < 0
-                    ? new String[0]
-                    : trimmed.substring(space + 1).trim().split("\\s+");
-            VPluginManager.reportException(new com.destroystokyo.paper.exception.ServerCommandException(
-                    t, commandMap.getCommand(label), sender, args));
-            throw Native.rethrow(t);
-        }
+        return commandMap.dispatch(sender, line) || VanillaDispatch.run(sender, line, false);
     }
 
     /**
@@ -1048,7 +1053,7 @@ public abstract class VServer extends VServerWorlds {
     @Override
     public void reloadData() {
         var s = Native.scratch();
-        Ctx.check(HybridCommands.run_console(Native.plugin, s.str("reload")), "Server.reloadData");
+        Ctx.check(SoulCommands.run_console(Native.plugin, s.str("reload")), "Server.reloadData");
         PaperCommands.reload();
     }
 
@@ -1070,7 +1075,7 @@ public abstract class VServer extends VServerWorlds {
                   - version $1-
                 """);
         } catch (java.io.IOException e) {
-            Native.log(HybridCore.log_level.WARN, "Could not write commands.yml: " + e);
+            Native.log(SoulCore.log_level.WARN, "Could not write commands.yml: " + e);
         }
     }
 
@@ -1123,7 +1128,7 @@ public abstract class VServer extends VServerWorlds {
                 aliases: now-in-commands.yml
                 """);
         } catch (java.io.IOException e) {
-            Native.log(HybridCore.log_level.WARN, "Could not write bukkit.yml: " + e);
+            Native.log(SoulCore.log_level.WARN, "Could not write bukkit.yml: " + e);
         }
     }
 
@@ -1195,16 +1200,19 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public boolean isOwnedByCurrentRegion(World world, int chunkX, int chunkZ) {
+        java.util.Objects.requireNonNull(world, "world");
         return isPrimaryThread();
     }
 
     @Override
     public boolean isOwnedByCurrentRegion(World world, int chunkX, int chunkZ, int squareRadiusChunks) {
+        java.util.Objects.requireNonNull(world, "world");
         return isPrimaryThread();
     }
 
     @Override
     public boolean isOwnedByCurrentRegion(World world, int minChunkX, int minChunkZ, int maxChunkX, int maxChunkZ) {
+        java.util.Objects.requireNonNull(world, "world");
         return isPrimaryThread();
     }
 
@@ -1242,7 +1250,7 @@ public abstract class VServer extends VServerWorlds {
     @Override
     public org.bukkit.GameMode getDefaultGameMode() {
         MemorySegment out = Native.scratch().alloc(4);
-        Ctx.check(HybridServer.default_game_mode(Native.plugin, out), "Server.getDefaultGameMode");
+        Ctx.check(SoulServer.default_game_mode(Native.plugin, out), "Server.getDefaultGameMode");
         return switch (out.get(JAVA_INT, 0)) {
             case 0 -> org.bukkit.GameMode.SURVIVAL;
             case 1 -> org.bukkit.GameMode.CREATIVE;
@@ -1323,30 +1331,6 @@ public abstract class VServer extends VServerWorlds {
         @Override
         public void restart() {
             VServer.this.restart();
-        }
-
-        private org.bukkit.configuration.file.YamlConfiguration load(String file) {
-            return ConfigFiles.load(new File(file));
-        }
-
-        @Override
-        public org.bukkit.configuration.file.YamlConfiguration getConfig() {
-            return load("spigot.yml");
-        }
-
-        @Override
-        public org.bukkit.configuration.file.YamlConfiguration getSpigotConfig() {
-            return load("spigot.yml");
-        }
-
-        @Override
-        public org.bukkit.configuration.file.YamlConfiguration getBukkitConfig() {
-            return load("bukkit.yml");
-        }
-
-        @Override
-        public org.bukkit.configuration.file.YamlConfiguration getPaperConfig() {
-            return load("paper.yml");
         }
 
         @Override

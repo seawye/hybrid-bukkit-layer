@@ -16,9 +16,6 @@ final class ShadowChunkMap extends ChunkMap {
 
     @Override
     public boolean isChunkTracked(ServerPlayer player, int chunkX, int chunkZ) {
-        if (player == null || Mirrors.byUuid(player.getUUID()) != player) {
-            return false;
-        }
         ShadowLevel level = (ShadowLevel) Fields.get(this, ChunkMap.class, "level");
         return player.level() == level
                 && Nms.host()

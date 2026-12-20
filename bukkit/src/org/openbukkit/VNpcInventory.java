@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.inventory.PlayerInventory;
-import org.openbukkit.abi.HybridCore;
+import org.openbukkit.abi.SoulCore;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -62,7 +62,7 @@ public abstract class VNpcInventory extends VHumanInventory {
             return items[index];
         }
         String[] snbt = new String[1];
-        if (EntityApi.slot(npc.getUniqueId(), name, snbt) == HybridCore.status.OK) {
+        if (EntityApi.slot(npc.getUniqueId(), name, snbt) == SoulCore.status.OK) {
             last.put(name, snbt[0]);
         } else if (last.containsKey(name)) {
             snbt[0] = last.get(name);

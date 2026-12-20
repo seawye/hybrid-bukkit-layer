@@ -25,9 +25,9 @@ final class InventorySlots {
         }
         java.lang.foreign.MemorySegment out =
                 org.openbukkit.jvm.Native.scratch().alloc(4);
-        int status = org.openbukkit.abi.HybridInventories.menu_recipe(
+        int status = org.openbukkit.abi.SoulInventories.menu_recipe(
                 Ctx.current(), org.openbukkit.jvm.Native.scratch().uuid(m.player.getUniqueId()), out);
-        if (status != org.openbukkit.abi.HybridCore.status.OK) {
+        if (status != org.openbukkit.abi.SoulCore.status.OK) {
             return null;
         }
         String key = Api.keyName(out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0));
@@ -83,7 +83,7 @@ final class InventorySlots {
                 java.lang.foreign.MemorySegment out =
                         org.openbukkit.jvm.Native.scratch().alloc(4);
                 Ctx.check(
-                        org.openbukkit.abi.HybridItems.fuel_ticks(org.openbukkit.jvm.Native.plugin, stack, out),
+                        org.openbukkit.abi.SoulItems.fuel_ticks(org.openbukkit.jvm.Native.plugin, stack, out),
                         "FurnaceInventory.isFuel");
                 return out.get(java.lang.foreign.ValueLayout.JAVA_INT, 0) > 0;
             } finally {
@@ -120,13 +120,13 @@ final class InventorySlots {
         private java.lang.foreign.MemorySegment info() {
             VPlayer p = ((VMenuInventory) this).player;
             var s = org.openbukkit.jvm.Native.scratch();
-            java.lang.foreign.MemorySegment out = s.alloc(org.openbukkit.abi.HybridInventories.MerchantMenuInfo.SIZE);
+            java.lang.foreign.MemorySegment out = s.alloc(org.openbukkit.abi.SoulInventories.MerchantMenuInfo.SIZE);
             out.set(
                     java.lang.foreign.ValueLayout.JAVA_INT,
-                    org.openbukkit.abi.HybridInventories.MerchantMenuInfo.size,
-                    (int) org.openbukkit.abi.HybridInventories.MerchantMenuInfo.SIZE);
-            int status = org.openbukkit.abi.HybridInventories.merchant(Ctx.current(), s.uuid(p.getUniqueId()), out);
-            if (status == org.openbukkit.abi.HybridCore.status.NOT_FOUND) {
+                    org.openbukkit.abi.SoulInventories.MerchantMenuInfo.size,
+                    (int) org.openbukkit.abi.SoulInventories.MerchantMenuInfo.SIZE);
+            int status = org.openbukkit.abi.SoulInventories.merchant(Ctx.current(), s.uuid(p.getUniqueId()), out);
+            if (status == org.openbukkit.abi.SoulCore.status.NOT_FOUND) {
                 return null;
             }
             Ctx.check(status, "MerchantInventory");
@@ -148,7 +148,7 @@ final class InventorySlots {
                 return null;
             }
             java.util.UUID id = org.openbukkit.jvm.Native.uuid(info.asSlice(
-                    org.openbukkit.abi.HybridInventories.MerchantMenuInfo.entity, org.openbukkit.abi.HybridCore.Uuid.SIZE));
+                    org.openbukkit.abi.SoulInventories.MerchantMenuInfo.entity, org.openbukkit.abi.SoulCore.Uuid.SIZE));
             return VEntityKinds.entity(id) instanceof org.bukkit.inventory.Merchant m ? m : null;
         }
 
@@ -159,7 +159,7 @@ final class InventorySlots {
                     ? -1
                     : info.get(
                             java.lang.foreign.ValueLayout.JAVA_INT,
-                            org.openbukkit.abi.HybridInventories.MerchantMenuInfo.selected);
+                            org.openbukkit.abi.SoulInventories.MerchantMenuInfo.selected);
         }
 
         @Override

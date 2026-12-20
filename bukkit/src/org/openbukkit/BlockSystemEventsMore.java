@@ -23,7 +23,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
-import org.openbukkit.abi.HybridEvents;
+import org.openbukkit.abi.SoulEvents;
 
 /** The rest of {@link BlockSystemEvents}: blocks broken by blocks, digging progress, dispensers, shears, targets, composters. */
 final class BlockSystemEventsMore {
@@ -31,134 +31,134 @@ final class BlockSystemEventsMore {
 
     static Events.State create(int kind, MemorySegment h) {
         return switch (kind) {
-            case HybridEvents.event.BLOCK_BREAK_BLOCK -> breakBlock(h.reinterpret(HybridEvents.BlockBreakBlockEvent.SIZE));
-            case HybridEvents.event.BLOCK_BREAK_PROGRESS -> progress(h.reinterpret(HybridEvents.BreakProgressEvent.SIZE));
-            case HybridEvents.event.BLOCK_PRE_DISPENSE -> preDispense(h.reinterpret(HybridEvents.PreDispenseEvent.SIZE));
-            case HybridEvents.event.PLAYER_SHEAR_BLOCK -> shear(h.reinterpret(HybridEvents.ShearBlockEvent.SIZE));
-            case HybridEvents.event.TARGET_HIT -> target(h.reinterpret(HybridEvents.TargetHitEvent.SIZE));
-            case HybridEvents.event.BLOCK_DESTROY -> destroy(h.reinterpret(HybridEvents.BlockDestroyEvent.SIZE));
-            case HybridEvents.event.COMPOST_ITEM -> compost(h.reinterpret(HybridEvents.CompostEvent.SIZE));
+            case SoulEvents.event.BLOCK_BREAK_BLOCK -> breakBlock(h.reinterpret(SoulEvents.BlockBreakBlockEvent.SIZE));
+            case SoulEvents.event.BLOCK_BREAK_PROGRESS -> progress(h.reinterpret(SoulEvents.BreakProgressEvent.SIZE));
+            case SoulEvents.event.BLOCK_PRE_DISPENSE -> preDispense(h.reinterpret(SoulEvents.PreDispenseEvent.SIZE));
+            case SoulEvents.event.PLAYER_SHEAR_BLOCK -> shear(h.reinterpret(SoulEvents.ShearBlockEvent.SIZE));
+            case SoulEvents.event.TARGET_HIT -> target(h.reinterpret(SoulEvents.TargetHitEvent.SIZE));
+            case SoulEvents.event.BLOCK_DESTROY -> destroy(h.reinterpret(SoulEvents.BlockDestroyEvent.SIZE));
+            case SoulEvents.event.COMPOST_ITEM -> compost(h.reinterpret(SoulEvents.CompostEvent.SIZE));
             default -> WorldSystemEvents.create(kind, h);
         };
     }
 
     private static Events.State breakBlock(MemorySegment e) {
-        VWorld w = BlockSystemEvents.w(e, HybridEvents.BlockBreakBlockEvent.world);
+        VWorld w = BlockSystemEvents.w(e, SoulEvents.BlockBreakBlockEvent.world);
         if (w == null || !Events.listens(BlockBreakBlockEvent.class)) {
             return null;
         }
-        Block block = block(w, pos(e, HybridEvents.BlockBreakBlockEvent.pos));
-        Block source = block(w, pos(e, HybridEvents.BlockBreakBlockEvent.source));
-        List<ItemStack> drops = WorldEvents.stacks(e, HybridEvents.BlockBreakBlockEvent.drops);
+        Block block = block(w, pos(e, SoulEvents.BlockBreakBlockEvent.pos));
+        Block source = block(w, pos(e, SoulEvents.BlockBreakBlockEvent.source));
+        List<ItemStack> drops = WorldEvents.stacks(e, SoulEvents.BlockBreakBlockEvent.drops);
         List<ItemStack> before = BlockSystemEvents.copy(drops);
         var event = new BlockBreakBlockEvent(block, source, drops);
         return EventStates.Fire.of(e, event, () -> {
             if (!event.getDrops().equals(before)) {
-                WorldEvents.setStacks(e.get(ADDRESS, HybridEvents.BlockBreakBlockEvent.drops_out), event.getDrops());
+                WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.BlockBreakBlockEvent.drops_out), event.getDrops());
             }
         });
     }
 
     private static Events.State progress(MemorySegment e) {
-        VWorld w = BlockSystemEvents.w(e, HybridEvents.BreakProgressEvent.world);
+        VWorld w = BlockSystemEvents.w(e, SoulEvents.BreakProgressEvent.world);
         if (w == null || !Events.listens(BlockBreakProgressUpdateEvent.class)) {
             return null;
         }
-        Entity entity = WorldEvents.entity(w, uuid(e, HybridEvents.BreakProgressEvent.entity), null);
+        Entity entity = WorldEvents.entity(w, uuid(e, SoulEvents.BreakProgressEvent.entity), null);
         if (entity == null) {
             return null;
         }
         return EventStates.Fire.of(
                 e,
                 new BlockBreakProgressUpdateEvent(
-                        block(w, pos(e, HybridEvents.BreakProgressEvent.pos)),
-                        e.get(JAVA_FLOAT, HybridEvents.BreakProgressEvent.progress),
+                        block(w, pos(e, SoulEvents.BreakProgressEvent.pos)),
+                        e.get(JAVA_FLOAT, SoulEvents.BreakProgressEvent.progress),
                         entity));
     }
 
     private static Events.State preDispense(MemorySegment e) {
-        VWorld w = BlockSystemEvents.w(e, HybridEvents.PreDispenseEvent.world);
+        VWorld w = BlockSystemEvents.w(e, SoulEvents.PreDispenseEvent.world);
         if (w == null || !Events.listens(BlockPreDispenseEvent.class)) {
             return null;
         }
         return EventStates.Fire.of(
                 e,
                 new BlockPreDispenseEvent(
-                        block(w, pos(e, HybridEvents.PreDispenseEvent.pos)),
-                        WorldEvents.stack(e, HybridEvents.PreDispenseEvent.item),
-                        e.get(JAVA_INT, HybridEvents.PreDispenseEvent.slot)));
+                        block(w, pos(e, SoulEvents.PreDispenseEvent.pos)),
+                        WorldEvents.stack(e, SoulEvents.PreDispenseEvent.item),
+                        e.get(JAVA_INT, SoulEvents.PreDispenseEvent.slot)));
     }
 
     private static Events.State shear(MemorySegment e) {
-        VWorld w = BlockSystemEvents.w(e, HybridEvents.ShearBlockEvent.world);
-        Player player = Layer.server.players.get(uuid(e, HybridEvents.ShearBlockEvent.player));
+        VWorld w = BlockSystemEvents.w(e, SoulEvents.ShearBlockEvent.world);
+        Player player = Layer.server.players.get(uuid(e, SoulEvents.ShearBlockEvent.player));
         if (w == null || player == null || !Events.listens(PlayerShearBlockEvent.class)) {
             return null;
         }
-        List<ItemStack> drops = WorldEvents.stacks(e, HybridEvents.ShearBlockEvent.drops);
+        List<ItemStack> drops = WorldEvents.stacks(e, SoulEvents.ShearBlockEvent.drops);
         List<ItemStack> before = BlockSystemEvents.copy(drops);
         EquipmentSlot hand =
-                e.get(JAVA_INT, HybridEvents.ShearBlockEvent.hand) == 0 ? EquipmentSlot.HAND : EquipmentSlot.OFF_HAND;
+                e.get(JAVA_INT, SoulEvents.ShearBlockEvent.hand) == 0 ? EquipmentSlot.HAND : EquipmentSlot.OFF_HAND;
         var event = new PlayerShearBlockEvent(
                 player,
-                block(w, pos(e, HybridEvents.ShearBlockEvent.pos)),
-                WorldEvents.stack(e, HybridEvents.ShearBlockEvent.item),
+                block(w, pos(e, SoulEvents.ShearBlockEvent.pos)),
+                WorldEvents.stack(e, SoulEvents.ShearBlockEvent.item),
                 hand,
                 drops);
         return EventStates.Fire.of(e, event, () -> {
             if (!event.getDrops().equals(before)) {
-                WorldEvents.setStacks(e.get(ADDRESS, HybridEvents.ShearBlockEvent.drops_out), event.getDrops());
+                WorldEvents.setStacks(e.get(ADDRESS, SoulEvents.ShearBlockEvent.drops_out), event.getDrops());
             }
         });
     }
 
     private static Events.State target(MemorySegment e) {
-        VWorld w = BlockSystemEvents.w(e, HybridEvents.TargetHitEvent.world);
+        VWorld w = BlockSystemEvents.w(e, SoulEvents.TargetHitEvent.world);
         if (w == null || !Events.listens(TargetHitEvent.class)) {
             return null;
         }
-        if (!(WorldEvents.entity(w, uuid(e, HybridEvents.TargetHitEvent.projectile), null)
+        if (!(WorldEvents.entity(w, uuid(e, SoulEvents.TargetHitEvent.projectile), null)
                 instanceof Projectile projectile)) {
             return null;
         }
         var event = new TargetHitEvent(
                 projectile,
-                block(w, pos(e, HybridEvents.TargetHitEvent.pos)),
-                WorldEvents.face(e.get(JAVA_INT, HybridEvents.TargetHitEvent.face)),
-                e.get(JAVA_INT, HybridEvents.TargetHitEvent.signal));
+                block(w, pos(e, SoulEvents.TargetHitEvent.pos)),
+                WorldEvents.face(e.get(JAVA_INT, SoulEvents.TargetHitEvent.face)),
+                e.get(JAVA_INT, SoulEvents.TargetHitEvent.signal));
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, HybridEvents.TargetHitEvent.signal, event.getSignalStrength()));
+                e, event, () -> e.set(JAVA_INT, SoulEvents.TargetHitEvent.signal, event.getSignalStrength()));
     }
 
     private static Events.State destroy(MemorySegment e) {
-        VWorld w = BlockSystemEvents.w(e, HybridEvents.BlockDestroyEvent.world);
+        VWorld w = BlockSystemEvents.w(e, SoulEvents.BlockDestroyEvent.world);
         if (w == null || !Events.listens(BlockDestroyEvent.class)) {
             return null;
         }
-        Block block = block(w, pos(e, HybridEvents.BlockDestroyEvent.pos));
+        Block block = block(w, pos(e, SoulEvents.BlockDestroyEvent.pos));
         var event = new BlockDestroyEvent(
                 block,
-                VBlockData.of(e.get(JAVA_INT, HybridEvents.BlockDestroyEvent.new_state)),
-                VBlockData.of(e.get(JAVA_INT, HybridEvents.BlockDestroyEvent.old_state)),
+                VBlockData.of(e.get(JAVA_INT, SoulEvents.BlockDestroyEvent.new_state)),
+                VBlockData.of(e.get(JAVA_INT, SoulEvents.BlockDestroyEvent.old_state)),
                 0,
-                e.get(JAVA_INT, HybridEvents.BlockDestroyEvent.drops) != 0);
-        event.setPlayEffect(e.get(JAVA_INT, HybridEvents.BlockDestroyEvent.effect) != 0);
+                e.get(JAVA_INT, SoulEvents.BlockDestroyEvent.drops) != 0);
+        event.setPlayEffect(e.get(JAVA_INT, SoulEvents.BlockDestroyEvent.effect) != 0);
         return EventStates.Fire.of(e, event, () -> {
-            e.set(JAVA_INT, HybridEvents.BlockDestroyEvent.drops, event.willDrop() ? 1 : 0);
-            e.set(JAVA_INT, HybridEvents.BlockDestroyEvent.effect, event.playEffect() ? 1 : 0);
+            e.set(JAVA_INT, SoulEvents.BlockDestroyEvent.drops, event.willDrop() ? 1 : 0);
+            e.set(JAVA_INT, SoulEvents.BlockDestroyEvent.effect, event.playEffect() ? 1 : 0);
         });
     }
 
     private static Events.State compost(MemorySegment e) {
-        VWorld w = BlockSystemEvents.w(e, HybridEvents.CompostEvent.world);
+        VWorld w = BlockSystemEvents.w(e, SoulEvents.CompostEvent.world);
         if (w == null || !Events.listens(CompostItemEvent.class)) {
             return null;
         }
         var event = new CompostItemEvent(
-                block(w, pos(e, HybridEvents.CompostEvent.pos)),
-                WorldEvents.stack(e, HybridEvents.CompostEvent.item),
-                e.get(JAVA_INT, HybridEvents.CompostEvent.raise) != 0 ? 1 : 0);
+                block(w, pos(e, SoulEvents.CompostEvent.pos)),
+                WorldEvents.stack(e, SoulEvents.CompostEvent.item),
+                e.get(JAVA_INT, SoulEvents.CompostEvent.raise) != 0 ? 1 : 0);
         return EventStates.Fire.of(
-                e, event, () -> e.set(JAVA_INT, HybridEvents.CompostEvent.raise, event.getLevelsToRaise() > 0 ? 1 : 0));
+                e, event, () -> e.set(JAVA_INT, SoulEvents.CompostEvent.raise, event.getLevelsToRaise() > 0 ? 1 : 0));
     }
 }

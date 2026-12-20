@@ -120,7 +120,7 @@ public final class Layer implements JvmPlugin {
     private static String setting(String key) {
         var s = Native.scratch();
         java.lang.foreign.MemorySegment buf = s.strBuf(256);
-        if (org.openbukkit.abi.HybridData.config_string(Native.plugin, s.str(key), buf) != HybridCore.status.OK) {
+        if (org.openbukkit.abi.SoulData.config_string(Native.plugin, s.str(key), buf) != SoulCore.status.OK) {
             return null;
         }
         return Native.string(buf, true);
@@ -130,7 +130,7 @@ public final class Layer implements JvmPlugin {
     private static long settingInt(String key, long fallback) {
         var s = Native.scratch();
         java.lang.foreign.MemorySegment out = s.alloc(8);
-        if (org.openbukkit.abi.HybridData.config_int(Native.plugin, s.str(key), out) != HybridCore.status.OK) {
+        if (org.openbukkit.abi.SoulData.config_int(Native.plugin, s.str(key), out) != SoulCore.status.OK) {
             return fallback;
         }
         return out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0);
@@ -175,29 +175,22 @@ public final class Layer implements JvmPlugin {
         try (var files = Files.list(dir)) {
             jars = files.filter(p -> p.toString().endsWith(".jar")).sorted().toList();
         }
-        List<Candidate> described = jars.parallelStream()
-                .map(jar -> {
-                    try {
-                        return describe(jar.toFile());
-                    } catch (Throwable t) {
-                        Native.log(
-                                HybridCore.log_level.ERROR,
-                                "Could not read " + jar.getFileName() + ": " + Native.trace(t));
-                        return null;
-                    }
-                })
-                .toList();
         Map<String, Candidate> found = new LinkedHashMap<>();
-        for (Candidate c : described) {
-            if (c == null) {
-                continue;
-            }
-            Candidate other = found.putIfAbsent(c.description.getName(), c);
-            if (other != null) {
-                Native.log(
-                        HybridCore.log_level.ERROR,
-                        "Ambiguous plugin name " + c.description.getName() + ": " + other.file.getName() + " and "
-                                + c.file.getName() + "; the second is skipped");
+        for (Path jar : jars) {
+            try {
+                Candidate c = describe(jar.toFile());
+                if (c == null) {
+                    continue;
+                }
+                Candidate other = found.putIfAbsent(c.description.getName(), c);
+                if (other != null) {
+                    Native.log(
+                            SoulCore.log_level.ERROR,
+                            "Ambiguous plugin name " + c.description.getName() + ": " + other.file.getName() + " and "
+                                    + jar.getFileName() + "; the second is skipped");
+                }
+            } catch (Throwable t) {
+                Native.log(SoulCore.log_level.ERROR, "Could not read " + jar.getFileName() + ": " + Native.trace(t));
             }
         }
         bundled(found);
@@ -206,13 +199,14 @@ public final class Layer implements JvmPlugin {
             if (c != null) {
                 parked.put(name, c);
                 Native.log(
-                        HybridCore.log_level.INFO, "Not loading " + name + ": disabled with /hybrid plugins disable");
+                        SoulCore.log_level.INFO, "Not loading " + name + ": disabled with /hybrid plugins disable");
             }
         }
         Map<File, List<String>> scanned = new LinkedHashMap<>();
         for (Candidate c : found.values()) {
             scanned.put(c.file, replacedInternals(c.description.getName()));
         }
+        PretendVersions.configure(setting("bukkit.pretend-versions"));
         NmsMode.load(scanned, setting("bukkit.nms"), settingInt("bukkit.data-fixer-keep", 60));
         // Without NMS mode the server class names no Mojang type: plugins that look up its
         // methods by reflection (Multiverse-Core) would otherwise fail to link them.
@@ -228,7 +222,7 @@ public final class Layer implements JvmPlugin {
         try {
             java.util.Objects.requireNonNull(org.bukkit.GameRule.ANNOUNCE_ADVANCEMENTS);
         } catch (Throwable t) {
-            Native.log(HybridCore.log_level.WARN, "Game rule constants: " + Native.trace(t));
+            Native.log(SoulCore.log_level.WARN, "Game rule constants: " + Native.trace(t));
         }
         for (Candidate c : parked.values()) {
             server.pluginManager.parked.put(c.description.getName(), c);
@@ -246,9 +240,9 @@ public final class Layer implements JvmPlugin {
             try {
                 created.add(create(c));
             } catch (UnsupportedClassVersionError e) {
-                Native.log(HybridCore.log_level.ERROR, "Could not load " + c.file.getName() + ": " + newerJava(e));
+                Native.log(SoulCore.log_level.ERROR, "Could not load " + c.file.getName() + ": " + newerJava(e));
             } catch (Throwable t) {
-                Native.log(HybridCore.log_level.ERROR, "Could not load " + c.file.getName() + ": " + Native.trace(t));
+                Native.log(SoulCore.log_level.ERROR, "Could not load " + c.file.getName() + ": " + Native.trace(t));
             }
         }
         // Names (and provided names) of plugins that load again later: a plugin that needs one
@@ -263,7 +257,7 @@ public final class Layer implements JvmPlugin {
                         .orElse(null);
                 int before = loadAgain.size();
                 if (needed != null) {
-                    Native.log(HybridCore.log_level.INFO, d.getName() + " needs " + needed + "; it loads again after it");
+                    Native.log(SoulCore.log_level.INFO, d.getName() + " needs " + needed + "; it loads again after it");
                     loadAgain.add(new Deferred(p.candidate, forget(p.plugin, p.loader)));
                 } else {
                     onLoad(p);
@@ -274,7 +268,7 @@ public final class Layer implements JvmPlugin {
                 }
             } catch (Throwable t) {
                 Native.log(
-                        HybridCore.log_level.ERROR,
+                        SoulCore.log_level.ERROR,
                         "Could not load " + p.candidate.file.getName() + ": " + Native.trace(t));
             }
         }
@@ -286,7 +280,7 @@ public final class Layer implements JvmPlugin {
             // The channels clients listen on (Player.getListeningPluginChannels).
             optional("plugin channels", () -> {
                 for (String c : List.of("minecraft:register", "minecraft:unregister")) {
-                    org.openbukkit.abi.HybridNetwork.register_channel(
+                    org.openbukkit.abi.SoulNetwork.register_channel(
                             Native.plugin, Native.scratch().str(c));
                 }
             });
@@ -310,9 +304,9 @@ public final class Layer implements JvmPlugin {
             Translations.load();
         }
         Native.log(
-                HybridCore.log_level.INFO,
+                SoulCore.log_level.INFO,
                 "Loaded " + plugins.size() + " Bukkit plugin(s) in " + (System.nanoTime() - start) / 1_000_000 + " ms");
-        Native.log(HybridCore.log_level.DEBUG, "Native events: " + kinds);
+        Native.log(SoulCore.log_level.DEBUG, "Native events: " + kinds);
     }
 
     /**
@@ -325,7 +319,7 @@ public final class Layer implements JvmPlugin {
             step.run();
         } catch (UnsupportedOperationException e) {
             Native.log(
-                    HybridCore.log_level.WARN,
+                    SoulCore.log_level.WARN,
                     "The server does not offer " + what + " to plugins (" + e.getMessage()
                             + "): Bukkit plugins that use them get UnsupportedOperationException");
         }
@@ -337,17 +331,17 @@ public final class Layer implements JvmPlugin {
      * (#708); the rest only with plugins.
      */
     static Set<Integer> baseKinds(boolean bare) {
-        Set<Integer> out = new TreeSet<>(List.of(HybridEvents.event.PLAYER_JOIN, HybridEvents.event.PLAYER_LEAVE));
+        Set<Integer> out = new TreeSet<>(List.of(SoulEvents.event.PLAYER_JOIN, SoulEvents.event.PLAYER_LEAVE));
         if (!bare) {
-            out.add(HybridEvents.event.PLAYER_LOGIN);
-            out.add(HybridEvents.event.PLAYER_COMMAND);
-            out.add(HybridEvents.event.PLAYER_PLUGIN_MESSAGE);
+            out.add(SoulEvents.event.PLAYER_LOGIN);
+            out.add(SoulEvents.event.PLAYER_COMMAND);
+            out.add(SoulEvents.event.PLAYER_PLUGIN_MESSAGE);
             // Dialog callbacks (DialogAction.customClick) need the clicks without a listener.
-            out.add(HybridEvents.event.PLAYER_CUSTOM_CLICK);
+            out.add(SoulEvents.event.PLAYER_CUSTOM_CLICK);
             // The players' client options (Player.getLocale, getClientOption).
-            out.add(HybridEvents.event.PLAYER_CLIENT_OPTIONS);
+            out.add(SoulEvents.event.PLAYER_CLIENT_OPTIONS);
             // The status of the players' resource packs (Player.getResourcePackStatus).
-            out.add(HybridEvents.event.PLAYER_RESOURCE_PACK);
+            out.add(SoulEvents.event.PLAYER_RESOURCE_PACK);
         }
         return out;
     }
@@ -365,7 +359,7 @@ public final class Layer implements JvmPlugin {
                         java.util.ServiceLoader.load(java.sql.Driver.class, loader).stream()
                                 .forEach(java.util.ServiceLoader.Provider::get);
                     } catch (Throwable t) {
-                        Native.log(HybridCore.log_level.WARN, "JDBC drivers: " + t);
+                        Native.log(SoulCore.log_level.WARN, "JDBC drivers: " + t);
                     }
                 },
                 r -> {
@@ -394,7 +388,7 @@ public final class Layer implements JvmPlugin {
         Candidate geyser = found.get("Geyser-Spigot");
         if (geyser != null && ownBedrock()) {
             Native.log(
-                    HybridCore.log_level.WARN,
+                    SoulCore.log_level.WARN,
                     geyser.file.getName() + ": Geyser accepts Bedrock players as a plugin, and so does the server's"
                             + " own Bedrock frontend ([bedrock] enabled in hybrid.toml). Use one of"
                             + " them: on the same port (Geyser's bedrock.port, the server's [bedrock]"
@@ -435,7 +429,7 @@ public final class Layer implements JvmPlugin {
         Candidate installed = found.get(name);
         if (installed != null && runsItself(installed)) {
             Native.log(
-                    HybridCore.log_level.INFO,
+                    SoulCore.log_level.INFO,
                     installed.file.getName() + ": " + name + " "
                             + installed.description.getVersion() + " is built for Minecraft "
                             + installed.description.getAPIVersion() + " and runs itself in NMS mode, as on Paper");
@@ -453,12 +447,12 @@ public final class Layer implements JvmPlugin {
             Candidate real = found.put(name, own);
             if (real != null) {
                 Native.log(
-                        HybridCore.log_level.INFO,
+                        SoulCore.log_level.INFO,
                         real.file.getName() + " is replaced by the Open Bukkit Layer's " + name + " "
                                 + own.description.getVersion() + " (" + what + ")");
             }
         } catch (Throwable t) {
-            Native.log(HybridCore.log_level.ERROR, "Could not read " + jar + ": " + Native.trace(t));
+            Native.log(SoulCore.log_level.ERROR, "Could not read " + jar + ": " + Native.trace(t));
         }
     }
 
@@ -495,7 +489,7 @@ public final class Layer implements JvmPlugin {
             }
             JarEntry yml = jar.getJarEntry("plugin.yml");
             if (yml == null) {
-                Native.log(HybridCore.log_level.WARN, file.getName() + ": no plugin.yml or paper-plugin.yml; skipped");
+                Native.log(SoulCore.log_level.WARN, file.getName() + ": no plugin.yml or paper-plugin.yml; skipped");
                 return null;
             }
             try (InputStream in = jar.getInputStream(yml)) {
@@ -588,7 +582,7 @@ public final class Layer implements JvmPlugin {
                 String real = provided.get(d);
                 if (real == null) {
                     Native.log(
-                            HybridCore.log_level.ERROR,
+                            SoulCore.log_level.ERROR,
                             "Could not load " + c.file.getName() + ": it needs the plugin " + d);
                     skip.add(name);
                 } else {
@@ -618,7 +612,7 @@ public final class Layer implements JvmPlugin {
                                 .map(provided::get)
                                 .anyMatch(skip::contains)) {
                     Native.log(
-                            HybridCore.log_level.ERROR,
+                            SoulCore.log_level.ERROR,
                             "Could not load " + e.getKey() + ": a plugin it needs is not loaded");
                     skip.add(e.getKey());
                     changed = true;
@@ -645,7 +639,7 @@ public final class Layer implements JvmPlugin {
             if (next == null) {
                 next = rest.getFirst();
                 Native.log(
-                        HybridCore.log_level.WARN,
+                        SoulCore.log_level.WARN,
                         "Circular dependency involving " + next.description.getName() + "; loading it first");
             }
             rest.remove(next);
@@ -687,7 +681,7 @@ public final class Layer implements JvmPlugin {
             java.util.jar.Manifest manifest = jar.getManifest();
             if (manifest != null && manifest.getMainAttributes().getValue("Premain-Class") != null) {
                 Native.log(
-                        HybridCore.log_level.WARN,
+                        SoulCore.log_level.WARN,
                         c.description.getFullName() + " is a Java agent that rewrites Paper's server code: the"
                                 + " server's game does not run in that code, so the plugin cannot"
                                 + " work here (also not with -javaagent)");
@@ -705,13 +699,7 @@ public final class Layer implements JvmPlugin {
         NmsMode.beforeLoad(c.file);
         ClassLoader libraries = null;
         boolean ownLibraries = true;
-        // Match Paper/Spigot: keep plugin data folders relative to the server working directory
-        // when possible (e.g. `plugins/Foo`), so plugins building `jdbc:h2:./<dataFolder>/...`
-        // do not produce invalid `./C:/...` paths on Windows.
-        File rawData = new File(c.file.getParentFile(), description.getName());
-        Path cwd = Path.of("").toAbsolutePath().normalize();
-        Path dataPath = rawData.toPath().toAbsolutePath().normalize();
-        File data = dataPath.startsWith(cwd) ? cwd.relativize(dataPath).toFile() : rawData;
+        File data = new File(c.file.getParentFile(), description.getName());
         if (c.loader != null) {
             libraries = PaperBootstrap.libraries(c.file, description, data, c.loader);
         } else if (!description.getLibraries().isEmpty()) {
@@ -779,7 +767,7 @@ public final class Layer implements JvmPlugin {
                     server.pluginManager.addPermission(p, false);
                 } catch (IllegalArgumentException e) {
                     Native.log(
-                            HybridCore.log_level.WARN,
+                            SoulCore.log_level.WARN,
                             "Plugin " + description.getFullName() + " tried to register permission " + p.getName()
                                     + " but it is already registered");
                 }
@@ -816,7 +804,7 @@ public final class Layer implements JvmPlugin {
                 // worlds: the plugin is dropped and loads again from scratch (new class loader,
                 // fresh static state) once NMS mode runs, before any plugin enables.
                 Native.log(
-                        HybridCore.log_level.INFO,
+                        SoulCore.log_level.INFO,
                         description.getName() + " uses Minecraft's internals while it loads; "
                                 + "it loads again when they are up");
                 loadAgain.add(new Deferred(c, forget(plugin, loader)));
@@ -860,8 +848,10 @@ public final class Layer implements JvmPlugin {
             return;
         }
         loader.addCompat(jar.toUri().toURL());
-        if (plugin.equals("FastAsyncWorldEdit")) {
-            System.setProperty("worldedit.bukkit.adapter", "org.openbukkit.compat.fawe.OpenBukkitFaweAdapter");
+        if (plugin.equals("WorldEdit")) {
+            loader.worldEditAdapter = "org.openbukkit.compat.worldedit.OpenBukkitAdapter";
+        } else if (plugin.equals("FastAsyncWorldEdit")) {
+            loader.worldEditAdapter = "org.openbukkit.compat.fawe.OpenBukkitFaweAdapter";
         }
         // Citizens' skins use Mojang's account types, which Paper has from Minecraft: without NMS
         // mode they come from Minecraft's server jar on the user's machine.
@@ -872,7 +862,7 @@ public final class Layer implements JvmPlugin {
             }
         }
         Native.log(
-                HybridCore.log_level.INFO,
+                SoulCore.log_level.INFO,
                 "Loaded the Open Bukkit Layer compatibility adapter for " + plugin
                         + " (unofficial: made by the Open Bukkit Layer, not by the plugin's authors, who do not"
                         + " support it)");
@@ -929,7 +919,7 @@ public final class Layer implements JvmPlugin {
         for (var entry : description.getCommands().entrySet()) {
             if (entry.getKey().contains(":")) {
                 Native.log(
-                        HybridCore.log_level.WARN,
+                        SoulCore.log_level.WARN,
                         "Could not load command " + entry.getKey() + " for plugin " + description.getName()
                                 + ": illegal characters");
                 continue;
@@ -970,9 +960,6 @@ public final class Layer implements JvmPlugin {
      * are subscribed.
      */
     private void scan(File file) throws Exception {
-        if (file == null || !file.isFile()) {
-            return;
-        }
         if (eventScan == null) {
             eventScan = EventScan.read();
         }
@@ -1012,7 +999,8 @@ public final class Layer implements JvmPlugin {
                     Integer kind = Events.KINDS.get(ce.asInternalName());
                     if (kind != null) {
                         kinds.add(kind);
-                    } else if (ServerPackets.CLASSES.contains(ce.asInternalName())) {
+                    }
+                    if (ServerPackets.CLASSES.contains(ce.asInternalName())) {
                         packetEvents.add(ce.asInternalName());
                     }
                 }
@@ -1049,7 +1037,7 @@ public final class Layer implements JvmPlugin {
                     }
                 } catch (Throwable t) {
                     Native.log(
-                            HybridCore.log_level.ERROR,
+                            SoulCore.log_level.ERROR,
                             "Could not load " + d.candidate.file.getName() + ": " + Native.trace(t));
                 }
             }
@@ -1072,7 +1060,6 @@ public final class Layer implements JvmPlugin {
             }
             if (!reload) {
                 server.discoverWorlds();
-                server.keepSpawnDefaults();
                 // As Paper: every world is initialised before the first one is loaded.
                 for (org.bukkit.World w : server.getWorlds()) {
                     server.pluginManager.callEvent(new org.bukkit.event.world.WorldInitEvent(w));
@@ -1086,7 +1073,7 @@ public final class Layer implements JvmPlugin {
                 try {
                     VEntity.prepareCraftClasses();
                 } catch (RuntimeException e) {
-                    Native.log(HybridCore.log_level.WARN, "NMS mode: CraftBukkit entity classes: " + Native.trace(e));
+                    Native.log(SoulCore.log_level.WARN, "NMS mode: CraftBukkit entity classes: " + Native.trace(e));
                 }
             }
             for (JavaPlugin p : postWorld) {
@@ -1121,7 +1108,7 @@ public final class Layer implements JvmPlugin {
             }
             IdleGc.schedule(server);
             ClassCache.schedule(server);
-            return HybridCore.status.OK;
+            return SoulCore.status.OK;
         } finally {
             Ctx.set(previous);
             Native.epoch++;
@@ -1137,22 +1124,27 @@ public final class Layer implements JvmPlugin {
 
     /** Enables a plugin; the time its {@code onEnable} took at debug level (startup profile, #580). */
     private void enableTimed(JavaPlugin p) {
+        if (server.pluginManager.enableTried(p)) {
+            // As on Paper, a plugin is enabled once at start: also when a world's generator
+            // enabled it early and it failed.
+            return;
+        }
         long start = System.nanoTime();
         server.pluginManager.enablePlugin(p);
         Native.log(
-                HybridCore.log_level.DEBUG,
+                SoulCore.log_level.DEBUG,
                 "Enabled " + p.getName() + " in " + (System.nanoTime() - start) / 1_000_000 + " ms");
     }
 
     /** The players online when the layer loads anew: they join it without a join event. */
     private static void adoptOnlinePlayers() {
-        List<java.util.UUID> online = Native.uuids(out -> HybridPlayers.online(Native.plugin, out));
+        List<java.util.UUID> online = Native.uuids(out -> SoulPlayers.online(Native.plugin, out));
         if (online == null) {
             return;
         }
         for (java.util.UUID id : online) {
             MemorySegment uuid = Native.scratch().uuid(id);
-            String name = Native.readString(buf -> HybridPlayers.name(Native.plugin, uuid, buf));
+            String name = Native.readString(buf -> SoulPlayers.name(Native.plugin, uuid, buf));
             if (name != null) {
                 server.joined(id, name, null).registerChannels();
             }
@@ -1198,7 +1190,7 @@ public final class Layer implements JvmPlugin {
             server.pluginManager.disablePlugins();
             server.virtualStorage.shutdown();
             server.scheduler.cancelTasks(null);
-            return HybridCore.status.OK;
+            return SoulCore.status.OK;
         } finally {
             Ctx.set(previous);
             Native.epoch++;

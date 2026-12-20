@@ -25,8 +25,8 @@ import org.bukkit.entity.Mob;
 import org.bukkit.entity.SmallFireball;
 import org.bukkit.entity.TNTPrimed;
 import org.bukkit.util.Vector;
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridEntities;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulEntities;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -44,7 +44,7 @@ final class VEntityPaper {
     /** Whether the server has the properties, entities 1.7 (asked once the first is used). */
     private static final class On {
         static final boolean ON =
-                !Native.table(HybridEntities.NAME, HybridEntities.MAJOR, 7).equals(MemorySegment.NULL);
+                !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 7).equals(MemorySegment.NULL);
     }
 
     static final int COLLIDABLE = 51;
@@ -145,7 +145,7 @@ final class VEntityPaper {
                                     target,
                                     null,
                                     "LivingEntity.getCollidableExemptions")
-                            .get(JAVA_LONG, HybridCore.Value.i)
+                            .get(JAVA_LONG, SoulCore.Value.i)
                     != 0;
         }
 

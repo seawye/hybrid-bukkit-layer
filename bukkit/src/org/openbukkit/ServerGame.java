@@ -3,8 +3,8 @@ package org.openbukkit;
 
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridData;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulData;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -13,7 +13,7 @@ import org.openbukkit.jvm.Native;
  * Hybrid's.
  */
 record ServerGame(String minecraft, int dataVersion, int protocol, String brand, String version) {
-    private static final ServerGame HYBRID = new ServerGame("26.4", 5136, 778, "Hybrid", "");
+    private static final ServerGame HYBRID = new ServerGame("26.4.1", 5141, 779, "Hybrid", "");
 
     /** The server's answer, read on first use. */
     static ServerGame get() {
@@ -29,14 +29,14 @@ record ServerGame(String minecraft, int dataVersion, int protocol, String brand,
         try {
             Native.scratch();
             int status = Native.forEach(
-                    sink -> HybridData.game(Native.plugin, sink),
+                    sink -> SoulData.game(Native.plugin, sink),
                     item -> found[0] = new ServerGame(
-                            Native.string(item.asSlice(HybridData.GameInfo.minecraft, HybridCore.Str.SIZE)),
-                            item.get(JAVA_INT, HybridData.GameInfo.data_version),
-                            item.get(JAVA_INT, HybridData.GameInfo.protocol),
-                            Native.string(item.asSlice(HybridData.GameInfo.brand, HybridCore.Str.SIZE)),
-                            Native.string(item.asSlice(HybridData.GameInfo.version, HybridCore.Str.SIZE))));
-            if (status != HybridCore.status.OK || found[0] == null) {
+                            Native.string(item.asSlice(SoulData.GameInfo.minecraft, SoulCore.Str.SIZE)),
+                            item.get(JAVA_INT, SoulData.GameInfo.data_version),
+                            item.get(JAVA_INT, SoulData.GameInfo.protocol),
+                            Native.string(item.asSlice(SoulData.GameInfo.brand, SoulCore.Str.SIZE)),
+                            Native.string(item.asSlice(SoulData.GameInfo.version, SoulCore.Str.SIZE))));
+            if (status != SoulCore.status.OK || found[0] == null) {
                 return HYBRID;
             }
         } catch (UnsupportedOperationException e) {

@@ -34,13 +34,13 @@ public abstract class VWorldBorder implements WorldBorder {
         if (Ctx.asyncTask()) {
             byte[] copy = Layer.server.scheduler.onWorldAndWait(
                     world.id, () -> read().toArray(java.lang.foreign.ValueLayout.JAVA_BYTE));
-            MemorySegment info = Native.scratch().alloc(HybridWorlds.BorderInfo.SIZE);
+            MemorySegment info = Native.scratch().alloc(SoulWorlds.BorderInfo.SIZE);
             info.copyFrom(MemorySegment.ofArray(copy));
             return info;
         }
-        MemorySegment info = Native.scratch().alloc(HybridWorlds.BorderInfo.SIZE);
-        info.set(JAVA_INT, HybridWorlds.BorderInfo.size, (int) HybridWorlds.BorderInfo.SIZE);
-        Ctx.check(HybridWorlds.border(Ctx.current(), Api.world(world.id), info), "WorldBorder");
+        MemorySegment info = Native.scratch().alloc(SoulWorlds.BorderInfo.SIZE);
+        info.set(JAVA_INT, SoulWorlds.BorderInfo.size, (int) SoulWorlds.BorderInfo.SIZE);
+        Ctx.check(SoulWorlds.border(Ctx.current(), Api.world(world.id), info), "WorldBorder");
         return info;
     }
 
@@ -51,7 +51,7 @@ public abstract class VWorldBorder implements WorldBorder {
 
     @Override
     public double getSize() {
-        return read().get(JAVA_DOUBLE, HybridWorlds.BorderInfo.diameter);
+        return read().get(JAVA_DOUBLE, SoulWorlds.BorderInfo.diameter);
     }
 
     @Override
@@ -59,44 +59,45 @@ public abstract class VWorldBorder implements WorldBorder {
         MemorySegment info = read();
         return new Location(
                 world,
-                info.get(JAVA_DOUBLE, HybridWorlds.BorderInfo.center_x),
+                info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_x),
                 0,
-                info.get(JAVA_DOUBLE, HybridWorlds.BorderInfo.center_z));
+                info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_z));
     }
 
     @Override
     public double getDamageBuffer() {
-        return read().get(JAVA_DOUBLE, HybridWorlds.BorderInfo.safe_zone);
+        return read().get(JAVA_DOUBLE, SoulWorlds.BorderInfo.safe_zone);
     }
 
     @Override
     public double getDamageAmount() {
-        return read().get(JAVA_DOUBLE, HybridWorlds.BorderInfo.damage_per_block);
+        return read().get(JAVA_DOUBLE, SoulWorlds.BorderInfo.damage_per_block);
     }
 
     @Override
     public int getWarningDistance() {
-        return read().get(JAVA_INT, HybridWorlds.BorderInfo.warning_blocks);
+        return read().get(JAVA_INT, SoulWorlds.BorderInfo.warning_blocks);
     }
 
     @Override
     public int getWarningTimeTicks() {
-        int seconds = read().get(JAVA_INT, HybridWorlds.BorderInfo.warning_time);
+        int seconds = read().get(JAVA_INT, SoulWorlds.BorderInfo.warning_time);
         int ticks = world.borderWarningTicks;
         return ticks >= 0 && ticks / 20 == seconds ? ticks : seconds * 20;
     }
 
     @Override
     public int getWarningTime() {
-        return read().get(JAVA_INT, HybridWorlds.BorderInfo.warning_time);
+        return read().get(JAVA_INT, SoulWorlds.BorderInfo.warning_time);
     }
 
     @Override
     public boolean isInside(Location location) {
+        VEntityKinds.notNull(location, "location");
         MemorySegment info = read();
-        double half = info.get(JAVA_DOUBLE, HybridWorlds.BorderInfo.diameter) / 2;
-        double cx = info.get(JAVA_DOUBLE, HybridWorlds.BorderInfo.center_x);
-        double cz = info.get(JAVA_DOUBLE, HybridWorlds.BorderInfo.center_z);
+        double half = info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.diameter) / 2;
+        double cx = info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_x);
+        double cz = info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_z);
         // WorldBorder.isWithinBounds: min inclusive, max exclusive.
         return location.getWorld() == world
                 && location.getX() >= cx - half
@@ -117,12 +118,12 @@ public abstract class VWorldBorder implements WorldBorder {
             return;
         }
         MemorySegment info = read();
-        MemorySegment next = Native.scratchKept().alloc(HybridWorlds.BorderInfo.SIZE);
-        MemorySegment.copy(info, 0, next, 0, HybridWorlds.BorderInfo.SIZE);
-        next.set(JAVA_INT, HybridWorlds.BorderInfo.size, (int) HybridWorlds.BorderInfo.SIZE);
+        MemorySegment next = Native.scratchKept().alloc(SoulWorlds.BorderInfo.SIZE);
+        MemorySegment.copy(info, 0, next, 0, SoulWorlds.BorderInfo.SIZE);
+        next.set(JAVA_INT, SoulWorlds.BorderInfo.size, (int) SoulWorlds.BorderInfo.SIZE);
         change.accept(next);
-        int status = HybridWorlds.set_border(Ctx.current(), Api.world(world.id), next);
-        if (status == HybridCore.status.INVALID_ARGUMENT) {
+        int status = SoulWorlds.set_border(Ctx.current(), Api.world(world.id), next);
+        if (status == SoulCore.status.INVALID_ARGUMENT) {
             throw new IllegalArgumentException("WorldBorder: a value is outside the border's limits");
         }
         Ctx.check(status, "WorldBorder");
@@ -130,9 +131,9 @@ public abstract class VWorldBorder implements WorldBorder {
 
     /** A size that stays (no movement). */
     private static void fixedSize(MemorySegment info, double size) {
-        info.set(JAVA_DOUBLE, HybridWorlds.BorderInfo.diameter, size);
-        info.set(JAVA_DOUBLE, HybridWorlds.BorderInfo.target, size);
-        info.set(java.lang.foreign.ValueLayout.JAVA_LONG, HybridWorlds.BorderInfo.lerp_ticks, 0L);
+        info.set(JAVA_DOUBLE, SoulWorlds.BorderInfo.diameter, size);
+        info.set(JAVA_DOUBLE, SoulWorlds.BorderInfo.target, size);
+        info.set(java.lang.foreign.ValueLayout.JAVA_LONG, SoulWorlds.BorderInfo.lerp_ticks, 0L);
     }
 
     @Override
@@ -188,8 +189,8 @@ public abstract class VWorldBorder implements WorldBorder {
         double target = event != null ? event.getNewSize() : size;
         long duration = event != null ? event.getDurationTicks() : ticks;
         change(i -> {
-            i.set(JAVA_DOUBLE, HybridWorlds.BorderInfo.target, target);
-            i.set(java.lang.foreign.ValueLayout.JAVA_LONG, HybridWorlds.BorderInfo.lerp_ticks, duration);
+            i.set(JAVA_DOUBLE, SoulWorlds.BorderInfo.target, target);
+            i.set(java.lang.foreign.ValueLayout.JAVA_LONG, SoulWorlds.BorderInfo.lerp_ticks, duration);
         });
     }
 
@@ -211,8 +212,8 @@ public abstract class VWorldBorder implements WorldBorder {
         double cx = event != null ? event.getNewCenter().getX() : x;
         double cz = event != null ? event.getNewCenter().getZ() : z;
         change(i -> {
-            i.set(JAVA_DOUBLE, HybridWorlds.BorderInfo.center_x, cx);
-            i.set(JAVA_DOUBLE, HybridWorlds.BorderInfo.center_z, cz);
+            i.set(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_x, cx);
+            i.set(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_z, cz);
         });
     }
 
@@ -223,19 +224,19 @@ public abstract class VWorldBorder implements WorldBorder {
 
     @Override
     public void setDamageBuffer(double blocks) {
-        change(i -> i.set(JAVA_DOUBLE, HybridWorlds.BorderInfo.safe_zone, blocks));
+        change(i -> i.set(JAVA_DOUBLE, SoulWorlds.BorderInfo.safe_zone, blocks));
     }
 
     @Override
     public void setDamageAmount(double damage) {
         // Paper takes an infinite amount; the server keeps the largest finite one
         double amount = damage == Double.POSITIVE_INFINITY ? Double.MAX_VALUE : damage;
-        change(i -> i.set(JAVA_DOUBLE, HybridWorlds.BorderInfo.damage_per_block, amount));
+        change(i -> i.set(JAVA_DOUBLE, SoulWorlds.BorderInfo.damage_per_block, amount));
     }
 
     @Override
     public void setWarningDistance(int distance) {
-        change(i -> i.set(JAVA_INT, HybridWorlds.BorderInfo.warning_blocks, distance));
+        change(i -> i.set(JAVA_INT, SoulWorlds.BorderInfo.warning_blocks, distance));
     }
 
     /** The warning time; the server keeps whole seconds. */
@@ -244,7 +245,7 @@ public abstract class VWorldBorder implements WorldBorder {
         if (ticks < 0) {
             throw new IllegalArgumentException("warning time ticks cannot be lower than 0");
         }
-        change(i -> i.set(JAVA_INT, HybridWorlds.BorderInfo.warning_time, Math.max(0, ticks) / 20));
+        change(i -> i.set(JAVA_INT, SoulWorlds.BorderInfo.warning_time, Math.max(0, ticks) / 20));
         world.borderWarningTicks = ticks;
     }
 
@@ -260,13 +261,13 @@ public abstract class VWorldBorder implements WorldBorder {
         Location newCenter =
                 moved == null ? new Location(world, 0, 0, 0) : oldCenter != null ? oldCenter : moved.getNewCenter();
         change(i -> {
-            i.set(JAVA_DOUBLE, HybridWorlds.BorderInfo.center_x, newCenter.getX());
-            i.set(JAVA_DOUBLE, HybridWorlds.BorderInfo.center_z, newCenter.getZ());
+            i.set(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_x, newCenter.getX());
+            i.set(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_z, newCenter.getZ());
             fixedSize(i, newSize);
-            i.set(JAVA_DOUBLE, HybridWorlds.BorderInfo.damage_per_block, 0.2);
-            i.set(JAVA_DOUBLE, HybridWorlds.BorderInfo.safe_zone, 5);
-            i.set(JAVA_INT, HybridWorlds.BorderInfo.warning_blocks, 5);
-            i.set(JAVA_INT, HybridWorlds.BorderInfo.warning_time, 15);
+            i.set(JAVA_DOUBLE, SoulWorlds.BorderInfo.damage_per_block, 0.2);
+            i.set(JAVA_DOUBLE, SoulWorlds.BorderInfo.safe_zone, 5);
+            i.set(JAVA_INT, SoulWorlds.BorderInfo.warning_blocks, 5);
+            i.set(JAVA_INT, SoulWorlds.BorderInfo.warning_time, 15);
         });
     }
 
@@ -276,14 +277,14 @@ public abstract class VWorldBorder implements WorldBorder {
         return ClientPackets.of(
                 "minecraft:initialize_border",
                 new ClientPackets.Buf()
-                        .f64(info.get(JAVA_DOUBLE, HybridWorlds.BorderInfo.center_x))
-                        .f64(info.get(JAVA_DOUBLE, HybridWorlds.BorderInfo.center_z))
-                        .f64(info.get(JAVA_DOUBLE, HybridWorlds.BorderInfo.diameter))
-                        .f64(info.get(JAVA_DOUBLE, HybridWorlds.BorderInfo.target))
-                        .varLong(info.get(java.lang.foreign.ValueLayout.JAVA_LONG, HybridWorlds.BorderInfo.lerp_ticks))
+                        .f64(info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_x))
+                        .f64(info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.center_z))
+                        .f64(info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.diameter))
+                        .f64(info.get(JAVA_DOUBLE, SoulWorlds.BorderInfo.target))
+                        .varLong(info.get(java.lang.foreign.ValueLayout.JAVA_LONG, SoulWorlds.BorderInfo.lerp_ticks))
                         .varInt(Layer.server.getMaxWorldSize())
-                        .varInt(info.get(JAVA_INT, HybridWorlds.BorderInfo.warning_blocks))
-                        .varInt(info.get(JAVA_INT, HybridWorlds.BorderInfo.warning_time) * 20));
+                        .varInt(info.get(JAVA_INT, SoulWorlds.BorderInfo.warning_blocks))
+                        .varInt(info.get(JAVA_INT, SoulWorlds.BorderInfo.warning_time) * 20));
     }
 
     @Override

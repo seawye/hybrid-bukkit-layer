@@ -40,7 +40,7 @@ import org.bukkit.entity.Witch;
 import org.bukkit.entity.Wither;
 import org.bukkit.entity.Wolf;
 import org.bukkit.inventory.ItemStack;
-import org.openbukkit.abi.HybridEntities;
+import org.openbukkit.abi.SoulEntities;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -110,7 +110,7 @@ final class VEntityMobState {
     /** Whether the server has entities 1.12 (asked once). */
     private static final class On {
         static final boolean ON =
-                !Native.table(HybridEntities.NAME, HybridEntities.MAJOR, 12).equals(MemorySegment.NULL);
+                !Native.table(SoulEntities.NAME, SoulEntities.MAJOR, 12).equals(MemorySegment.NULL);
     }
 
     static void need(String what) {

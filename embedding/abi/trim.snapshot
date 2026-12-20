@@ -11,7 +11,7 @@ const trim_keep::UNREADABLE: u32 = 8
 const trim_folder::REGION: u32 = 0
 const trim_folder::POI: u32 = 1
 const trim_format::ANVIL: u32 = 0
-const trim_format::HYBRID: u32 = 1
+const trim_format::SOULSHALE: u32 = 1
 struct TrimWorld size=32 align=8
   size: u32 @0
   format: u32 @4

@@ -96,7 +96,17 @@ public abstract class VItemFactory implements ItemFactory {
         if (type == null) {
             throw new IllegalArgumentException("EntityType cannot be null");
         }
-        return Material.getMaterial(type.name() + "_SPAWN_EGG");
+        Material egg = Material.getMaterial(type.name() + "_SPAWN_EGG");
+        if (egg != null) {
+            return egg;
+        }
+        // Boats and minecarts: the item that places them, as on Paper.
+        Class<?> kind = type.getEntityClass();
+        boolean vehicle = kind != null
+                && (org.bukkit.entity.Boat.class.isAssignableFrom(kind)
+                        || org.bukkit.entity.Minecart.class.isAssignableFrom(kind));
+        Material item = vehicle ? Material.getMaterial(type.name()) : null;
+        return item != null && item.isItem() ? item : null;
     }
 
     /** As Vanilla's {@code ItemStack.getDisplayName()}: the name in square brackets, italic when renamed, with the item as hover. */
@@ -202,7 +212,7 @@ public abstract class VItemFactory implements ItemFactory {
             var s = org.openbukkit.jvm.Native.scratch();
             java.lang.foreign.MemorySegment out = s.alloc(8);
             Ctx.check(
-                    org.openbukkit.abi.HybridItems.enchant_with_levels(
+                    org.openbukkit.abi.SoulItems.enchant_with_levels(
                             org.openbukkit.jvm.Native.plugin, stack, levels, allowTreasure ? 1 : 0, seed, out),
                     what);
             return VItemStack.fromSnbt(Api.take(out.get(java.lang.foreign.ValueLayout.JAVA_LONG, 0)));

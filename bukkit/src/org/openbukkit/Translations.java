@@ -24,8 +24,8 @@ import net.kyori.adventure.text.TranslationArgument;
 import net.kyori.adventure.text.flattener.ComponentFlattener;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridHosting;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulHosting;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -50,12 +50,12 @@ final class Translations {
         try {
             var s = Native.scratch();
             MemorySegment buf = s.strBuf(4096);
-            if (HybridHosting.vanilla_server_jar(Native.plugin, buf) != HybridCore.status.OK) {
+            if (SoulHosting.vanilla_server_jar(Native.plugin, buf) != SoulCore.status.OK) {
                 return Map.of();
             }
             return read(Path.of(Native.string(buf, true)));
         } catch (RuntimeException | LinkageError e) {
-            Native.log(HybridCore.log_level.DEBUG, "No English texts: " + e);
+            Native.log(SoulCore.log_level.DEBUG, "No English texts: " + e);
             return Map.of();
         }
     }
@@ -78,7 +78,7 @@ final class Translations {
                 }
             }
         } catch (Exception e) {
-            Native.log(HybridCore.log_level.DEBUG, "No English texts from Minecraft's server jar: " + e);
+            Native.log(SoulCore.log_level.DEBUG, "No English texts from Minecraft's server jar: " + e);
         }
         return Map.of();
     }

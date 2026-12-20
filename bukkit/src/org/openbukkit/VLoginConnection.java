@@ -25,11 +25,6 @@ final class VLoginConnection implements PlayerLoginConnection {
         this.profile = profile;
     }
 
-    VLoginConnection(PlayerProfile profile, InetSocketAddress clientAddress) {
-        this.connection = new VConfigConnection(profile, clientAddress);
-        this.profile = profile;
-    }
-
     /** The message of a plugin's {@link #disconnect}, null while the player may join. */
     Component kick() {
         return connection.kick;

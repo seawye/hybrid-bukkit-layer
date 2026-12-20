@@ -96,7 +96,27 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
 
     @Override
     public <P, C> void set(NamespacedKey key, PersistentDataType<P, C> type, C value) {
-        values.put(key, type.toPrimitive(value, this));
+        values.put(key, primitiveOf(key, type, value, this));
+    }
+
+    /** As Paper: the arguments checked (IllegalArgumentException), the value as its primitive type. */
+    static <P, C> P primitiveOf(
+            NamespacedKey key, PersistentDataType<P, C> type, C value, PersistentDataAdapterContext context) {
+        check(key, type);
+        VEntityKinds.notNull(value, "The provided value");
+        P p = type.toPrimitive(value, context);
+        if (!type.getPrimitiveType().isInstance(p)) {
+            throw new IllegalArgumentException(
+                    "The found tag instance (" + p.getClass().getSimpleName() + ") cannot store "
+                            + type.getPrimitiveType().getSimpleName());
+        }
+        return p;
+    }
+
+    /** As Paper: a null key or type is an IllegalArgumentException. */
+    static void check(NamespacedKey key, PersistentDataType<?, ?> type) {
+        VEntityKinds.notNull(key, "The NamespacedKey key");
+        VEntityKinds.notNull(type, "The provided type");
     }
 
     @Override
@@ -109,26 +129,37 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
         if (clear) {
             values.clear();
         }
-        try {
-            values.putAll(fromNbt(Snbt.compound(new String(bytes, StandardCharsets.UTF_8))).values);
-        } catch (RuntimeException e) {
-            throw new IOException(e);
+        values.putAll(fromNbt(parse(bytes)).values);
+    }
+
+    /** What {@link #serializeToBytes} wrote: binary NBT as Paper's, or SNBT as earlier versions of the layer wrote. */
+    static Map<String, Object> parse(byte[] bytes) throws IOException {
+        if (bytes.length > 0 && bytes[0] == '{') {
+            try {
+                return Snbt.compound(new String(bytes, StandardCharsets.UTF_8));
+            } catch (RuntimeException e) {
+                throw new IOException(e);
+            }
         }
+        return BinaryNbt.readRoot(bytes);
     }
 
     @Override
     public <P, C> boolean has(NamespacedKey key, PersistentDataType<P, C> type) {
+        check(key, type);
         Object v = values.get(key);
         return v != null && primitive(v, type.getPrimitiveType()) != null;
     }
 
     @Override
     public boolean has(NamespacedKey key) {
+        VEntityKinds.notNull(key, "The NamespacedKey key");
         return values.containsKey(key);
     }
 
     @Override
     public <P, C> C get(NamespacedKey key, PersistentDataType<P, C> type) {
+        check(key, type);
         Object v = values.get(key);
         if (v == null) {
             return null;
@@ -178,12 +209,18 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
 
     @Override
     public <P, C> C getOrDefault(NamespacedKey key, PersistentDataType<P, C> type, C defaultValue) {
+        if (key == null || type == null) {
+            throw new IllegalArgumentException("The " + (key == null ? "key" : "type") + " cannot be null");
+        }
         C v = has(key, type) ? get(key, type) : null;
         return v != null ? v : defaultValue;
     }
 
     @Override
     public PersistentDataType<?, ?> getPrimitiveStorageType(Key key) {
+        if (key == null) {
+            throw new IllegalArgumentException("The key cannot be null");
+        }
         Object v = values.get(key instanceof NamespacedKey k ? k : new NamespacedKey(key.namespace(), key.value()));
         return switch (v) {
             case null -> null;
@@ -215,7 +252,19 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
 
     @Override
     public void copyTo(PersistentDataContainer other, boolean replace) {
-        VPersistentData o = (VPersistentData) other;
+        VEntityKinds.notNull(other, "The target container");
+        if (!(other instanceof VPersistentData o)) {
+            // a stored container (a block's, an entity's, an item's): its values as one write
+            Map<String, Object> nbt = toNbt();
+            if (!replace) nbt.keySet().removeIf(k -> other.has(NamespacedKey.fromString(k)));
+            if (nbt.isEmpty()) return;
+            try {
+                other.readFromBytes(BinaryNbt.write(nbt), false);
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            return;
+        }
         values.forEach((k, v) -> {
             if (replace || !o.values.containsKey(k)) {
                 o.values.put(k, v);
@@ -225,12 +274,14 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
 
     @Override
     public PersistentDataAdapterContext getAdapterContext() {
-        return this;
+        // a context of its own, as Paper's (not the container itself)
+        return this::newPersistentDataContainer;
     }
 
     @Override
     public byte[] serializeToBytes() {
-        return Snbt.write(toNbt()).getBytes(StandardCharsets.UTF_8);
+        // as Paper: the compound as uncompressed binary NBT
+        return BinaryNbt.write(toNbt());
     }
 
     @Override

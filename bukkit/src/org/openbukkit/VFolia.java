@@ -16,7 +16,6 @@ import java.util.function.Consumer;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.plugin.Plugin;
-import org.openbukkit.abi.HybridCore;
 
 /**
  * Paper's region schedulers (the Folia API that Paper also offers) on the layer's scheduler: as on
@@ -61,7 +60,6 @@ public final class VFolia {
         private volatile ExecutionState state = ExecutionState.IDLE;
         private volatile Runnable cancel = () -> {};
         private volatile Consumer<ScheduledTask> body = t -> {};
-        private volatile boolean escalated;
 
         FTask(Plugin plugin, boolean repeating) {
             this.plugin = plugin;
@@ -76,41 +74,18 @@ public final class VFolia {
                 }
                 state = ExecutionState.RUNNING;
             }
-            boolean handedOff = false;
             try {
                 body.accept(this);
-            } catch (Ctx.WrongOwnerException e) {
-                if (!repeating && !escalated) {
-                    escalated = true;
-                    handedOff = true;
-                    Layer.server.scheduler.sync(
-                            plugin, () -> runOnce(body), 0, 0, VScheduler.GLOBAL);
-                } else {
-                    reportTaskException(e);
-                }
-            } catch (Throwable t) {
-                reportTaskException(t);
             } finally {
                 synchronized (this) {
                     if (state == ExecutionState.CANCELLED_RUNNING) {
                         state = ExecutionState.CANCELLED;
-                    } else if (state == ExecutionState.RUNNING && !handedOff) {
+                    } else if (state == ExecutionState.RUNNING) {
                         state = repeating ? ExecutionState.IDLE : ExecutionState.FINISHED;
-                    } else if (handedOff && state == ExecutionState.RUNNING) {
-                        state = ExecutionState.IDLE;
                     }
                 }
             }
             return true;
-        }
-
-        private void reportTaskException(Throwable t) {
-            RepeatedErrors.log(
-                    HybridCore.log_level.WARN,
-                    "Folia task of " + (plugin == null ? "the layer" : plugin.getName()) + " threw",
-                    t);
-            VPluginManager.reportException(new com.destroystokyo.paper.exception.ServerInternalException(
-                    "Folia task of " + (plugin == null ? "the layer" : plugin.getName()) + " generated an exception", t));
         }
 
         @Override
@@ -179,21 +154,10 @@ public final class VFolia {
         }
     }
 
-    /**
-     * World- and entity-bound callbacks execute on their owning world thread.
-     * Global callbacks also prefer a single world owner when possible to avoid stopping every
-     * world for ordinary plugin tasks (metrics/read-only checks). Multi-world fallback stays
-     * exclusive for safety.
-     */
+    /** Location and entity callbacks can synchronously open menus in another loaded world.
+     * Enter the callback only after the host has lent all of them. */
     static int callbackOwner(int world, boolean sharedMenus) {
-        if (world != VScheduler.GLOBAL) {
-            return world;
-        }
-        java.util.List<org.bukkit.World> worlds = Layer.server == null ? null : Layer.server.getWorlds();
-        if (worlds != null && worlds.size() == 1 && worlds.get(0) instanceof VWorld w) {
-            return w.id();
-        }
-        return VScheduler.GLOBAL;
+        return sharedMenus ? VScheduler.GLOBAL : world;
     }
 
     /** A task on the owner of a world ({@link VScheduler#GLOBAL}: the main thread). */
@@ -210,19 +174,14 @@ public final class VFolia {
                 () -> task.runOnce(body),
                 delay,
                 period,
-                callbackOwner(world, org.openbukkit.abi.HybridMenuTargets.available()));
+                callbackOwner(world, org.openbukkit.abi.SoulMenuTargets.available()));
         task.cancel = host::cancel;
         return task;
     }
 
     /** As on Paper, a cancelled task stays listed until its tick: {@code unlist} runs then, on {@code world}'s owner. */
     private static void untilDeadline(int world, long deadline, Runnable unlist) {
-        Layer.server.scheduler.sync(
-                null,
-                unlist,
-                Math.max(deadline - tick, 0),
-                0,
-                callbackOwner(world, org.openbukkit.abi.HybridMenuTargets.available()));
+        Layer.server.scheduler.sync(null, unlist, Math.max(deadline - tick, 0), 0, world);
     }
 
     /** Whether {@code task} runs again after this execution (repeating and not cancelled). */

@@ -14,8 +14,8 @@ import org.bukkit.World;
 import org.bukkit.persistence.PersistentDataAdapterContext;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
-import org.openbukkit.abi.HybridCore;
-import org.openbukkit.abi.HybridWorlds;
+import org.openbukkit.abi.SoulCore;
+import org.openbukkit.abi.SoulWorlds;
 import org.openbukkit.jvm.Native;
 
 /**
@@ -39,16 +39,16 @@ public final class VStoredData extends org.bukkit.craftbukkit.persistence.DirtyC
 
     static VStoredData world(World world) {
         NativeProps.worlds("World.getPersistentDataContainer");
-        return new VStoredData(world, HybridWorlds.data_scope.WORLD, 0, 0);
+        return new VStoredData(world, SoulWorlds.data_scope.WORLD, 0, 0);
     }
 
     static VStoredData chunk(World world, int x, int z) {
         NativeProps.worlds("Chunk.getPersistentDataContainer");
-        return new VStoredData(world, HybridWorlds.data_scope.CHUNK, x, z);
+        return new VStoredData(world, SoulWorlds.data_scope.CHUNK, x, z);
     }
 
     private String what() {
-        return scope == HybridWorlds.data_scope.WORLD
+        return scope == SoulWorlds.data_scope.WORLD
                 ? "World.getPersistentDataContainer"
                 : "Chunk.getPersistentDataContainer";
     }
@@ -61,7 +61,7 @@ public final class VStoredData extends org.bukkit.craftbukkit.persistence.DirtyC
         var s = Native.scratch();
         MemorySegment sink = Native.sink(s);
         Ctx.check(
-                HybridWorlds.plugin_data(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), scope, x, z, sink),
+                SoulWorlds.plugin_data(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), scope, x, z, sink),
                 what());
         return VPersistentData.fromNbt(BinaryNbt.read(Native.sunkBytes()));
     }
@@ -79,11 +79,11 @@ public final class VStoredData extends org.bukkit.craftbukkit.persistence.DirtyC
         var s = Native.scratch();
         MemorySegment raw = s.alloc(Math.max(1, bytes.length));
         MemorySegment.copy(bytes, 0, raw, java.lang.foreign.ValueLayout.JAVA_BYTE, 0, bytes.length);
-        MemorySegment rec = s.alloc(HybridCore.Bytes.SIZE);
-        rec.set(ADDRESS, HybridCore.Bytes.ptr, raw);
-        rec.set(JAVA_LONG, HybridCore.Bytes.len, bytes.length);
+        MemorySegment rec = s.alloc(SoulCore.Bytes.SIZE);
+        rec.set(ADDRESS, SoulCore.Bytes.ptr, raw);
+        rec.set(JAVA_LONG, SoulCore.Bytes.len, bytes.length);
         Ctx.check(
-                HybridWorlds.set_plugin_data(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), scope, x, z, rec),
+                SoulWorlds.set_plugin_data(Ctx.current(), s.world(Api.handle(((VWorld) world).id)), scope, x, z, rec),
                 what());
         dirty(true);
     }
@@ -212,7 +212,8 @@ public final class VStoredData extends org.bukkit.craftbukkit.persistence.DirtyC
 
     @Override
     public PersistentDataAdapterContext getAdapterContext() {
-        return this;
+        // a context of its own, as Paper's (not the container itself)
+        return this::newPersistentDataContainer;
     }
 
     @Override
