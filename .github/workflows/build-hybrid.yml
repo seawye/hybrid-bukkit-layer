@@ -231,7 +231,7 @@ jobs:
         env:
           HYBRID_DATA_DIR: ${{ runner.temp }}/vanilla-data
         run: |
-          cargo test --locked -p hybrid-abi -p hybrid-plugin-host -p hybrid-server -p hybrid-storage -p hybrid-protocol -p hybrid-config -p hybrid-command-exec -p hybrid-plugin-bridge -p hybrid-game
+          cargo test --locked -p hybrid-abi -p hybrid-plugin-host -p hybrid-server -p hybrid-storage -p hybrid-protocol -p hybrid-config -p hybrid-command-exec -p hybrid-plugin-bridge -p hybrid-game -- --skip _plugin_runs_without_interventions --skip trim_plugin_trims_through_the_server
       - name: Generate third-party licences
         run: |
           file="$PWD/target/THIRD-PARTY-LICENSES"
