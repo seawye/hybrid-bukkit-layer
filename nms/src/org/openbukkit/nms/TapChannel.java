@@ -104,6 +104,8 @@ final class TapChannel extends AbstractChannel {
     volatile int clientProtocol = -1;
     /** The profile of the login, once the server accepted it. */
     volatile com.mojang.authlib.GameProfile profile;
+    /** The username from the client's serverbound login hello packet, before login finishes. */
+    volatile String loginName;
     /** Mojang's login listener of the connection while the client logs in, as on Paper. */
     private ServerLoginPacketListenerImpl login;
     /** A plugin gave the login its profile and Hybrid has it. */

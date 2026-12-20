@@ -8,6 +8,9 @@ import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.papermc.paper.network.ChannelInitializeListenerHolder;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -218,6 +221,9 @@ public final class Taps {
             c.player = player;
             BY_PLAYER.put(player, c);
         }
+        if (state == LOGIN && direction == SERVERBOUND && c.loginName == null) {
+            c.loginName = loginName(body);
+        }
         if (state == LOGIN && direction == CLIENTBOUND && c.profile == null) {
             c.profile = profile(body);
         }
@@ -302,6 +308,75 @@ public final class Taps {
             }
         }
         return -1;
+    }
+
+    /** The username from a serverbound login hello body (id 0, VarInt length, UTF-8); null if not hello. */
+    private static String loginName(byte[] body) {
+        if (body == null || body.length < 3) {
+            return null;
+        }
+        int i = 0;
+        int id = 0;
+        for (int shift = 0; i < body.length && shift < 35; i++, shift += 7) {
+            id |= (body[i] & 0x7F) << shift;
+            if ((body[i] & 0x80) == 0) {
+                i++;
+                break;
+            }
+        }
+        if (id != 0 || i >= body.length) {
+            return null;
+        }
+        int len = 0;
+        for (int shift = 0; i < body.length && shift < 35; i++, shift += 7) {
+            len |= (body[i] & 0x7F) << shift;
+            if ((body[i] & 0x80) == 0) {
+                i++;
+                break;
+            }
+        }
+        if (len <= 0 || len > 64 || i + len > body.length) {
+            return null;
+        }
+        return new String(body, i, len, StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Real client {@link InetSocketAddress} (including ephemeral port) for a player currently in
+     * login/configuration, so {@code PlayerLoginConnection#getAddress()} matches
+     * {@code PlayerConfigurationConnection#getAddress()} for single-session registries (AuthMe).
+     */
+    public static InetSocketAddress loginAddress(UUID player, String name, InetAddress ip) {
+        if (!tapping) {
+            return null;
+        }
+        if (player != null) {
+            TapChannel c = BY_PLAYER.get(player);
+            if (c != null && c.remoteAddress() instanceof InetSocketAddress a) {
+                return a;
+            }
+        }
+        TapChannel byName = null;
+        TapChannel byIp = null;
+        for (TapChannel c : BY_CONNECTION.values()) {
+            if (!(c.remoteAddress() instanceof InetSocketAddress a)) {
+                continue;
+            }
+            if (ip != null && !ip.equals(a.getAddress())) {
+                continue;
+            }
+            if (name != null && name.equalsIgnoreCase(c.loginName)) {
+                if (byName == null || c.lastPacket > byName.lastPacket) {
+                    byName = c;
+                }
+            } else if (c.state == LOGIN) {
+                if (byIp == null || c.lastPacket > byIp.lastPacket) {
+                    byIp = c;
+                }
+            }
+        }
+        TapChannel best = byName != null ? byName : byIp;
+        return best != null ? (InetSocketAddress) best.remoteAddress() : null;
     }
 
     private static TapChannel open(long id, String address) {

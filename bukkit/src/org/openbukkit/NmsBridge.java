@@ -233,6 +233,10 @@ final class NmsBridge implements NmsHost {
         Nms.afterJoin(player);
     }
 
+    static java.net.InetSocketAddress loginAddress(UUID player, String name, java.net.InetAddress ip) {
+        return tapping ? org.openbukkit.nms.Taps.loginAddress(player, name, ip) : null;
+    }
+
     static void quit(UUID player) {
         Nms.quit(player);
         RESENT.remove(player);
