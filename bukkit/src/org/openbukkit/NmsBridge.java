@@ -357,7 +357,16 @@ final class NmsBridge implements NmsHost {
     public String validateConfiguration(Object connection) {
         var event = new io.papermc.paper.event.connection.PlayerConnectionValidateLoginEvent(
                 (io.papermc.paper.connection.PlayerConnection) connection, null);
-        Layer.server.pluginManager.callEvent(event);
+        UUID validating = connection instanceof io.papermc.paper.connection.PlayerConfigurationConnection cfg
+                        && cfg.getProfile() != null
+                ? cfg.getProfile().getId()
+                : null;
+        if (validating != null) {
+            ScopedValue.where(VServer.VALIDATING_CONFIG, validating)
+                    .run(() -> Layer.server.pluginManager.callEvent(event));
+        } else {
+            Layer.server.pluginManager.callEvent(event);
+        }
         if (event.isAllowed()) {
             return null;
         }

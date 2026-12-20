@@ -665,7 +665,8 @@ final class ClientEvents {
                 VProfile.create(uuid, online.getName()),
                 ServerPackets.address(address).getAddress());
         var event = new PlayerConnectionValidateLoginEvent(view, null);
-        Layer.server.pluginManager.callEvent(event);
+        ScopedValue.where(VServer.VALIDATING_CONFIG, uuid)
+                .run(() -> Layer.server.pluginManager.callEvent(event));
         Component kick = view.kick != null
                 ? view.kick
                 : event.isAllowed()

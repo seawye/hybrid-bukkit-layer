@@ -791,15 +791,39 @@ public abstract class VServer extends VServerWorlds {
 
     // ----- Players
 
+    /**
+     * Player currently finishing configuration validation ({@code PlayerConnectionValidateLoginEvent}):
+     * on Paper the player is not yet in the online roster while that event runs, so single-session
+     * plugins (AuthMe) must not see the joining player as already online.
+     */
+    static final ScopedValue<UUID> VALIDATING_CONFIG = ScopedValue.newInstance();
+
+    private static boolean hiddenByValidation(UUID id) {
+        return VALIDATING_CONFIG.isBound() && VALIDATING_CONFIG.get().equals(id);
+    }
+
     @Override
     public Collection<? extends Player> getOnlinePlayers() {
-        return Collections.unmodifiableList(joinOrder);
+        if (!VALIDATING_CONFIG.isBound()) {
+            return Collections.unmodifiableList(joinOrder);
+        }
+        UUID hidden = VALIDATING_CONFIG.get();
+        List<VPlayer> visible = new ArrayList<>(joinOrder.size());
+        for (VPlayer p : joinOrder) {
+            if (!hidden.equals(p.getUniqueId())) {
+                visible.add(p);
+            }
+        }
+        return Collections.unmodifiableList(visible);
     }
 
     @Override
     public Player getPlayer(UUID id) {
         if (id == null) {
             throw new IllegalArgumentException("UUID id cannot be null");
+        }
+        if (hiddenByValidation(id)) {
+            return null;
         }
         return players.get(id);
     }
@@ -837,7 +861,7 @@ public abstract class VServer extends VServerWorlds {
     @Override
     public Player getPlayerExact(String name) {
         for (VPlayer p : players.values()) {
-            if (p.getName().equalsIgnoreCase(name)) {
+            if (!hiddenByValidation(p.getUniqueId()) && p.getName().equalsIgnoreCase(name)) {
                 return p;
             }
         }
