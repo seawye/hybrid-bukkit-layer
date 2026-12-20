@@ -867,8 +867,13 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     }
 
     protected final <T> T onOwner(java.util.function.Supplier<T> body) {
+        if (this instanceof VPlayerProps p && p.ended()) {
+            return body.get();
+        }
         return Layer.server.scheduler.onWorldAndWait(worldId(), () -> {
-            checkSession();
+            if (!(this instanceof VPlayerProps p && p.ended())) {
+                checkSession();
+            }
             return body.get();
         });
     }

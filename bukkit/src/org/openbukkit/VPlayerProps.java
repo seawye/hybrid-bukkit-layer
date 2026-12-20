@@ -170,10 +170,16 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
 
     /** Keep a read-modify-write operation together on the owner, including the session check. */
     <T> T live(java.util.function.Supplier<T> action) {
+        if (ended()) {
+            return action.get();
+        }
         requireSession();
         if (Ctx.asyncTask()) {
             int id = worldId();
             return Layer.server.scheduler.onWorldAndWait(id, () -> {
+                if (ended()) {
+                    return action.get();
+                }
                 if (worldId() != id) {
                     throw new IllegalStateException("Player changed worlds");
                 }

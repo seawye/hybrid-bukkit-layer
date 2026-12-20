@@ -167,6 +167,12 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                                     + " s are counted");
                     return;
                 }
+                if (took >= 1_000) {
+                    Native.log(
+                            SoulCore.log_level.WARN,
+                            "Severe slow task of " + plugin + " (" + name(task) + ") ran " + took
+                                    + " ms on the server thread");
+                }
                 seen.count++;
                 seen.total += took;
                 if (took > seen.longest) {
@@ -220,6 +226,11 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
             // (commands, conversations, chunk callbacks) run what Paper runs inline, unannounced.
             if (task.plugin != null) {
                 SlowTasks.note(task, took);
+            } else if (took >= 500) {
+                Native.log(
+                        SoulCore.log_level.WARN,
+                        "Internal exclusive task (" + SlowTasks.name(task) + ") ran " + took
+                                + " ms on the server thread");
             }
             Ctx.set(previous);
             Native.epoch++;
