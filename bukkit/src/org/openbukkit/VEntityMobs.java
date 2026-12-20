@@ -252,7 +252,27 @@ final class VEntityMobs {
         }
     }
 
-    public interface KBreedable extends Breedable, KAgeable {}
+    public interface KBreedable extends Breedable, KAgeable {
+        @Override
+        default boolean getAgeLock() {
+            return KAgeable.super.getAgeLock();
+        }
+
+        @Override
+        default void setAgeLock(boolean lock) {
+            KAgeable.super.setAgeLock(lock);
+        }
+
+        @Override
+        default boolean canBreed() {
+            return KAgeable.super.canBreed();
+        }
+
+        @Override
+        default void setBreed(boolean breed) {
+            KAgeable.super.setBreed(breed);
+        }
+    }
 
     public interface KAnimals extends Animals {
         @Override

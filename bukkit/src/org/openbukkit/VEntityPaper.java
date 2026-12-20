@@ -162,7 +162,7 @@ final class VEntityPaper {
             return;
         }
         Ctx.check(status, what);
-        p.unkeep(COLLIDABLE);
+        ((VEntityBase) p).unkeep(COLLIDABLE);
     }
 
     /** {@code getMaxAirSupply} of a type without a plugin's maximum. */
