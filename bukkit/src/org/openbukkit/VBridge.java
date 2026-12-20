@@ -176,6 +176,22 @@ public abstract class VBridge implements InternalAPIBridge {
                 : "entity.minecraft." + type.getKey().getKey();
     }
 
+    @Override
+    public org.bukkit.entity.SpawnCategory getSpawnCategory(EntityType type) {
+        if (type == null || type == EntityType.UNKNOWN) {
+            throw new IllegalArgumentException("EntityType cannot be null or UNKNOWN");
+        }
+        return VEntityCore.spawnCategory(type);
+    }
+
+    @Override
+    public String getStatisticCriteriaKey(org.bukkit.Statistic statistic) {
+        if (statistic != null && statistic.getType() != org.bukkit.Statistic.Type.UNTYPED) {
+            return "minecraft.custom:minecraft." + statistic.getKey().getKey();
+        }
+        return VStatistics.criteria(statistic);
+    }
+
     /** A damage source built by a plugin. */
     static final class VDamageSource extends org.bukkit.craftbukkit.damage.CraftDamageSource {
         VDamageSource(DamageType type, Entity causing, Entity direct, Location location, Pointers context) {

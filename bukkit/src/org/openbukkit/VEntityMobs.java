@@ -39,6 +39,17 @@ final class VEntityMobs {
     private VEntityMobs() {}
 
     static void register() {
+        VEntityKinds.register(
+                Ageable.class,
+                KAgeable.class,
+                EntityType.ZOMBIE,
+                EntityType.DROWNED,
+                EntityType.HUSK,
+                EntityType.FROSTBITE,
+                EntityType.ZOMBIE_VILLAGER,
+                EntityType.ZOMBIFIED_PIGLIN,
+                EntityType.PIGLIN,
+                EntityType.PIGLIN_BRUTE);
         VEntityKinds.register(Breedable.class, KBreedable.class);
         VEntityKinds.register(Animals.class, KAnimals.class);
         VEntityKinds.register(Tameable.class, KTameable.class);
@@ -215,7 +226,7 @@ final class VEntityMobs {
 
     // ----- Breeding, taming, sitting, collars, leashes, buckets
 
-    public interface KBreedable extends Breedable {
+    public interface KAgeable extends Ageable {
         @Override
         default boolean getAgeLock() {
             return bool(this, "AgeLocked");
@@ -240,6 +251,8 @@ final class VEntityMobs {
             }
         }
     }
+
+    public interface KBreedable extends Breedable, KAgeable {}
 
     public interface KAnimals extends Animals {
         @Override

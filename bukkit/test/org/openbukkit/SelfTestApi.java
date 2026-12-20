@@ -1371,4 +1371,125 @@ final class SelfTestApi {
                         .equals(java.util.Map.of("a", 1, "b", 1.5, "c", java.util.List.of(2.0))),
                 "data pack JSON as NBT");
     }
+
+    /** Regression checks for Paper version formatting, truncated packets, VBridge, events and Ageable squids. */
+    static void regressions(VWorld world, Player player) throws ReflectiveOperationException {
+        String mc = Layer.server.getMinecraftVersion();
+        String brand = ServerGame.get().brand().toLowerCase(java.util.Locale.ROOT).replace(' ', '-');
+        check(
+                Layer.server.getVersion().equals(mc + "-0-" + brand + " (MC: " + mc + ")")
+                        && Layer.server.getBukkitVersion().equals(mc + "-R0.1-SNAPSHOT"),
+                "Server.getVersion matches Paper VERSION_SIMPLE shape");
+
+        var r = new ServerPackets.Reader(new byte[] {(byte) 0x80});
+        var rVec = new ServerPackets.Reader(new byte[] {7, 1, 2});
+        check(
+                !r.canReadVarInt() && !r.canReadLpVec3() && !r.canReadString(16) && !rVec.canReadLpVec3(),
+                "ServerPackets.Reader rejects truncated varInt, string and lpVec3");
+
+        boolean prevRecorded = ServerPackets.recordTracked;
+        var prevTypes = VMenuViews.REGISTRY_IDS.put("minecraft:entity_type", java.util.List.of("minecraft:pig"));
+        VPlayer vp = (VPlayer) player;
+        Layer.server.players.put(vp.getUniqueId(), vp);
+        ServerPackets.recordTracked = true;
+        try {
+            byte[] seedSpawn = new byte[20];
+            seedSpawn[0] = 1;
+            seedSpawn[1] = 99;
+            seedSpawn[17] = 1;
+            check(
+                    ServerPackets.track(player, world, new byte[0]) == null
+                            && ServerPackets.track(player, world, new byte[] {1}) == null
+                            && ServerPackets.track(player, world, new byte[] {1, 2, 0, 0}) == null
+                            && ServerPackets.track(player, world, seedSpawn) == null,
+                    "truncated track packet returns null");
+            check(
+                    ServerPackets.untrack(player, new byte[0]) == null
+                            && ServerPackets.untrack(player, new byte[] {2}) == null
+                            && ServerPackets.untrack(player, new byte[] {2, 5, 1}) == null
+                            && ServerPackets.untrack(player, new byte[] {2, 1, (byte) 0x80}) == null,
+                    "truncated untrack packet returns null");
+            var commands = ServerPackets.class.getDeclaredMethod(
+                    "commands", long.class, UUID.class, String.class, byte[].class);
+            commands.setAccessible(true);
+            long conn = 0x5E1F7E57L;
+            commands.invoke(null, conn, vp.getUniqueId(), "", new byte[0]);
+            check(
+                    commands.invoke(null, conn, vp.getUniqueId(), "", new byte[0]) == null
+                            && commands.invoke(null, conn, vp.getUniqueId(), "", new byte[] {0, 2, 0, 1}) == null
+                            && commands.invoke(null, conn, vp.getUniqueId(), "", new byte[] {0, 2, 0, 1, 1, 1}) == null,
+                    "truncated commands packet returns null");
+        } finally {
+            if (prevTypes == null) {
+                VMenuViews.REGISTRY_IDS.remove("minecraft:entity_type");
+            } else {
+                VMenuViews.REGISTRY_IDS.put("minecraft:entity_type", prevTypes);
+            }
+            ServerPackets.recordTracked = prevRecorded;
+            ServerPackets.forget(vp.getUniqueId());
+            Layer.server.players.remove(vp.getUniqueId(), vp);
+        }
+
+        var bridge = Impl.create(VBridge.class);
+        boolean cowDelegated;
+        try {
+            cowDelegated = bridge.getSpawnCategory(org.bukkit.entity.EntityType.COW)
+                    == org.bukkit.entity.SpawnCategory.ANIMAL;
+        } catch (UnsupportedOperationException e) {
+            cowDelegated = e.getMessage() != null && e.getMessage().startsWith("this server does not support ");
+        }
+        check(
+                cowDelegated
+                        && SelfTest.refuses(
+                                () -> bridge.getSpawnCategory(org.bukkit.entity.EntityType.UNKNOWN),
+                                IllegalArgumentException.class)
+                        && SelfTest.refuses(() -> bridge.getSpawnCategory(null), IllegalArgumentException.class)
+                        && bridge.getStatisticCriteriaKey(org.bukkit.Statistic.JUMP)
+                                .equals("minecraft.custom:minecraft.jump")
+                        && bridge.getStatisticCriteriaKey(org.bukkit.Statistic.MINE_BLOCK)
+                                .equals("minecraft.custom:minecraft.mine_block")
+                        && bridge.getStatisticCriteriaKey(org.bukkit.Statistic.KILL_ENTITY)
+                                .equals("minecraft.custom:minecraft.kill_entity")
+                        && SelfTest.refuses(
+                                () -> bridge.getStatisticCriteriaKey(null), IllegalArgumentException.class),
+                "VBridge getSpawnCategory and getStatisticCriteriaKey");
+
+        check(
+                Events.KINDS.containsKey("org/bukkit/event/entity/EntityDamageByBlockEvent")
+                        && ServerPackets.CLASSES.contains(
+                                "com/destroystokyo/paper/event/brigadier/AsyncPlayerSendSuggestionsEvent")
+                        && (org.openbukkit.abi.SoulEvents.hostMinor() >= 37)
+                                == Events.KINDS.containsKey(
+                                        "io/papermc/paper/event/player/PlayerFlowerPotManipulateEvent")
+                        && org.openbukkit.abi.SoulEntities.VERSION_MINOR >= 22
+                        && org.openbukkit.abi.SoulEvents.VERSION_MINOR >= 37
+                        && org.openbukkit.abi.SoulEvents.gameplay_action.FLOWER_POT_MANIPULATE == 58,
+                "event registration and hostMinor gating");
+
+        for (var type : new org.bukkit.entity.EntityType[] {
+            org.bukkit.entity.EntityType.GLOW_SQUID,
+            org.bukkit.entity.EntityType.SQUID,
+            org.bukkit.entity.EntityType.COW
+        }) {
+            UUID id = UUID.randomUUID();
+            VEntityKinds.DETACHED.put(id, new java.util.LinkedHashMap<>());
+            try {
+                var ageable = (org.bukkit.entity.Ageable) VEntity.create(world, id, type);
+                ageable.setAgeLock(true);
+                boolean locked = ageable.getAgeLock();
+                ageable.setAgeLock(false);
+                ageable.setBreed(false);
+                ageable.setBreed(true);
+                check(
+                        locked
+                                && !ageable.getAgeLock()
+                                && ageable.canBreed()
+                                && (type != org.bukkit.entity.EntityType.COW
+                                        || ageable instanceof org.bukkit.entity.Breedable),
+                        type + " implements Ageable");
+            } finally {
+                VEntityKinds.DETACHED.remove(id);
+            }
+        }
+    }
 }

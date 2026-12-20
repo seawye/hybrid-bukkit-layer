@@ -428,6 +428,7 @@ public final class SelfTest {
         SelfTestApi.playerFeatures();
         SelfTestApi.blockStates();
         SelfTestApi.trialBlocks();
+        SelfTestApi.regressions((VWorld) world, player);
         SelfTestEvents.eventKinds();
         SelfTestEvents.scratchGrowth();
         SelfTestEvents.abi2Areas();

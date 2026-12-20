@@ -257,7 +257,7 @@ public abstract class VServer extends VServerWorlds {
     public String getVersion() {
         String pretend = PretendVersions.forCaller();
         String release = pretend == null ? MINECRAFT : PretendVersions.release(pretend);
-        return release + "-"
+        return release + "-0-"
                 + ServerGame.get().brand().toLowerCase(java.util.Locale.ROOT).replace(' ', '-') + " (MC: " + release
                 + ")";
     }

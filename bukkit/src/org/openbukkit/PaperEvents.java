@@ -7,6 +7,7 @@ import static java.lang.foreign.ValueLayout.JAVA_INT;
 import com.destroystokyo.paper.event.player.PlayerAttackEntityCooldownResetEvent;
 import com.destroystokyo.paper.event.player.PlayerLaunchProjectileEvent;
 import io.papermc.paper.event.entity.EntityLandEvent;
+import io.papermc.paper.event.player.PlayerFlowerPotManipulateEvent;
 import java.lang.foreign.MemorySegment;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -69,6 +70,9 @@ final class PaperEvents {
         }
         m.put(PlayerLaunchProjectileEvent.class, SoulEvents.event.PROJECTILE_LAUNCH);
         m.put(BlockDropItemEvent.class, SoulEvents.event.BLOCK_DROP);
+        if (SoulEvents.hostMinor() >= 37) {
+            m.put(PlayerFlowerPotManipulateEvent.class, SoulEvents.event.GAMEPLAY_ACTION);
+        }
     }
 
     /**
@@ -194,6 +198,17 @@ final class PaperEvents {
                     yield null;
                 }
                 yield EventStates.Fire.of(a.e(), new EntityPoseChangeEvent(a.entity(), poses[v]));
+            }
+            case SoulEvents.gameplay_action.FLOWER_POT_MANIPULATE -> {
+                if (SoulEvents.hostMinor() < 37
+                        || !Events.listens(PlayerFlowerPotManipulateEvent.class)
+                        || !(a.entity() instanceof Player p)
+                        || a.block() == null) {
+                    yield null;
+                }
+                yield EventStates.Fire.of(
+                        a.e(),
+                        new PlayerFlowerPotManipulateEvent(p, a.block(), a.item(), (a.flags() & 1) != 0));
             }
             default -> null;
         };

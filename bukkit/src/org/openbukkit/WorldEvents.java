@@ -47,6 +47,7 @@ import org.bukkit.event.block.BlockPistonExtendEvent;
 import org.bukkit.event.block.BlockPistonRetractEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.CreatureSpawnEvent;
+import org.bukkit.event.entity.EntityDamageByBlockEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityDeathEvent;
@@ -86,6 +87,7 @@ final class WorldEvents {
         m.put("org/bukkit/event/player/PlayerInteractEntityEvent", SoulEvents.event.PLAYER_INTERACT_ENTITY);
         m.put("org/bukkit/event/player/PlayerInteractAtEntityEvent", SoulEvents.event.PLAYER_INTERACT_ENTITY);
         m.put("org/bukkit/event/entity/EntityDamageEvent", SoulEvents.event.ENTITY_DAMAGE);
+        m.put("org/bukkit/event/entity/EntityDamageByBlockEvent", SoulEvents.event.ENTITY_DAMAGE);
         m.put("org/bukkit/event/entity/EntityDamageByEntityEvent", SoulEvents.event.ENTITY_DAMAGE);
         m.put("org/bukkit/event/entity/PlayerDeathEvent", SoulEvents.event.PLAYER_DEATH);
         m.put("org/bukkit/event/entity/EntityDeathEvent", SoulEvents.event.ENTITY_DROPS);
@@ -722,7 +724,8 @@ final class WorldEvents {
 
         @SuppressWarnings("removal")
         static Damage of(MemorySegment e) {
-            if (!Events.listens(EntityDamageEvent.class) && !Events.listens(EntityDamageByEntityEvent.class)) {
+            if (!EventStates.listens(
+                    EntityDamageEvent.class, EntityDamageByEntityEvent.class, EntityDamageByBlockEvent.class)) {
                 return null;
             }
             VWorld w = world(e, SoulEvents.EntityDamageEvent.world);

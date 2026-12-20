@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface hybrid.entities 1.21: its constants, records and functions. */
+/** Interface hybrid.entities 1.22: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulEntities {
     private SoulEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 21;
+    public static final int VERSION_MINOR = 22;
 
     /** Constants prop. */
     public static final class prop {
@@ -255,6 +255,7 @@ public final class SoulEntities {
         public static final int CLEAR_BASE_POTION = 287;
         public static final int FORGET_MEMORY = 288;
         public static final int CREEPER_IGNITER = 289;
+        public static final int PLAYER_SPECTATOR_TARGET = 290;
     }
 
     /** Constants xp_orb_reason. */
@@ -493,7 +494,7 @@ public final class SoulEntities {
     /** The interface's name, major and minor version. */
     public static final String NAME = "hybrid.entities";
     public static final int MAJOR = 1;
-    public static final int MINOR = 21;
+    public static final int MINOR = 22;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

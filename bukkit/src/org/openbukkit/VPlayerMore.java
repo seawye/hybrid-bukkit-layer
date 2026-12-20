@@ -322,13 +322,32 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
 
     @Override
     default void setSpectatorTarget(Entity entity) {
+        if (Ctx.asyncTask()) {
+            ((VPlayer) this).change(() -> setSpectatorTarget(entity));
+            return;
+        }
         if (getGameMode() != GameMode.SPECTATOR) {
             throw new IllegalArgumentException("Player must be in spectator mode");
         }
-        command(
-                entity == null
-                        ? "execute as " + getUniqueId() + " run spectate"
-                        : "execute as " + getUniqueId() + " run spectate " + entity.getUniqueId() + " @s");
+        if (((VPlayerProps) this).ended()) {
+            return;
+        }
+        ((VEntityBase) this).checkSession();
+        if ((entity != null && !entity.getWorld().equals(getWorld())) || SoulEntities.hostMinor() < 22) {
+            command(
+                    entity == null
+                            ? "execute as " + getUniqueId() + " run spectate"
+                            : "execute as " + getUniqueId() + " run spectate " + entity.getUniqueId() + " @s");
+            return;
+        }
+        var s = Native.scratch();
+        Ctx.check(
+                SoulEntities.set(
+                        Ctx.current(),
+                        s.uuid(getUniqueId()),
+                        SoulEntities.prop.PLAYER_SPECTATOR_TARGET,
+                        NativeProps.uuid(entity == null ? null : entity.getUniqueId())),
+                "Player.setSpectatorTarget");
     }
 
     private void command(String line) {

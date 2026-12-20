@@ -12,13 +12,20 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.IOException;
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -56,10 +63,15 @@ public final class ServerPackets {
     /** Paper's {@code AsyncPlayerSendCommandsEvent} (internal name). */
     private static final String SEND_COMMANDS = "com/destroystokyo/paper/event/brigadier/AsyncPlayerSendCommandsEvent";
 
+    /** Paper's {@code AsyncPlayerSendSuggestionsEvent} (internal name). */
+    private static final String SEND_SUGGESTIONS =
+            "com/destroystokyo/paper/event/brigadier/AsyncPlayerSendSuggestionsEvent";
+
     /** Event classes (internal names) whose packets the layer listens to. */
     static final Set<String> CLASSES = Set.of(
             "org/bukkit/event/player/PlayerCommandSendEvent",
             SEND_COMMANDS,
+            SEND_SUGGESTIONS,
             "org/bukkit/event/server/ServerListPingEvent",
             "io/papermc/paper/event/player/PlayerTrackEntityEvent",
             UNTRACK,
@@ -96,6 +108,18 @@ public final class ServerPackets {
                     SoulNetwork.packet_direction.CLIENTBOUND,
                     "minecraft:commands",
                     ServerPackets::commands);
+        }
+        if (referred.contains(SEND_SUGGESTIONS)) {
+            listen(
+                    SoulNetwork.packet_state.PLAY,
+                    SoulNetwork.packet_direction.SERVERBOUND,
+                    "minecraft:command_suggestion",
+                    ServerPackets::commandSuggestionRequest);
+            listen(
+                    SoulNetwork.packet_state.PLAY,
+                    SoulNetwork.packet_direction.CLIENTBOUND,
+                    "minecraft:command_suggestions",
+                    ServerPackets::commandSuggestionsResponse);
         }
         boolean track = referred.contains("io/papermc/paper/event/player/PlayerTrackEntityEvent");
         recordTracked = referred.contains(UNTRACK);
@@ -347,9 +371,21 @@ public final class ServerPackets {
      */
     static byte[] track(Player player, VWorld world, byte[] body) {
         Reader r = new Reader(body);
+        if (!r.canReadVarInt()) {
+            return null;
+        }
         r.varInt();
+        if (!r.canReadVarInt()) {
+            return null;
+        }
         int networkId = r.varInt();
+        if (r.remaining() < 16) {
+            return null;
+        }
         UUID id = new UUID(r.u64(), r.u64());
+        if (!r.canReadVarInt()) {
+            return null;
+        }
         int type = r.varInt();
         if (pluginSpawn(player.getUniqueId(), id)) {
             return null;
@@ -364,10 +400,19 @@ public final class ServerPackets {
         }
         if (Events.listens(io.papermc.paper.event.player.PlayerTrackEntityEvent.class)) {
             if (entity instanceof VEntityBase v && Ctx.mine()) {
+                if (r.remaining() < 24) {
+                    return null;
+                }
                 double x = Double.longBitsToDouble(r.u64());
                 double y = Double.longBitsToDouble(r.u64());
                 double z = Double.longBitsToDouble(r.u64());
+                if (!r.canReadLpVec3()) {
+                    return null;
+                }
                 r.lpVec3();
+                if (r.remaining() < 2) {
+                    return null;
+                }
                 float pitch = (byte) r.u8() * 360 / 256.0F;
                 float yaw = (byte) r.u8() * 360 / 256.0F;
                 v.spawnSent(networkId, world, x, y, z, yaw, pitch);
@@ -473,10 +518,26 @@ public final class ServerPackets {
             return null;
         }
         Reader r = new Reader(body);
+        if (!r.canReadVarInt()) {
+            return null;
+        }
         r.varInt();
+        if (!r.canReadVarInt()) {
+            return null;
+        }
         int count = r.varInt();
+        if (count < 0 || count > r.remaining()) {
+            return null;
+        }
+        int[] ids = new int[count];
         for (int i = 0; i < count; i++) {
-            org.bukkit.entity.Entity entity = seen.remove(r.varInt());
+            if (!r.canReadVarInt()) {
+                return null;
+            }
+            ids[i] = r.varInt();
+        }
+        for (int id : ids) {
+            org.bukkit.entity.Entity entity = seen.remove(id);
             if (entity != null) {
                 new io.papermc.paper.event.player.PlayerUntrackEntityEvent(player, entity).callEvent();
             }
@@ -595,19 +656,34 @@ public final class ServerPackets {
             return null;
         }
         Reader r = new Reader(body);
+        if (!r.canReadVarInt()) {
+            return null;
+        }
         r.varInt();
+        if (!r.canReadVarInt()) {
+            return null;
+        }
         int count = r.varInt();
         int rootStart = r.at;
+        if (r.remaining() < 1) {
+            return null;
+        }
         int rootFlags = r.u8();
         if (count < 1 || (rootFlags & 0x03) != 0) {
             return null;
         }
+        if (!r.canReadVarInt()) {
+            return null;
+        }
         int children = r.varInt();
-        if (children < 0 || children >= count) {
+        if (children < 0 || children >= count || children > r.remaining()) {
             return null;
         }
         int[] childIds = new int[children];
         for (int i = 0; i < children; i++) {
+            if (!r.canReadVarInt()) {
+                return null;
+            }
             childIds[i] = r.varInt();
         }
         if ((rootFlags & 0x08) != 0) {
@@ -617,19 +693,34 @@ public final class ServerPackets {
         // The literals 1..children, in order.
         String[] names = new String[children + 1];
         for (int node = 1; node <= children; node++) {
+            if (r.remaining() < 1) {
+                return null;
+            }
             int flags = r.u8();
             if ((flags & 0x03) != 1) {
                 return null;
             }
+            if (!r.canReadVarInt()) {
+                return null;
+            }
             int n = r.varInt();
-            if (n < 0 || n > count) {
+            if (n < 0 || n > count || n > r.remaining()) {
                 return null;
             }
             for (int i = 0; i < n; i++) {
+                if (!r.canReadVarInt()) {
+                    return null;
+                }
                 r.varInt();
             }
             if ((flags & 0x08) != 0) {
+                if (!r.canReadVarInt()) {
+                    return null;
+                }
                 r.varInt();
+            }
+            if (!r.canReadString(32767)) {
+                return null;
             }
             names[node] = r.string(32767);
         }
@@ -677,6 +768,256 @@ public final class ServerPackets {
         }
         out.write(body, rootEnd, body.length - rootEnd);
         return out.toByteArray();
+    }
+
+    // ----- AsyncPlayerSendSuggestionsEvent
+
+    private record SuggestionKey(long connection, int id) {}
+
+    private static final int MAX_SUGGESTION_REQUESTS = 4096;
+    private static final Map<SuggestionKey, String> SUGGESTION_REQUESTS =
+            Collections.synchronizedMap(new LinkedHashMap<>(64, 0.75f, false) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<SuggestionKey, String> eldest) {
+                    return size() > MAX_SUGGESTION_REQUESTS;
+                }
+            });
+
+    private static byte[] commandSuggestionRequest(long connection, UUID uuid, String address, byte[] body) {
+        Reader r = new Reader(body);
+        if (!r.canReadVarInt()) {
+            return null;
+        }
+        r.varInt();
+        if (!r.canReadVarInt()) {
+            return null;
+        }
+        int id = r.varInt();
+        if (!r.canReadString(32500)) {
+            return null;
+        }
+        SUGGESTION_REQUESTS.put(new SuggestionKey(connection, id), r.string(32500));
+        return null;
+    }
+
+    private static byte[] commandSuggestionsResponse(long connection, UUID uuid, String address, byte[] body) {
+        Player player = Bukkit.getPlayer(uuid);
+        if (player == null) {
+            return null;
+        }
+        Reader r = new Reader(body);
+        if (!r.canReadVarInt()) {
+            return null;
+        }
+        int packetId = r.varInt();
+        if (!r.canReadVarInt()) {
+            return null;
+        }
+        int id = r.varInt();
+        if (!r.canReadVarInt()) {
+            return null;
+        }
+        int start = r.varInt();
+        if (!r.canReadVarInt()) {
+            return null;
+        }
+        int length = r.varInt();
+        if (!r.canReadVarInt()) {
+            return null;
+        }
+        int count = r.varInt();
+        if (start < 0 || length < 0 || count < 0 || count > (1 << 16) || count > r.remaining() / 2) {
+            return null;
+        }
+        var range = com.mojang.brigadier.context.StringRange.between(start, start + length);
+        List<com.mojang.brigadier.suggestion.Suggestion> list = new ArrayList<>(count);
+        Map<com.mojang.brigadier.Message, byte[]> rawTooltips = new IdentityHashMap<>();
+        for (int i = 0; i < count; i++) {
+            if (!r.canReadString(32767)) {
+                return null;
+            }
+            String text = r.string(32767);
+            if (r.remaining() < 1) {
+                return null;
+            }
+            int hasTooltip = r.u8();
+            com.mojang.brigadier.Message tooltip = null;
+            if (hasTooltip != 0) {
+                DecodedTooltip decoded = readTooltip(r);
+                if (decoded == null) {
+                    return null;
+                }
+                tooltip = decoded.message();
+                rawTooltips.put(tooltip, decoded.raw());
+            }
+            list.add(new com.mojang.brigadier.suggestion.Suggestion(range, text, tooltip));
+        }
+        List<com.mojang.brigadier.suggestion.Suggestion> snapshot = List.copyOf(list);
+        var original = new com.mojang.brigadier.suggestion.Suggestions(range, list);
+        String buffer = SUGGESTION_REQUESTS.remove(new SuggestionKey(connection, id));
+        var event = new com.destroystokyo.paper.event.brigadier.AsyncPlayerSendSuggestionsEvent(
+                player, original, buffer == null ? "" : buffer);
+        Bukkit.getPluginManager().callEvent(event);
+        if (event.isCancelled()) {
+            return CANCEL;
+        }
+        var updated = event.getSuggestions();
+        if (updated == null || updated.isEmpty()) {
+            return CANCEL;
+        }
+        if (updated.getRange().equals(range) && updated.getList().equals(snapshot)) {
+            return null;
+        }
+        return encodeSuggestions(packetId, id, updated, rawTooltips);
+    }
+
+    private record DecodedTooltip(com.mojang.brigadier.Message message, byte[] raw) {}
+
+    private static DecodedTooltip readTooltip(Reader r) {
+        ByteArrayInputStream bais = new ByteArrayInputStream(r.b, r.at, r.remaining());
+        int before = bais.available();
+        int tagType = bais.read();
+        if (tagType <= 0) {
+            return null;
+        }
+        Object tag;
+        try (DataInputStream din = new DataInputStream(bais)) {
+            tag = readNbtTag(din, (byte) tagType, 0);
+        } catch (IOException | RuntimeException e) {
+            return null;
+        }
+        int consumed = before - bais.available();
+        byte[] raw = Arrays.copyOfRange(r.b, r.at, r.at + consumed);
+        r.at += consumed;
+        return new DecodedTooltip(tooltipMessage(tag), raw);
+    }
+
+    private static Object readNbtTag(DataInputStream in, byte type, int depth) throws IOException {
+        if (depth > 512) {
+            throw new IOException("NBT depth limit exceeded");
+        }
+        return switch (type) {
+            case 1 -> in.readByte();
+            case 2 -> in.readShort();
+            case 3 -> in.readInt();
+            case 4 -> in.readLong();
+            case 5 -> in.readFloat();
+            case 6 -> in.readDouble();
+            case 7 -> {
+                int len = in.readInt();
+                if (len < 0 || len > in.available()) {
+                    throw new IOException("Invalid byte array length");
+                }
+                byte[] a = new byte[len];
+                in.readFully(a);
+                yield a;
+            }
+            case 8 -> in.readUTF();
+            case 9 -> {
+                byte element = in.readByte();
+                int n = in.readInt();
+                if (n < 0 || (element != 0 && n > in.available()) || (element == 0 && n > 0)) {
+                    throw new IOException("Invalid list length");
+                }
+                List<Object> l = new ArrayList<>(n);
+                for (int i = 0; i < n; i++) {
+                    Object item = readNbtTag(in, element, depth + 1);
+                    l.add(item instanceof Map<?, ?> m && m.size() == 1 && m.containsKey("") ? m.get("") : item);
+                }
+                yield l;
+            }
+            case 10 -> {
+                Map<String, Object> out = new LinkedHashMap<>();
+                for (byte t = in.readByte(); t != 0; t = in.readByte()) {
+                    String name = in.readUTF();
+                    out.put(name, readNbtTag(in, t, depth + 1));
+                }
+                yield out;
+            }
+            case 11 -> {
+                int n = in.readInt();
+                if (n < 0 || (long) n * 4 > in.available()) {
+                    throw new IOException("Invalid int array length");
+                }
+                int[] a = new int[n];
+                for (int i = 0; i < n; i++) {
+                    a[i] = in.readInt();
+                }
+                yield a;
+            }
+            case 12 -> {
+                int n = in.readInt();
+                if (n < 0 || (long) n * 8 > in.available()) {
+                    throw new IOException("Invalid long array length");
+                }
+                long[] a = new long[n];
+                for (int i = 0; i < n; i++) {
+                    a[i] = in.readLong();
+                }
+                yield a;
+            }
+            default -> throw new IOException("Unknown NBT tag type " + type);
+        };
+    }
+
+    private static com.mojang.brigadier.Message tooltipMessage(Object tag) {
+        Component c;
+        if (tag instanceof String s) {
+            c = Component.text(s);
+        } else {
+            try {
+                c = GsonComponentSerializer.gson().deserializeFromTree(Snbt.json(tag));
+            } catch (RuntimeException e) {
+                c = Component.text(String.valueOf(tag));
+            }
+        }
+        return io.papermc.paper.command.brigadier.MessageComponentSerializer.message().serialize(c);
+    }
+
+    private static Component tooltipComponent(com.mojang.brigadier.Message tip) {
+        try {
+            return io.papermc.paper.command.brigadier.MessageComponentSerializer.message().deserialize(tip);
+        } catch (RuntimeException e) {
+            return Component.text(tip.getString());
+        }
+    }
+
+    private static byte[] encodeSuggestions(
+            int packetId,
+            int id,
+            com.mojang.brigadier.suggestion.Suggestions updated,
+            Map<com.mojang.brigadier.Message, byte[]> rawTooltips) {
+        List<com.mojang.brigadier.suggestion.Suggestion> valid = new ArrayList<>();
+        for (var sug : updated.getList()) {
+            if (sug != null && sug.getText() != null) {
+                valid.add(sug);
+            }
+        }
+        if (valid.isEmpty()) {
+            return CANCEL;
+        }
+        ClientPackets.Buf out = new ClientPackets.Buf();
+        out.varInt(packetId);
+        out.varInt(id);
+        out.varInt(Math.max(0, updated.getRange().getStart()));
+        out.varInt(Math.max(0, updated.getRange().getLength()));
+        out.varInt(valid.size());
+        for (var sug : valid) {
+            out.string(sug.getText());
+            com.mojang.brigadier.Message tip = sug.getTooltip();
+            if (tip == null) {
+                out.u8(0);
+            } else {
+                out.u8(1);
+                byte[] raw = rawTooltips.get(tip);
+                if (raw != null) {
+                    out.out.writeBytes(raw);
+                } else {
+                    out.component(tooltipComponent(tip));
+                }
+            }
+        }
+        return out.out.toByteArray();
     }
 
     // ----- Server list ping
@@ -862,6 +1203,59 @@ public final class ServerPackets {
 
         Reader(byte[] b) {
             this.b = b;
+        }
+
+        int remaining() {
+            return b.length - at;
+        }
+
+        boolean canReadVarInt() {
+            for (int i = 0; i < 5; i++) {
+                if (at + i >= b.length) {
+                    return false;
+                }
+                if ((b[at + i] & 0x80) == 0) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        boolean canReadLpVec3() {
+            if (at >= b.length) {
+                return false;
+            }
+            int lowest = b[at] & 0xff;
+            if (lowest == 0) {
+                return true;
+            }
+            if (remaining() < 6) {
+                return false;
+            }
+            if ((lowest & 4) == 0) {
+                return true;
+            }
+            for (int i = 0; i < 5; i++) {
+                int pos = at + 6 + i;
+                if (pos >= b.length) {
+                    return false;
+                }
+                if ((b[pos] & 0x80) == 0) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        boolean canReadString(int maxChars) {
+            int saved = at;
+            if (!canReadVarInt()) {
+                return false;
+            }
+            int len = varInt();
+            boolean ok = len >= 0 && len <= maxChars * 3 && remaining() >= len;
+            at = saved;
+            return ok;
         }
 
         int u8() {

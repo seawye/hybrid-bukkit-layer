@@ -85,6 +85,19 @@ final class VEntityPaper {
         if (!On.ON) {
             return vanilla;
         }
+        if (prop == COLLIDABLE && e instanceof VEntityBase base) {
+            Double kept = base.keptValue(COLLIDABLE);
+            if (kept != null) {
+                return kept;
+            }
+            if ((Ctx.mine() || Ctx.asyncTask())
+                    && !(e instanceof VPlayer)
+                    && (!e.isValid()
+                            || (e instanceof org.bukkit.entity.LivingEntity l && l.isDead())
+                            || (e instanceof VEntity v && v.removedData != null))) {
+                return vanilla;
+            }
+        }
         if (e instanceof VPlayer p) {
             return p.get(prop);
         }
@@ -98,14 +111,58 @@ final class VEntityPaper {
             }
             return;
         }
+        if (prop == COLLIDABLE && e instanceof VEntityBase base) {
+            if ((e instanceof VEntity v && v.removedData != null) || (e instanceof VPlayerProps p && p.ended())) {
+                base.keep(COLLIDABLE, value);
+                return;
+            }
+            if (!Ctx.asyncTask()
+                    && (!e.isValid() || (e instanceof org.bukkit.entity.LivingEntity l && l.isDead()))) {
+                base.keep(COLLIDABLE, value);
+                return;
+            }
+        }
         if (e instanceof VPlayer p) {
+            if (prop == COLLIDABLE) {
+                setPlayerCollidable(p, value, what);
+                return;
+            }
             p.set(prop, value);
         } else if (e instanceof VEntity v) {
             v.setProp(prop, value, what);
         } else {
             Native.scratch();
-            Ctx.check(Api.setProp(e.getUniqueId(), prop, value), what);
+            int status = Api.setProp(e.getUniqueId(), prop, value);
+            if (prop == COLLIDABLE
+                    && e instanceof VEntityBase base
+                    && (status == SoulCore.status.NOT_FOUND || status == SoulCore.status.WRONG_OWNER)) {
+                base.keep(COLLIDABLE, value);
+                return;
+            }
+            Ctx.check(status, what);
         }
+    }
+
+    private static void setPlayerCollidable(VPlayer p, double value, String what) {
+        if (Ctx.asyncTask()) {
+            ((VEntityBase) p).onOwner(() -> {
+                setPlayerCollidable(p, value, what);
+                return null;
+            });
+            return;
+        }
+        if (!p.isValid() || p.isDead() || p.ended()) {
+            p.keep(COLLIDABLE, value);
+            return;
+        }
+        Native.scratch();
+        int status = Api.setProp(p.uuid, COLLIDABLE, value);
+        if (status == SoulCore.status.NOT_FOUND || status == SoulCore.status.WRONG_OWNER) {
+            p.keep(COLLIDABLE, value);
+            return;
+        }
+        Ctx.check(status, what);
+        p.unkeep(COLLIDABLE);
     }
 
     /** {@code getMaxAirSupply} of a type without a plugin's maximum. */

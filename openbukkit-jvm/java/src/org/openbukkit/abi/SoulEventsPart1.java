@@ -5,7 +5,7 @@ package org.openbukkit.abi;
 import java.lang.foreign.*;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Part 1 of the constants and records of {@link SoulEvents} 1.36, reached through {@code SoulEvents}. */
+/** Part 1 of the constants and records of {@link SoulEvents} 1.37, reached through {@code SoulEvents}. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public abstract class SoulEventsPart1 extends SoulEventsPart2 {
     SoulEventsPart1() {}
@@ -586,6 +586,7 @@ public abstract class SoulEventsPart1 extends SoulEventsPart2 {
         public static final int SLIME_CHANGE_DIRECTION = 55;
         public static final int PLAYER_NATURAL_SPAWN = 56;
         public static final int ENTITY_INTERACT = 57;
+        public static final int FLOWER_POT_MANIPULATE = 58;
     }
 
     /** Constants hanging_cause. */
