@@ -10,6 +10,11 @@ on:
         required: false
         type: string
         default: main
+      only_openbukkit:
+        description: Build & package only Open Bukkit Layer (2-3 min fast path)
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -131,6 +136,7 @@ jobs:
 
   vanilla-data:
     name: Extract Hybrid vanilla-data
+    if: ${{ !inputs.only_openbukkit }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -161,6 +167,7 @@ jobs:
 
   hybrid-build:
     name: Build Hybrid (${{ matrix.os }}-${{ matrix.arch }} ${{ matrix.file }})
+    if: ${{ !inputs.only_openbukkit }}
     needs: [openbukkit-package, vanilla-data]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
@@ -270,6 +277,7 @@ jobs:
 
   package-jar:
     name: Package universal server JAR & upload
+    if: ${{ !inputs.only_openbukkit }}
     needs: [openbukkit-package, hybrid-build]
     runs-on: ubuntu-22.04
     timeout-minutes: 20

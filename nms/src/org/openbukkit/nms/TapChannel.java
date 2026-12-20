@@ -187,8 +187,55 @@ final class TapChannel extends AbstractChannel {
         });
     }
 
+    private static final long PIPELINE_CACHE_TTL_NS = 250_000_000L;
+    private volatile long pipelineCacheUntil;
+    private boolean cachedInboundObjects;
+    private boolean cachedOutboundObjects;
+    private ChannelHandlerContext cachedSplitter;
+    private ChannelHandlerContext cachedEncoder;
+
+    void invalidatePipelineCache() {
+        pipelineCacheUntil = 0L;
+    }
+
+    private void refreshPipelineCache(long now) {
+        if (state == Taps.PLAY && now < pipelineCacheUntil && cachedSplitter != null) {
+            return;
+        }
+        boolean inBetween = false;
+        boolean inObj = false;
+        boolean outBetween = false;
+        boolean outObj = false;
+        for (Map.Entry<String, ChannelHandler> e : pipeline()) {
+            String name = e.getKey();
+            if (name.equals(PACKET_HANDLER)) {
+                inBetween = false;
+            }
+            if (name.equals(DECODER)) {
+                inBetween = true;
+            } else if (inBetween && !inObj && e.getValue() instanceof ChannelInboundHandler) {
+                inObj = true;
+            }
+            if (name.equals("encoder")) {
+                outBetween = true;
+            } else if (outBetween
+                    && !outObj
+                    && e.getValue() instanceof ChannelOutboundHandler
+                    && !MOJANG_OUTBOUND.contains(name)) {
+                outObj = true;
+            }
+        }
+        cachedInboundObjects = inObj;
+        cachedOutboundObjects = outObj;
+        cachedSplitter = pipeline().context("splitter");
+        ChannelHandlerContext enc = pipeline().context("encoder");
+        cachedEncoder = enc != null ? enc : pipeline().context("outbound_config");
+        pipelineCacheUntil = state == Taps.PLAY ? now + PIPELINE_CACHE_TTL_NS : 0L;
+    }
+
     /** The collector at {@code decoder} as Mojang's decoder of the connection's new state. */
     private void decoder() {
+        invalidatePipelineCache();
         ProtocolInfo<?> info = protocol(true);
         if (info != null && pipeline().get(DECODER) instanceof Inbound) {
             pipeline().replace(DECODER, DECODER, new Inbound(info));
@@ -309,18 +356,24 @@ final class TapChannel extends AbstractChannel {
      */
     byte[] feed(boolean serverbound, byte[] body, Taps.Around around) {
         return loop.call(() -> {
-            lastPacket = System.nanoTime();
+            long now = System.nanoTime();
+            lastPacket = now;
             if (!isActive()) {
                 return null;
             }
             if (!serverbound && !early.isEmpty()) {
                 sendEarly(around);
             }
-            boolean packets = objectHandlers(serverbound);
+            refreshPipelineCache(now);
+            boolean packets = serverbound
+                    ? cachedInboundObjects
+                    : (state == Taps.CONFIGURATION || state == Taps.PLAY) && cachedOutboundObjects;
             Packet<?> packet = packets && !serverbound ? decode(false, body) : null;
-            ChannelHandlerContext start = pipeline().context(serverbound ? "splitter" : "encoder");
-            if (start == null && !serverbound) {
-                start = pipeline().context("outbound_config");
+            ChannelHandlerContext start = serverbound ? cachedSplitter : cachedEncoder;
+            if (start == null || start.isRemoved()) {
+                invalidatePipelineCache();
+                refreshPipelineCache(now);
+                start = serverbound ? cachedSplitter : cachedEncoder;
             }
             if (start == null) {
                 return null;

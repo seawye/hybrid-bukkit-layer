@@ -175,22 +175,29 @@ public final class Layer implements JvmPlugin {
         try (var files = Files.list(dir)) {
             jars = files.filter(p -> p.toString().endsWith(".jar")).sorted().toList();
         }
+        List<Candidate> described = jars.parallelStream()
+                .map(jar -> {
+                    try {
+                        return describe(jar.toFile());
+                    } catch (Throwable t) {
+                        Native.log(
+                                SoulCore.log_level.ERROR,
+                                "Could not read " + jar.getFileName() + ": " + Native.trace(t));
+                        return null;
+                    }
+                })
+                .toList();
         Map<String, Candidate> found = new LinkedHashMap<>();
-        for (Path jar : jars) {
-            try {
-                Candidate c = describe(jar.toFile());
-                if (c == null) {
-                    continue;
-                }
-                Candidate other = found.putIfAbsent(c.description.getName(), c);
-                if (other != null) {
-                    Native.log(
-                            SoulCore.log_level.ERROR,
-                            "Ambiguous plugin name " + c.description.getName() + ": " + other.file.getName() + " and "
-                                    + jar.getFileName() + "; the second is skipped");
-                }
-            } catch (Throwable t) {
-                Native.log(SoulCore.log_level.ERROR, "Could not read " + jar.getFileName() + ": " + Native.trace(t));
+        for (Candidate c : described) {
+            if (c == null) {
+                continue;
+            }
+            Candidate other = found.putIfAbsent(c.description.getName(), c);
+            if (other != null) {
+                Native.log(
+                        SoulCore.log_level.ERROR,
+                        "Ambiguous plugin name " + c.description.getName() + ": " + other.file.getName() + " and "
+                                + c.file.getName() + "; the second is skipped");
             }
         }
         bundled(found);

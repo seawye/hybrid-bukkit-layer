@@ -58,71 +58,99 @@ final class HangReport {
         }
     }
 
-    /** The upcall: writes {@link #dump} into the host's sink. */
+    /** The upcall: streams thread stacks first (non-blocking) and deadlock info second into the host's sink. */
     private static void write(MemorySegment user, MemorySegment sink) {
-        String text;
-        try {
-            text = dump();
-        } catch (Throwable t) {
-            text = "The Java thread dump failed: " + t;
-        }
         MemorySegment rec = sink.reinterpret(SoulCore.ByteSink.SIZE);
         MemorySegment state = rec.get(ADDRESS, SoulCore.ByteSink.state);
         MemorySegment fn = rec.get(ADDRESS, SoulCore.ByteSink.write);
-        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
         try (Arena arena = Arena.ofConfined()) {
-            MemorySegment data = arena.allocate(Math.max(1, Math.min(bytes.length, CHUNK)));
-            MemorySegment view = arena.allocate(SoulCore.Bytes.LAYOUT);
-            for (int at = 0; at < bytes.length; at += CHUNK) {
-                int len = Math.min(CHUNK, bytes.length - at);
-                MemorySegment.copy(bytes, at, data, JAVA_BYTE, 0, len);
-                view.set(ADDRESS, SoulCore.Bytes.ptr, data);
-                view.set(JAVA_LONG, SoulCore.Bytes.len, len);
-                SINK_WRITE.invokeExact(fn, state, view);
-            }
+            writeChunked(arena, fn, state, dumpStacks());
+            writeChunked(arena, fn, state, dumpDeadlocks());
         } catch (Throwable t) {
             // Nothing to report to: the host logs what arrived.
         }
     }
 
+    private static void writeChunked(Arena arena, MethodHandle fn, MemorySegment state, String text)
+            throws Throwable {
+        if (text == null || text.isEmpty()) {
+            return;
+        }
+        byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
+        MemorySegment data = arena.allocate(Math.max(1, Math.min(bytes.length, CHUNK)));
+        MemorySegment view = arena.allocate(SoulCore.Bytes.LAYOUT);
+        for (int at = 0; at < bytes.length; at += CHUNK) {
+            int len = Math.min(CHUNK, bytes.length - at);
+            MemorySegment.copy(bytes, at, data, JAVA_BYTE, 0, len);
+            view.set(ADDRESS, SoulCore.Bytes.ptr, data);
+            view.set(JAVA_LONG, SoulCore.Bytes.len, len);
+            SINK_WRITE.invokeExact(fn, state, view);
+        }
+    }
+
     /**
-     * The Java threads as text: the deadlocked ones ({@code ThreadMXBean.findDeadlockedThreads})
-     * with their locks, then every thread's stack ({@code Thread.getAllStackTraces}) by name.
+     * All Java thread stacks ({@code Thread.getAllStackTraces}), with {@code Server thread}
+     * first so the watchdog always receives the blocking stack even if deadlock analysis stalls.
      */
-    static String dump() {
-        ThreadMXBean threads = ManagementFactory.getThreadMXBean();
-        StringBuilder out = new StringBuilder();
-        long[] deadlocked = threads.isSynchronizerUsageSupported()
-                ? threads.findDeadlockedThreads()
-                : threads.findMonitorDeadlockedThreads();
-        if (deadlocked != null && deadlocked.length > 0) {
-            out.append("Deadlocked Java threads:\n");
-            for (ThreadInfo info : threads.getThreadInfo(deadlocked, true, true)) {
-                if (info != null) {
-                    deadlockedThread(out, info);
+    private static String dumpStacks() {
+        try {
+            StringBuilder out = new StringBuilder();
+            List<Map.Entry<Thread, StackTraceElement[]>> all =
+                    new ArrayList<>(Thread.getAllStackTraces().entrySet());
+            all.sort(Comparator.comparingInt((Map.Entry<Thread, StackTraceElement[]> e) -> {
+                        String n = e.getKey().getName();
+                        if ("Server thread".equals(n)) return 0;
+                        if (n.startsWith("World ") || n.startsWith("hybrid-net")) return 1;
+                        return e.getKey().isDaemon() ? 3 : 2;
+                    })
+                    .thenComparing(e -> e.getKey().getName()));
+            out.append("Java threads (").append(all.size()).append("):\n");
+            for (Map.Entry<Thread, StackTraceElement[]> e : all) {
+                Thread t = e.getKey();
+                out.append('"')
+                        .append(t.getName())
+                        .append("\" #")
+                        .append(t.threadId())
+                        .append(t.isDaemon() ? " daemon " : " ")
+                        .append(t.getState())
+                        .append('\n');
+                for (StackTraceElement frame : e.getValue()) {
+                    out.append("    at ").append(frame).append('\n');
                 }
             }
-        } else {
-            out.append("No deadlocked Java threads.\n");
+            return out.toString();
+        } catch (Throwable t) {
+            return "The Java thread dump failed: " + t + "\n";
         }
-        List<Map.Entry<Thread, StackTraceElement[]>> all =
-                new ArrayList<>(Thread.getAllStackTraces().entrySet());
-        all.sort(Comparator.comparing(e -> e.getKey().getName()));
-        out.append("Java threads (").append(all.size()).append("):\n");
-        for (Map.Entry<Thread, StackTraceElement[]> e : all) {
-            Thread t = e.getKey();
-            out.append('"')
-                    .append(t.getName())
-                    .append("\" #")
-                    .append(t.threadId())
-                    .append(t.isDaemon() ? " daemon " : " ")
-                    .append(t.getState())
-                    .append('\n');
-            for (StackTraceElement frame : e.getValue()) {
-                out.append("    at ").append(frame).append('\n');
+    }
+
+    /** Deadlock report ({@code ThreadMXBean.findDeadlockedThreads}), written after stacks. */
+    private static String dumpDeadlocks() {
+        try {
+            ThreadMXBean threads = ManagementFactory.getThreadMXBean();
+            StringBuilder out = new StringBuilder();
+            long[] deadlocked = threads.isSynchronizerUsageSupported()
+                    ? threads.findDeadlockedThreads()
+                    : threads.findMonitorDeadlockedThreads();
+            if (deadlocked != null && deadlocked.length > 0) {
+                out.append("Deadlocked Java threads:\n");
+                for (ThreadInfo info : threads.getThreadInfo(deadlocked, true, true)) {
+                    if (info != null) {
+                        deadlockedThread(out, info);
+                    }
+                }
+            } else {
+                out.append("No deadlocked Java threads.\n");
             }
+            return out.toString();
+        } catch (Throwable t) {
+            return "Deadlock check failed: " + t + "\n";
         }
-        return out.toString();
+    }
+
+    /** Full dump for tests and diagnostics. */
+    static String dump() {
+        return dumpDeadlocks() + dumpStacks();
     }
 
     private static void deadlockedThread(StringBuilder out, ThreadInfo info) {

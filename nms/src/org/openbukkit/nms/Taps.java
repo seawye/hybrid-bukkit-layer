@@ -113,6 +113,9 @@ public final class Taps {
      */
     static void afterJoin(UUID player) {
         TapChannel c = BY_PLAYER.get(player);
+        if (c != null) {
+            c.invalidatePipelineCache();
+        }
         net.minecraft.server.level.ServerPlayer p = Mirrors.refreshNow(player);
         if (c != null
                 && c.isActive()
