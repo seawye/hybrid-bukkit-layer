@@ -105,7 +105,9 @@ public abstract class VPlayerInventory extends VHumanInventory {
                     return read(index);
                 });
             } catch (IllegalStateException e) {
-                if (player.isSessionInactive() || (!player.isOnline() && player.everJoined)) {
+                if (player.isSessionInactive()
+                        || (!player.isOnline() && player.everJoined)
+                        || e.getCause() instanceof java.util.concurrent.TimeoutException) {
                     return cached(slot);
                 }
                 throw e;

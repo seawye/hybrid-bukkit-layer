@@ -609,7 +609,7 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
                 Double q = p.quitProps.get(prop);
                 return q != null ? q : fallback;
             }
-            if (Ctx.asyncTask()) {
+            if (!Ctx.mine()) {
                 VPlayerProps.SnapshotCache snap = p.readLiveSnapshot();
                 if (snap != null) {
                     Double v = snap.propValue(prop);
@@ -620,6 +620,12 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
             }
         }
         if (Ctx.asyncTask()) return onOwner(() -> prop(prop, fallback));
+        if (!Ctx.mine()) {
+            // Native off-world threads (e.g. hybrid-net packet listeners like GrimAC/PacketEvents)
+            // cannot hold a world callback context or block on onWorldAndWait; return the last
+            // cached property value instead of failing with status 7 (NOT_POSSIBLE_IN_PHASE).
+            return kept(prop, fallback);
+        }
         checkSession();
         Native.scratch();
         int[] status = new int[1];
@@ -632,6 +638,9 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         }
         if (status[0] == HybridCore.status.INVALID_ARGUMENT && localPlayerProperty(prop)) return kept(prop, fallback);
         Ctx.check(status[0], "Entity property " + prop);
+        if (this instanceof VPlayer) {
+            keep(prop, value);
+        }
         return value;
     }
 
