@@ -304,4 +304,27 @@ public final class LegacyAdapters {
     public static ConsumeEffect.PlaySound playSoundConsumeEffect(Key key) {
         return ConsumeEffect.playSoundConsumeEffect(sound(key));
     }
+
+    // ----- Paper 26.4.1 removed Server.Spigot.getConfig() / getSpigotConfig() / getBukkitConfig() / getPaperConfig().
+    // Older plugins (e.g. AuthMe 6.0.1) still call Bukkit.spigot().getConfig() at startup.
+
+    @Replaces("org/bukkit/Server$Spigot.getConfig()Lorg/bukkit/configuration/file/YamlConfiguration;")
+    public static org.bukkit.configuration.file.YamlConfiguration spigotConfig(org.bukkit.Server.Spigot spigot) {
+        return ConfigFiles.load(new java.io.File("spigot.yml"));
+    }
+
+    @Replaces("org/bukkit/Server$Spigot.getSpigotConfig()Lorg/bukkit/configuration/file/YamlConfiguration;")
+    public static org.bukkit.configuration.file.YamlConfiguration spigotSpigotConfig(org.bukkit.Server.Spigot spigot) {
+        return ConfigFiles.load(new java.io.File("spigot.yml"));
+    }
+
+    @Replaces("org/bukkit/Server$Spigot.getBukkitConfig()Lorg/bukkit/configuration/file/YamlConfiguration;")
+    public static org.bukkit.configuration.file.YamlConfiguration spigotBukkitConfig(org.bukkit.Server.Spigot spigot) {
+        return ConfigFiles.load(new java.io.File("bukkit.yml"));
+    }
+
+    @Replaces("org/bukkit/Server$Spigot.getPaperConfig()Lorg/bukkit/configuration/file/YamlConfiguration;")
+    public static org.bukkit.configuration.file.YamlConfiguration spigotPaperConfig(org.bukkit.Server.Spigot spigot) {
+        return ConfigFiles.load(new java.io.File("paper.yml"));
+    }
 }

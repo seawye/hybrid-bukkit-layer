@@ -78,7 +78,7 @@ import org.openbukkit.jvm.Native;
  */
 final class LegacyApi {
     /** Part of the cache key: raise when the rewritten bytecode changes. */
-    private static final int VERSION = 4;
+    private static final int VERSION = 5;
 
     private static final ClassDesc HELPERS = ClassDesc.of("org.openbukkit.LegacyEnums");
     private static final ClassDesc ADAPTERS = ClassDesc.of("org.openbukkit.LegacyAdapters");
