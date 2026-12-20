@@ -116,7 +116,7 @@ public final class Taps {
         if (c != null) {
             c.invalidatePipelineCache();
         }
-        net.minecraft.server.level.ServerPlayer p = Mirrors.player(player);
+        net.minecraft.server.level.ServerPlayer p = Mirrors.refreshNow(player);
         if (c != null
                 && c.isActive()
                 && p != null

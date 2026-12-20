@@ -83,9 +83,10 @@ final class Mirrors {
                             closeChannel(created);
                             return null;
                         }
+                        add(created);
+                        refresh(created, latest);
                         m = new PlayerMirror(created, System.nanoTime());
                         PLAYERS.put(uuid, m);
-                        add(created);
                         info = latest;
                     }
                 }
@@ -99,6 +100,24 @@ final class Mirrors {
                 refresh(m.player, info);
                 m.refreshedAt = checkNow;
             }
+        }
+        return m.player;
+    }
+
+    /** Forces an immediate refresh of an online player's mirror (e.g. right after join listeners). */
+    static ServerPlayer refreshNow(UUID uuid) {
+        ServerPlayer p = player(uuid);
+        PlayerMirror m = PLAYERS.get(uuid);
+        if (p == null || m == null) {
+            return p;
+        }
+        NmsHost.Player info = Nms.host().player(uuid);
+        if (info == null) {
+            return p;
+        }
+        synchronized (m.refreshLock) {
+            refresh(m.player, info);
+            m.refreshedAt = System.nanoTime();
         }
         return m.player;
     }
