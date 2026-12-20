@@ -71,7 +71,7 @@ final class HangReport {
         }
     }
 
-    private static void writeChunked(Arena arena, MethodHandle fn, MemorySegment state, String text)
+    private static void writeChunked(Arena arena, MemorySegment fn, MemorySegment state, String text)
             throws Throwable {
         if (text == null || text.isEmpty()) {
             return;
