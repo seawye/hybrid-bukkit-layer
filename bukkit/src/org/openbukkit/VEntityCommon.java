@@ -639,7 +639,11 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public Entity getVehicle() {
-        if (removedData != null || VWorldGaps.Unspawned.isUnspawned(this)) return null;
+        if (removedData != null
+                || VWorldGaps.Unspawned.isUnspawned(this)
+                || this instanceof VPlayerProps p && p.ended()) {
+            return null;
+        }
         if (Ctx.asyncTask()) return onOwner(this::getVehicle);
         checkSession();
         var s = Native.scratch();

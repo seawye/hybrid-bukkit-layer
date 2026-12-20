@@ -368,7 +368,8 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         if (lastWorld != null
                 && (mine && (lastEpoch == Native.epoch || awaitsSpawn())
                         || VWorldGaps.Unspawned.isUnspawned(this)
-                        || this instanceof VEntity v && v.removedData != null)) {
+                        || this instanceof VEntity v && v.removedData != null
+                        || this instanceof VPlayerProps p && p.ended())) {
             // Nothing could have moved it since the last read (same read epoch).
             into.setWorld(lastWorld);
             into.set(lastX, lastY, lastZ);

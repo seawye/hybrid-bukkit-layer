@@ -584,7 +584,7 @@ public abstract class VPlayer extends VPlayerDisplay
 
     @Override
     public void setOp(boolean value) {
-        if (!isValid() && Layer.server.joining(uuid) != this) {
+        if (!isValid() && !ended() && Layer.server.joining(uuid) != this) {
             throw new IllegalStateException("Player session is no longer active");
         }
         if (value != isOp()) {

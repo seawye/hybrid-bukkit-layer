@@ -818,9 +818,13 @@ final class Events {
                                     player.getOpenInventory(),
                                     org.bukkit.event.inventory.InventoryCloseEvent.Reason.UNLOADED));
                         }
-                        player.endSession();
                     });
                 } finally {
+                    try {
+                        ScopedValue.where(QUITTING, player).run(player::endSession);
+                    } catch (Throwable ignored) {
+                        // Never skip Layer.server.left(player).
+                    }
                     Layer.server.left(player);
                 }
             }

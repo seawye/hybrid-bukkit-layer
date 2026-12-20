@@ -21,18 +21,40 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
     @Override
     public abstract org.bukkit.entity.Player.Spigot spigot();
 
+    /** Last global roster data read while online: prevents quit-window races on async threads. */
+    private volatile MemorySegment lastInfo;
+
     /** Global roster data for this session. Keep any scratch arguments of the caller. */
     MemorySegment info() {
         Final last = ended;
         if (last != null) {
             return last.info;
         }
-        requireSession();
+        if (!isValid()) {
+            MemorySegment cached = lastInfo;
+            if (cached != null) {
+                return cached;
+            }
+            requireSession();
+        }
         var s = Native.scratchKept();
         MemorySegment info = s.alloc(SoulPlayers.PlayerInfo.SIZE);
         info.set(JAVA_INT, SoulPlayers.PlayerInfo.size, (int) SoulPlayers.PlayerInfo.SIZE);
-        Ctx.check(SoulPlayers.info(Native.plugin, s.uuid(uuid), info), "Player info");
-        requireSession();
+        int status = SoulPlayers.info(Native.plugin, s.uuid(uuid), info);
+        if (status != SoulCore.status.OK) {
+            Final done = ended;
+            if (done != null) {
+                return done.info;
+            }
+            MemorySegment cached = lastInfo;
+            if (cached != null && !isValid()) {
+                return cached;
+            }
+            Ctx.check(status, "Player info");
+        }
+        MemorySegment copy = MemorySegment.ofArray(new long[(int) ((SoulPlayers.PlayerInfo.SIZE + 7) / 8)]);
+        copy.copyFrom(info.asSlice(0, SoulPlayers.PlayerInfo.SIZE));
+        lastInfo = copy;
         return info;
     }
 
@@ -69,8 +91,18 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
      * a player are left out, so reads of those still fail instead of answering a made-up value.
      */
     final void endSession() {
+        if (ended != null) {
+            return;
+        }
         MemorySegment info = MemorySegment.ofArray(new long[(int) ((SoulPlayers.PlayerInfo.SIZE + 7) / 8)]);
-        info.copyFrom(info().asSlice(0, SoulPlayers.PlayerInfo.SIZE));
+        try {
+            info.copyFrom(info().asSlice(0, SoulPlayers.PlayerInfo.SIZE));
+        } catch (RuntimeException ignored) {
+            MemorySegment cached = lastInfo;
+            if (cached != null) {
+                info.copyFrom(cached.asSlice(0, SoulPlayers.PlayerInfo.SIZE));
+            }
+        }
         var props = new java.util.concurrent.ConcurrentHashMap<Integer, Double>();
         for (int prop : PROPS) {
             Native.scratch();
@@ -87,8 +119,12 @@ public abstract class VPlayerProps extends org.bukkit.craftbukkit.entity.CraftPl
                 slots.put(slot, snbt[0]);
             }
         }
-        org.bukkit.Location at = getLocation();
-        ((VEntityBase) this).remember(at.getWorld(), at.getX(), at.getY(), at.getZ(), at.getYaw(), at.getPitch());
+        try {
+            org.bukkit.Location at = getLocation();
+            ((VEntityBase) this).remember(at.getWorld(), at.getX(), at.getY(), at.getZ(), at.getYaw(), at.getPitch());
+        } catch (RuntimeException ignored) {
+            // Keep the last remembered location if the entity is already gone.
+        }
         // Paper keeps the client brand and the handshake host on the player object.
         ended = new Final(info, props, java.util.Map.copyOf(slots), getClientBrandName(), getVirtualHost());
     }
