@@ -136,13 +136,15 @@ heap-free = 40
 # hands the heap that the plugins no longer use back to the system (only while nobody is
 # online); 0: never.
 idle-gc-delay = 60
-# Class cache (#580): the first start records the Java classes it loads; once nobody is online
-# a separate Java process writes them into cache/ (a few seconds); later starts map them
-# instead of loading them again, which makes them seconds faster. Rewritten when the runtime, the options or a jar
-# change. Writing takes about 100 MiB plus 44 KiB per class for a while (900 MiB for 20,000
-# classes); when the memory limit leaves less free, it writes the classes loaded first, as
-# many as fit. After a failed write it is tried again only when something changes or after 7 days.
-class-cache = true
+# GC pause telemetry threshold in milliseconds: logs a warning with pause duration, GC type,
+# cause, heap before/after and p50/p95/p99 whenever a JVM pause reaches this threshold; 0: off.
+gc-pause-threshold-ms = 100
+# Class cache (#580): "auto" | "on" | "off" (legacy true/false also accepted). The first start
+# records the Java classes it loads; once nobody is online a separate Java process writes them
+# into cache/ (a few seconds); later starts map them instead of loading them again. In "auto"
+# mode, an existing valid archive is always mapped, while recording a new dump is skipped when
+# measured total or available memory (including cgroup/job limits) would cause swap pressure.
+class-cache = "auto"
 # Java's Vector API (the jdk.incubator.vector module) for plugins with vectorized code: Iris
 # generates terrain with SIMD kernels when it is there. "auto": on when such a plugin is
 # installed (Iris) and the CPU has 256-bit SIMD (AVX2, or SVE of 256 bits): with narrower
@@ -651,6 +653,8 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
         config_int("jvm.heap-free"),
         config_int("jvm.idle-gc-delay"),
     ));
+    let gc_threshold = config_int("jvm.gc-pause-threshold-ms").max(0);
+    options.push(format!("-Dopenbukkit.jvm.gc-pause-threshold-ms={gc_threshold}"));
     if vector_api(&config("jvm.vector-api"), &admin, || {
         let installed = dir.parent().is_some_and(vector_plugin_installed);
         let wide = installed && wide_simd();
@@ -676,7 +680,44 @@ fn start(host: *const abi::HostRoot, plugin: abi::PluginId) -> Result<(), String
     let mapping = class_cache::mapping_options(&libjvm, &options);
     options.extend(mapping);
     let _ = class_cache::private_cache(&dir);
-    let class_cache = class_cache::decide(config_bool("jvm.class-cache"), &libjvm, &options, &dir);
+    let cc_mode = match read_string(|out| {
+        // SAFETY: a valid key and out pointer for the config_string call.
+        unsafe { (api.config_string)(plugin, str("jvm.class-cache"), out) }
+    }) {
+        Some(s) => class_cache::Mode::parse(&s),
+        None => {
+            let mut b = 0u32;
+            // SAFETY: a valid key and out pointer for the legacy boolean config_bool call.
+            if unsafe { (api.config_bool)(plugin, str("jvm.class-cache"), &raw mut b) } == status::OK {
+                if b != 0 {
+                    class_cache::Mode::On
+                } else {
+                    class_cache::Mode::Off
+                }
+            } else {
+                class_cache::Mode::parse(default_config("jvm.class-cache"))
+            }
+        }
+    };
+    let heap_mib = u64::try_from(max_heap.max(64)).unwrap_or(64);
+    let class_cache = class_cache::decide(
+        cc_mode,
+        &hw,
+        heap_mib,
+        rss_mib(),
+        &libjvm,
+        &options,
+        &dir,
+        |reason| {
+            log(
+                plugin,
+                abi::log_level::INFO,
+                &format!(
+                    "JVM class cache (auto) skipped recording: {reason} (set jvm.class-cache = \"on\" to force)"
+                ),
+            );
+        },
+    );
     if let Some(cache) = &class_cache {
         options.extend(cache.options());
     }

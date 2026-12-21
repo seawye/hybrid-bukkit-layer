@@ -254,6 +254,10 @@ final class Diagnostics {
                         .map(GarbageCollectorMXBean::getName)
                         .toList()
                 + ", JVM up " + ManagementFactory.getRuntimeMXBean().getUptime() + " ms");
+        String gcLine = GcTelemetry.summaryLine();
+        if (gcLine != null) {
+            out.add(gcLine);
+        }
         try {
             for (String line : Files.readAllLines(Path.of("/proc/self/status"))) {
                 if (line.startsWith("VmRSS") || line.startsWith("VmHWM") || line.startsWith("Threads")) {

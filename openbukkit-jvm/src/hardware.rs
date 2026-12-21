@@ -45,8 +45,21 @@ impl Hardware {
     }
 
     /// The memory the server may use in MiB: its limit, else the machine's memory.
-    fn memory_mib(&self) -> Option<u64> {
+    pub(crate) fn memory_mib(&self) -> Option<u64> {
         self.limit_mib.or(self.machine_mib)
+    }
+
+    /// Available memory in MiB for deciding whether a short-lived helper JVM (such as AppCDS
+    /// `java -Xshare:dump`) fits without pushing the host or container into swap.
+    pub(crate) fn available_mib(&self, rss_mib: u64) -> Option<u64> {
+        let host_avail = available_memory().map(|bytes| bytes >> 20);
+        let limit_avail = self.limit_mib.map(|limit| limit.saturating_sub(rss_mib));
+        match (host_avail, limit_avail) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (Some(a), None) => Some(a),
+            (None, Some(b)) => Some(b),
+            (None, None) => None,
+        }
     }
 
     /// What the decisions are based on, for the log.
@@ -158,6 +171,33 @@ fn machine_memory() -> Option<u64> {
     status.dwLength = u32::try_from(size_of::<MEMORYSTATUSEX>()).ok()?;
     // SAFETY: `status` is writable and its length field set.
     (unsafe { GlobalMemoryStatusEx(&mut status) } != 0).then_some(status.ullTotalPhys)
+}
+
+/// Currently available physical memory in bytes (Linux: `MemAvailable:` from `/proc/meminfo`).
+#[cfg(target_os = "linux")]
+fn available_memory() -> Option<u64> {
+    std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|m| crate::kib_field(&m, "MemAvailable:"))
+        .map(|kib| kib << 10)
+}
+
+/// Currently available physical memory in bytes (Windows: `MEMORYSTATUSEX.ullAvailPhys`).
+#[cfg(windows)]
+fn available_memory() -> Option<u64> {
+    use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+
+    // SAFETY: a plain C struct for which all zero bytes are valid.
+    let mut status: MEMORYSTATUSEX = unsafe { std::mem::zeroed() };
+    status.dwLength = u32::try_from(size_of::<MEMORYSTATUSEX>()).ok()?;
+    // SAFETY: `status` is writable and its length field set.
+    (unsafe { GlobalMemoryStatusEx(&mut status) } != 0).then_some(status.ullAvailPhys)
+}
+
+/// Currently available physical memory in bytes on other Unix targets.
+#[cfg(not(any(target_os = "linux", windows)))]
+fn available_memory() -> Option<u64> {
+    None
 }
 
 /// The machine's memory in bytes.

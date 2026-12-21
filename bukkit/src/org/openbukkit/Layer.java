@@ -1114,6 +1114,7 @@ public final class Layer implements JvmPlugin {
                 server.scheduler.sync(null, this::trimIdle, 400, 400, VScheduler.GLOBAL);
             }
             IdleGc.schedule(server);
+            GcTelemetry.install();
             ClassCache.schedule(server);
             return SoulCore.status.OK;
         } finally {
@@ -1164,6 +1165,7 @@ public final class Layer implements JvmPlugin {
      */
     @Override
     public void unload() {
+        GcTelemetry.uninstall();
         server.scheduler.shutdown();
         NmsMode.unload();
         VFolia.shutdown();

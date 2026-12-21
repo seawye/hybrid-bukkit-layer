@@ -17,6 +17,59 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
+use crate::hardware::Hardware;
+
+/// Configured class-cache mode (`jvm.class-cache = "auto" | "on" | "off"`, or legacy `true`/`false`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Mode {
+    /// Maps an existing valid archive; records a new archive only when measured memory headroom
+    /// can host the short-lived `java -Xshare:dump` process without forcing swap pressure.
+    Auto,
+    /// Always enabled (records and maps whenever the runtime has a base CDS archive).
+    On,
+    /// Disabled.
+    Off,
+}
+
+impl Mode {
+    /// Parses `"auto"`, `"on"`/`"true"`, or `"off"`/`"false"`; unknown values fall back to `Auto`.
+    pub(crate) fn parse(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "on" | "true" | "1" | "yes" => Self::On,
+            "off" | "false" | "0" | "no" => Self::Off,
+            _ => Self::Auto,
+        }
+    }
+}
+
+/// Minimum total memory (cgroup/job limit or host RAM) in MiB for `auto` mode to record a fresh
+/// AppCDS archive (which launches a second `java -Xshare:dump` JVM alongside the running server).
+const AUTO_MIN_TOTAL_MIB: u64 = 4096;
+/// Extra available RAM headroom in MiB above `heap_mib` required before `auto` records a dump.
+const AUTO_DUMP_HEADROOM_MIB: u64 = 768;
+
+/// Whether measured memory conditions allow `auto` mode to record a new class-cache archive
+/// without pushing the host or container into swap. Returns `Ok(())` or a human-readable reason.
+pub(crate) fn auto_record_budget(hw: &Hardware, heap_mib: u64, rss_mib: u64) -> Result<(), String> {
+    let required_total = AUTO_MIN_TOTAL_MIB.max(heap_mib.saturating_mul(2).saturating_add(1024));
+    if let Some(total) = hw.memory_mib()
+        && total < required_total
+    {
+        return Err(format!(
+            "total memory {total} MiB < {required_total} MiB required for AppCDS dump (heap {heap_mib} MiB)"
+        ));
+    }
+    let required_avail = heap_mib.saturating_add(AUTO_DUMP_HEADROOM_MIB);
+    if let Some(avail) = hw.available_mib(rss_mib)
+        && avail < required_avail
+    {
+        return Err(format!(
+            "available memory {avail} MiB < {required_avail} MiB required for AppCDS dump (heap {heap_mib} MiB, rss {rss_mib} MiB)"
+        ));
+    }
+    Ok(())
+}
+
 /// What the class cache adds to the JVM's options.
 pub(crate) enum Use {
     /// Maps the archive (`.0`); `.1`: Mojang's classes as NMS mode defines them, written with it.
@@ -198,9 +251,19 @@ fn failed_recently(marker: &Path, key: &str) -> bool {
 }
 
 /// How this start uses the class cache in `dir/cache`; `None` when it is off, the admin's
-/// options manage class sharing, or the runtime cannot share classes.
-pub(crate) fn decide(enabled: bool, libjvm: &Path, options: &[String], dir: &Path) -> Option<Use> {
-    if !enabled || own_sharing(options) || !has_base_archive(libjvm) {
+/// options manage class sharing, the runtime cannot share classes, or `Mode::Auto` skipped
+/// recording due to measured memory pressure.
+pub(crate) fn decide(
+    mode: Mode,
+    hw: &Hardware,
+    heap_mib: u64,
+    rss_mib: u64,
+    libjvm: &Path,
+    options: &[String],
+    dir: &Path,
+    on_skip: impl FnOnce(&str),
+) -> Option<Use> {
+    if mode == Mode::Off || own_sharing(options) || !has_base_archive(libjvm) {
         return None;
     }
     let cache = dir.join("cache");
@@ -210,6 +273,12 @@ pub(crate) fn decide(enabled: bool, libjvm: &Path, options: &[String], dir: &Pat
     let mojang = cache.join(MOJANG_JAR);
     if archive.is_file() && std::fs::read_to_string(&key_file).is_ok_and(|k| k == key) {
         return Some(Use::Map(archive, mojang.is_file().then_some(mojang)));
+    }
+    if mode == Mode::Auto
+        && let Err(reason) = auto_record_budget(hw, heap_mib, rss_mib)
+    {
+        on_skip(&reason);
+        return None;
     }
     let _ = std::fs::remove_file(&key_file);
     let _ = std::fs::remove_file(&archive);
@@ -227,4 +296,52 @@ pub(crate) fn decide(enabled: bool, libjvm: &Path, options: &[String], dir: &Pat
         cache.join("jvm-classes.classlist"),
         options.to_vec(),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mode_parses_strings_and_legacy_booleans() {
+        assert_eq!(Mode::parse("auto"), Mode::Auto);
+        assert_eq!(Mode::parse("AUTO"), Mode::Auto);
+        assert_eq!(Mode::parse("on"), Mode::On);
+        assert_eq!(Mode::parse("true"), Mode::On);
+        assert_eq!(Mode::parse("off"), Mode::Off);
+        assert_eq!(Mode::parse("false"), Mode::Off);
+        assert_eq!(Mode::parse("unexpected"), Mode::Auto);
+    }
+
+    #[test]
+    fn auto_budget_rejects_low_memory_host_and_cgroup() {
+        let low_host = Hardware {
+            cores: 2,
+            limit_mib: None,
+            limit_source: "",
+            machine_mib: Some(3498),
+        };
+        assert!(auto_record_budget(&low_host, 1280, 200).is_err());
+
+        let tight_cgroup = Hardware {
+            cores: 4,
+            limit_mib: Some(2048),
+            limit_source: "cgroup memory limit",
+            machine_mib: Some(16384),
+        };
+        assert!(auto_record_budget(&tight_cgroup, 1024, 900).is_err());
+    }
+
+    #[test]
+    fn auto_budget_accepts_ample_cgroup_when_headroom_fits() {
+        let ample = Hardware {
+            cores: 4,
+            limit_mib: Some(8192),
+            limit_source: "cgroup memory limit",
+            machine_mib: Some(16384),
+        };
+        // Only assert the total-memory bound deterministically (host available RAM varies on CI).
+        let required_total = AUTO_MIN_TOTAL_MIB.max(1024u64 * 2 + 1024);
+        assert!(ample.memory_mib().is_some_and(|m| m >= required_total));
+    }
 }

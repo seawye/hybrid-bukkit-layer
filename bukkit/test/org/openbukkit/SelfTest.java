@@ -441,6 +441,7 @@ public final class SelfTest {
         playerClient();
         SelfTestKinds.entityKinds((VWorld) world);
         wardenAnger((VWorld) world);
+        gcTelemetry();
         offThreadLocation((VWorld) world);
         SelfTestEvents.entityMore((VWorld) world);
         SelfTestEvents.unsupported683((VWorld) world);
@@ -823,5 +824,31 @@ public final class SelfTest {
                 "Warden.clearAnger");
         VEntityKinds.DETACHED.remove(id);
         VEntityKinds.DETACHED.remove(other);
+    }
+
+    /** GC pause telemetry ring buffer, threshold filtering, percentiles, and disabled mode. */
+    static void gcTelemetry() {
+        check(GcTelemetry.parseThreshold(null) == 100L, "GcTelemetry default threshold");
+        check(GcTelemetry.parseThreshold("0") == 0L, "GcTelemetry disabled threshold");
+        check(GcTelemetry.parseThreshold("250") == 250L, "GcTelemetry custom threshold");
+        var rec = new GcTelemetry.Recorder(8);
+        // Feed 12 samples (> capacity 8) to verify bounded ring buffer wrapping.
+        long[] sample = {10, 20, 30, 40, 50, 60, 70, 80, 90, 120, 150, 200};
+        long ts = 1_000_000L;
+        int slow = 0;
+        for (long d : sample) {
+            if (rec.record(d, "G1 Young", "G1 Evacuation Pause", 400_000_000L, 120_000_000L, ts, 100L)) {
+                slow++;
+            }
+            ts += 5_000L;
+        }
+        var snap = rec.snapshot(100L);
+        check(slow == 3 && snap.slowPauses() == 3, "GcTelemetry slow pause count");
+        check(snap.totalPauses() == 12 && snap.maxPauseMs() == 200L, "GcTelemetry total & max");
+        // Ring holds last 8 values: [50, 60, 70, 80, 90, 120, 150, 200] -> p50=80, p95=200, p99=200.
+        check(snap.p50Ms() == 80L && snap.p95Ms() == 200L && snap.p99Ms() == 200L, "GcTelemetry percentiles");
+        check(snap.pausesPerMinute() > 0.0 && "G1 Young".equals(snap.lastGcName()), "GcTelemetry metadata");
+        // Threshold 0 never flags slow pauses.
+        check(!rec.record(500L, "G1 Old", "System.gc()", 500_000_000L, 100_000_000L, ts, 0L), "GcTelemetry off");
     }
 }
