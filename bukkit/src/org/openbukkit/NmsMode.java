@@ -673,7 +673,7 @@ public final class NmsMode {
      * also the server thread while it still enables the layer (#580, #594).
      */
     static void collectBootstrapGarbage() {
-        if (!running) {
+        if (!running || Long.getLong("openbukkit.jvm.idle-gc-delay", 60L) <= 0L) {
             return;
         }
         Thread thread = new Thread(
@@ -683,10 +683,15 @@ public final class NmsMode {
                     } catch (InterruptedException e) {
                         return;
                     }
+                    VServer s = Layer.server;
+                    if (s == null || s.stopping || !s.players.isEmpty()) {
+                        return;
+                    }
                     System.gc();
                 },
                 "Open Bukkit Layer startup GC");
         thread.setDaemon(true);
+        thread.setPriority(Thread.MIN_PRIORITY);
         thread.start();
     }
 

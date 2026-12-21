@@ -1194,6 +1194,11 @@ fn memory_options(
         // plugins' code warms up, every few minutes), or when it is nearly full.
         out.push(format!("-XX:SweeperThreshold={CODE_CACHE_GC_PERCENT}"));
     }
+    if gc == Gc::G1 {
+        // Explicit System.gc() (from IdleGc, NmsMode, or plugins) runs concurrently on G1
+        // instead of forcing a full stop-the-world compaction pause.
+        out.push("-XX:+ExplicitGCInvokesConcurrent".to_owned());
+    }
     if compact_headers {
         out.push("-XX:+UseCompactObjectHeaders".to_owned());
     }
