@@ -1,12 +1,17 @@
 name: Linux cgroup v2 Validation
 
 on:
+  push:
+    branches: [opt/sprint-2]
+    paths:
+      - ".github/workflows/cgroup-v2-validate.yml"
   workflow_dispatch:
     inputs:
       run_id:
         description: Workflow run ID containing hybrid-dist artifact
-        required: true
+        required: false
         type: string
+        default: "50820414918"
 
 permissions:
   actions: read
@@ -22,7 +27,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: hybrid-dist
-          run-id: ${{ inputs.run_id }}
+          run-id: ${{ inputs.run_id || '50820414918' }}
           github-token: ${{ github.token }}
           path: dist
 
