@@ -955,7 +955,7 @@ public final class SelfTest {
         var db = eng3.request(7, 7, true);
         tasks.removeFirst().run();
         check(tickets.size() == 1 && eng3.stats().inFlight() == 1, "ChunkLoads duplicate coalesced to 1 ticket");
-        loaded.add(7L << 32);
+        loaded.add((7L << 32) | 7L);
         tasks.removeFirst().run();
         check("7,7".equals(da.join()) && "7,7".equals(db.join()) && tickets.isEmpty(), "ChunkLoads duplicate completes all");
     }
