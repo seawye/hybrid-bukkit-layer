@@ -946,6 +946,7 @@ public final class SelfTest {
         eng2.shutdown(true);
         check(fp.isCancelled() || fp.isCompletedExceptionally(), "ChunkLoads shutdown cancels pending");
         // Duplicate request coalescing shares a single ticket.
+        tasks.clear();
         var eng3 = new ChunkLoads.Engine<>(port, 2, 4);
         tickets.clear();
         loaded.clear();
