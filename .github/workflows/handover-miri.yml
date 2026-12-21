@@ -1,0 +1,36 @@
+name: Handover Prototype Miri Check
+
+on:
+  push:
+    branches: [opt/sprint-4]
+    paths:
+      - ".github/workflows/handover-miri.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  miri-handover:
+    name: Miri UB check (hybrid-world::handover)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout seawye/hybrid (opt/sprint-4)
+        uses: actions/checkout@v4
+        with:
+          repository: seawye/hybrid
+          ref: opt/sprint-4
+
+      - name: Install Rust nightly with Miri
+        run: |
+          rustup toolchain install nightly --profile minimal --component miri
+          rustup default nightly
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run Miri on handover prototype tests
+        env:
+          MIRIFLAGS: "-Zmiri-disable-isolation"
+        run: |
+          cargo +nightly miri test --lib -p hybrid-world handover::tests
