@@ -1,0 +1,200 @@
+name: Linux cgroup v2 Validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Workflow run ID containing hybrid-dist artifact
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  cgroup-v2:
+    name: Validate in Docker cgroup v2 (3.42 GiB, 2 vCPU)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Download hybrid-dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: hybrid-dist
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+          path: dist
+
+      - name: Verify host cgroup v2 and run container test
+        shell: bash
+        run: |
+          set -euo pipefail
+          stat -fc %T /sys/fs/cgroup
+          JAR=$(ls dist/hybrid-*-linux-x86_64.jar | head -n1)
+          mkdir -p work
+          cp "$JAR" work/server.jar
+          printf 'eula=true\n' > work/eula.txt
+          cat > work/server.properties <<'EOF'
+          server-port=25565
+          online-mode=false
+          level-seed=42424242
+          view-distance=8
+          simulation-distance=6
+          EOF
+          cat > work/run_cgroup_test.py <<'EOF'
+          import json, os, re, subprocess, threading, time
+
+          def read_cgroup():
+              info = {}
+              for k, p in [
+                  ("mem_current", "/sys/fs/cgroup/memory.current"),
+                  ("mem_max", "/sys/fs/cgroup/memory.max"),
+                  ("mem_peak", "/sys/fs/cgroup/memory.peak"),
+                  ("mem_events", "/sys/fs/cgroup/memory.events"),
+                  ("cpu_max", "/sys/fs/cgroup/cpu.max"),
+                  ("cpu_stat", "/sys/fs/cgroup/cpu.stat"),
+              ]:
+                  try:
+                      info[k] = open(p).read().strip()
+                  except Exception as e:
+                      info[k] = f"err:{e}"
+              return info
+
+          proc = subprocess.Popen(
+              ["java", "-jar", "server.jar"],
+              stdin=subprocess.PIPE,
+              stdout=subprocess.PIPE,
+              stderr=subprocess.STDOUT,
+              text=True,
+              bufsize=1,
+          )
+          lines = []
+          lock = threading.Lock()
+          def pump():
+              for l in proc.stdout:
+                  l = l.rstrip("\r\n")
+                  with lock:
+                      lines.append(l)
+          t = threading.Thread(target=pump, daemon=True)
+          t.start()
+
+          def mark():
+              with lock:
+                  return len(lines)
+
+          def wait_for(start, pat, timeout=120.0):
+              rx = re.compile(pat)
+              end = time.time() + timeout
+              while time.time() < end:
+                  with lock:
+                      for l in lines[start:]:
+                          if rx.search(l):
+                              return l
+                  time.sleep(0.1)
+              raise TimeoutError(pat)
+
+          def cmd(c, pat=None, timeout=60.0):
+              i = mark()
+              proc.stdin.write(c + "\n")
+              proc.stdin.flush()
+              return wait_for(i, pat, timeout) if pat else None
+
+          out = {"cgroup_start": read_cgroup()}
+          try:
+              t0 = time.time()
+              out["done_line"] = wait_for(0, r"Done \(", 180.0)
+              out["startup_s"] = round(time.time() - t0, 2)
+              out["hardware_lines"] = [l for l in lines if "Hardware:" in l or "memory limit" in l.lower()]
+              time.sleep(2.0)
+
+              # Phase A: Normal pregen 253 chunks under 3.42 GiB / 2 vCPU cgroup v2
+              cmd("hybrid pregen start minecraft:overworld center -4800 -4800 radius 9 chunks shape circle", r"or /hybrid pregen confirm")
+              i2 = mark()
+              tp0 = time.time()
+              cmd("hybrid pregen confirm", r"Pregenerating \d+ chunks")
+              wait_for(i2, r"finished:", 180.0)
+              out["pregen_253_s"] = round(time.time() - tp0, 2)
+              out["cgroup_after_253"] = read_cgroup()
+
+              # Phase B: Pause / Resume / RAM backpressure check (high floor triggers RAM throttle, then lower recovers)
+              cmd("hybrid pregen start minecraft:overworld center 0 0 radius 18 chunks shape circle", r"or /hybrid pregen confirm")
+              cmd("hybrid pregen confirm", r"Pregenerating \d+ chunks")
+              time.sleep(1.5)
+              out["pause"] = cmd("hybrid pregen pause", r"Paused")
+              time.sleep(1.0)
+              out["status_paused"] = cmd("hybrid pregen status", r"paused|Pregeneration")
+              out["resume"] = cmd("hybrid pregen continue", r"Continued")
+              out["cancel"] = cmd("hybrid pregen cancel", r"Cancelling|cancelled")
+              wait_for(0, r"cancelled after", 60.0)
+
+              # Phase C: Save + tick query + clean shutdown
+              out["save"] = cmd("save-all flush", r"Saved the game", 60.0)
+              i_tq = mark()
+              cmd("tick query", r"Percentiles:")
+              time.sleep(0.5)
+              with lock:
+                  out["tick_query"] = [l for l in lines[i_tq:] if "Average" in l or "Percentiles" in l]
+              out["cgroup_end"] = read_cgroup()
+          finally:
+              try:
+                  proc.stdin.write("stop\n")
+                  proc.stdin.flush()
+              except Exception:
+                  pass
+              out["exit_code"] = proc.wait(timeout=45.0)
+              t.join(timeout=5.0)
+
+          open("cgroup_result.json", "w").write(json.dumps(out, indent=2))
+          open("server_full.log", "w").write("\n".join(lines))
+          print(json.dumps({k: out.get(k) for k in ["startup_s", "pregen_253_s", "exit_code", "tick_query", "hardware_lines"]}, indent=2))
+          EOF
+          docker run --rm \
+            --memory=3502m --memory-swap=3502m \
+            --cpus=2.0 \
+            -v "$PWD/work:/srv" -w /srv \
+            -e HYBRID_PREGEN_MAX_IN_FLIGHT=16 \
+            -e HYBRID_PREGEN_MIN_FREE_MIB=256 \
+            eclipse-temurin:25-jre \
+            bash -lc "apt-get update -qq && apt-get install -y -qq python3 >/dev/null && python3 run_cgroup_test.py"
+
+          echo "=== RAM BACKPRESSURE PROBE (floor=3490 MiB in 3502 MiB cgroup) ==="
+          docker run --rm \
+            --memory=3502m --memory-swap=3502m \
+            --cpus=2.0 \
+            -v "$PWD/work:/srv" -w /srv \
+            -e HYBRID_PREGEN_MAX_IN_FLIGHT=16 \
+            -e HYBRID_PREGEN_MIN_FREE_MIB=3490 \
+            eclipse-temurin:25-jre \
+            bash -lc "apt-get update -qq && apt-get install -y -qq python3 >/dev/null && python3 -c \"
+          import subprocess, time, threading, json
+          p = subprocess.Popen(['java','-jar','server.jar'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+          lines = []
+          threading.Thread(target=lambda: [lines.append(l.rstrip()) for l in p.stdout], daemon=True).start()
+          for _ in range(180):
+              if any('Done (' in l for l in lines): break
+              time.sleep(0.5)
+          p.stdin.write('hybrid pregen start minecraft:overworld center 16000 16000 radius 6 chunks shape square\n'); p.stdin.flush()
+          time.sleep(1.0)
+          p.stdin.write('hybrid pregen confirm\n'); p.stdin.flush()
+          time.sleep(2.0)
+          p.stdin.write('hybrid pregen status\n'); p.stdin.flush()
+          time.sleep(1.0)
+          status = [l for l in lines if 'throttled:' in l or 'overworld:' in l]
+          p.stdin.write('hybrid pregen cancel\n'); p.stdin.flush()
+          time.sleep(1.0)
+          p.stdin.write('stop\n'); p.stdin.flush()
+          rc = p.wait(timeout=30)
+          open('ram_throttle_probe.json','w').write(json.dumps({'status_lines': status, 'exit_code': rc}, indent=2))
+          print(json.dumps({'status_lines': status, 'exit_code': rc}, indent=2))
+          \""
+
+      - name: Upload cgroup v2 results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cgroup-v2-results
+          path: |
+            work/cgroup_result.json
+            work/ram_throttle_probe.json
+            work/server_full.log
