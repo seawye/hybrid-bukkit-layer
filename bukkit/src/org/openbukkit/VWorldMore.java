@@ -92,12 +92,28 @@ interface VWorldMore extends VWorldGaps, VWorldPaper, VWorldRound3 {
         int width = Math.addExact(Math.subtractExact(maxX, minX), 1);
         int height = Math.addExact(Math.subtractExact(maxZ, minZ), 1);
         AtomicInteger left = new AtomicInteger(Math.multiplyExact(width, height));
-        java.util.function.Consumer<Chunk> one = chunk -> {
-            if (left.decrementAndGet() == 0) callback.run();
+        java.util.concurrent.atomic.AtomicInteger errors = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.function.BiConsumer<Chunk, Throwable> one = (chunk, err) -> {
+            if (err != null) {
+                errors.incrementAndGet();
+                RepeatedErrors.log(SoulCore.log_level.ERROR, "Batch chunk load failed", err);
+            }
+            if (left.decrementAndGet() == 0) {
+                if (errors.get() > 0) {
+                    Native.log(
+                            SoulCore.log_level.WARN,
+                            "getChunksAtAsync finished with " + errors.get() + " failed chunk(s)");
+                }
+                if (Ctx.mine()) {
+                    callback.run();
+                } else if (Layer.server != null && !Layer.server.stopping) {
+                    Layer.server.scheduler.onMain(callback);
+                }
+            }
         };
         for (int dx = 0; dx < width; dx++) {
             for (int dz = 0; dz < height; dz++) {
-                ChunkLoads.callback(self(), minX + dx, minZ + dz, true, one);
+                ChunkLoads.request(self(), minX + dx, minZ + dz, true).whenComplete(one);
             }
         }
     }

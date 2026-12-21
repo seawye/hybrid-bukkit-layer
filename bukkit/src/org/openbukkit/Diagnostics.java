@@ -54,8 +54,9 @@ final class Diagnostics {
         switch (what) {
             case "bench" -> server().scheduler.runTask(null, () -> report(sender, bench()));
             case "mem" -> report(sender, memory());
+            case "chunks" -> report(sender, ChunkLoads.statusLines());
             case "gc" -> gc(sender, args.length > 1 ? Integer.parseInt(args[1]) : 30);
-            default -> sender.sendMessage("/vjvm bench | mem | gc <seconds>");
+            default -> sender.sendMessage("/vjvm bench | mem | chunks | gc <seconds>");
         }
         return true;
     }
@@ -258,6 +259,7 @@ final class Diagnostics {
         if (gcLine != null) {
             out.add(gcLine);
         }
+        out.add(ChunkLoads.summaryLine());
         try {
             for (String line : Files.readAllLines(Path.of("/proc/self/status"))) {
                 if (line.startsWith("VmRSS") || line.startsWith("VmHWM") || line.startsWith("Threads")) {

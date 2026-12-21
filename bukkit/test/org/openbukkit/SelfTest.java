@@ -442,6 +442,7 @@ public final class SelfTest {
         SelfTestKinds.entityKinds((VWorld) world);
         wardenAnger((VWorld) world);
         gcTelemetry();
+        chunkLoadsEngine();
         offThreadLocation((VWorld) world);
         SelfTestEvents.entityMore((VWorld) world);
         SelfTestEvents.unsupported683((VWorld) world);
@@ -850,5 +851,111 @@ public final class SelfTest {
         check(snap.pausesPerMinute() > 0.0 && "G1 Young".equals(snap.lastGcName()), "GcTelemetry metadata");
         // Threshold 0 never flags slow pauses.
         check(!rec.record(500L, "G1 Old", "System.gc()", 500_000_000L, 100_000_000L, ts, 0L), "GcTelemetry off");
+    }
+
+    /** Async ChunkLoads.Engine: bounds, coalescing, cancel, partial failure, plugin tickets, shutdown, saturation. */
+    static void chunkLoadsEngine() {
+        var loaded = new java.util.HashSet<Long>();
+        var tickets = new java.util.HashSet<Long>();
+        var pluginHeld = new java.util.HashSet<Long>();
+        var refuse = new java.util.HashSet<Long>();
+        var tasks = new java.util.ArrayDeque<Runnable>();
+        var mainThread = Thread.currentThread();
+        var port = new ChunkLoads.Port<String>() {
+            private long k(int x, int z) {
+                return ((long) x << 32) | (z & 0xFFFFFFFFL);
+            }
+
+            @Override
+            public boolean isLoaded(int x, int z) {
+                return loaded.contains(k(x, z));
+            }
+
+            @Override
+            public boolean isGenerated(int x, int z) {
+                return false;
+            }
+
+            @Override
+            public boolean setTicket(int x, int z, boolean add) {
+                long key = k(x, z);
+                if (add && refuse.contains(key)) {
+                    return false;
+                }
+                if (add) tickets.add(key);
+                else tickets.remove(key);
+                return true;
+            }
+
+            @Override
+            public boolean loadSync(int x, int z) {
+                return false;
+            }
+
+            @Override
+            public String chunk(int x, int z) {
+                return x + "," + z;
+            }
+
+            @Override
+            public boolean hasPluginTicket(int x, int z) {
+                return pluginHeld.contains(k(x, z));
+            }
+
+            @Override
+            public void scheduleMain(Runnable task) {
+                tasks.addLast(task);
+            }
+
+            @Override
+            public void logError(String message, Throwable error) {}
+        };
+        var eng = new ChunkLoads.Engine<>(port, 2, 6);
+        var f1 = eng.request(0, 0, true);
+        var f1dup = eng.request(0, 0, true);
+        var f2 = eng.request(1, 0, true);
+        var f3 = eng.request(2, 0, true);
+        var f4 = eng.request(3, 0, true);
+        var fCancelQueued = eng.request(4, 0, true);
+        // 7th waiter exceeds maxWaiting=6 -> rejected cleanly.
+        var fOverflow = eng.request(5, 0, true);
+        check(fOverflow.isCompletedExceptionally(), "ChunkLoads queue saturation rejected");
+        fCancelQueued.cancel(true);
+        // Pump 1: admits only maxInFlight=2 chunks (0,0 and 1,0); 2,0 and 3,0 stay queued.
+        tasks.removeFirst().run();
+        check(tickets.size() == 2 && eng.stats().inFlight() == 2 && eng.stats().queued() == 2, "ChunkLoads bounded in-flight");
+        // Cancel both waiters on (0,0) -> ticket released and (2,0) admitted on next pump.
+        f1.cancel(true);
+        f1dup.cancel(true);
+        tasks.removeFirst().run();
+        check(eng.stats().inFlight() == 2 && !tickets.contains(0L), "ChunkLoads cancel releases ticket");
+        // Finish (1,0) and verify callback thread is mainThread; keep plugin ticket on (2,0); refuse (3,0).
+        var callbackOk = new boolean[1];
+        f2.thenAccept(c -> callbackOk[0] = (Thread.currentThread() == mainThread && "1,0".equals(c)));
+        pluginHeld.add(2L << 32);
+        loaded.add(1L << 32);
+        loaded.add(2L << 32);
+        refuse.add(3L << 32);
+        tasks.removeFirst().run();
+        check(callbackOk[0] && f2.isDone(), "ChunkLoads callback runs on main thread");
+        check(!tickets.contains(1L << 32), "ChunkLoads releases finished load ticket");
+        check(f3.isDone() && !f3.isCompletedExceptionally() && f4.isCompletedExceptionally(), "ChunkLoads partial failure isolated");
+        // Shutdown cancels pending requests cleanly.
+        var eng2 = new ChunkLoads.Engine<>(port, 2, 4);
+        var fp = eng2.request(9, 9, true);
+        eng2.shutdown(true);
+        check(fp.isCancelled() || fp.isCompletedExceptionally(), "ChunkLoads shutdown cancels pending");
+        // Duplicate request coalescing shares a single ticket.
+        var eng3 = new ChunkLoads.Engine<>(port, 2, 4);
+        tickets.clear();
+        loaded.clear();
+        refuse.clear();
+        var da = eng3.request(7, 7, true);
+        var db = eng3.request(7, 7, true);
+        tasks.removeFirst().run();
+        check(tickets.size() == 1 && eng3.stats().inFlight() == 1, "ChunkLoads duplicate coalesced to 1 ticket");
+        loaded.add(7L << 32);
+        tasks.removeFirst().run();
+        check("7,7".equals(da.join()) && "7,7".equals(db.join()) && tickets.isEmpty(), "ChunkLoads duplicate completes all");
     }
 }

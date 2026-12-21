@@ -1169,6 +1169,7 @@ public final class Layer implements JvmPlugin {
         server.scheduler.shutdown();
         NmsMode.unload();
         VFolia.shutdown();
+        ChunkLoads.shutdown(false);
         ((java.util.concurrent.ExecutorService) ChunkLoads.CHUNK_READS).shutdownNow();
         for (VPluginClassLoader loader : VPluginClassLoader.ALL) {
             try {
@@ -1196,6 +1197,7 @@ public final class Layer implements JvmPlugin {
         Native.epoch++;
         try {
             server.stopping = true;
+            ChunkLoads.shutdown(true);
             server.pluginManager.disablePlugins();
             server.virtualStorage.shutdown();
             server.scheduler.cancelTasks(null);
