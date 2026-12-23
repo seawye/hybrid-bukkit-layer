@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import net.kyori.adventure.key.Key;
 import org.bukkit.NamespacedKey;
+import org.bukkit.persistence.ListPersistentDataType;
 import org.bukkit.persistence.PersistentDataAdapterContext;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
@@ -31,10 +32,50 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
         nbt.forEach((k, v) -> {
             NamespacedKey key = NamespacedKey.fromString(k);
             if (key != null) {
-                d.values.put(key, v instanceof Map<?, ?> m ? fromNbt((Map<String, Object>) m) : v);
+                d.values.put(key, fromNbtValue(v));
             }
         });
         return d;
+    }
+
+    /** Decode compounds at every depth, including compounds inside lists. */
+    @SuppressWarnings("unchecked")
+    private static Object fromNbtValue(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            return fromNbt((Map<String, Object>) map);
+        }
+        if (value instanceof List<?> list) {
+            List<Object> out = new ArrayList<>(list.size());
+            list.forEach(v -> out.add(fromNbtValue(v)));
+            return out;
+        }
+        return copyValue(value);
+    }
+
+    /** Mutable API values are snapshots, not live references into the stored tags. */
+    private static Object copyValue(Object value) {
+        return switch (value) {
+            case byte[] a -> a.clone();
+            case int[] a -> a.clone();
+            case long[] a -> a.clone();
+            case VPersistentData d -> d.copy();
+            case PersistentDataContainer d -> {
+                VPersistentData copy = new VPersistentData();
+                d.copyTo(copy, true);
+                yield copy;
+            }
+            case PersistentDataContainer[] a -> {
+                PersistentDataContainer[] out = new PersistentDataContainer[a.length];
+                for (int i = 0; i < a.length; i++) out[i] = (PersistentDataContainer) copyValue(a[i]);
+                yield out;
+            }
+            case List<?> list -> {
+                List<Object> out = new ArrayList<>(list.size());
+                list.forEach(v -> out.add(copyValue(v)));
+                yield out;
+            }
+            default -> value;
+        };
     }
 
     @Override
@@ -96,7 +137,11 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
 
     @Override
     public <P, C> void set(NamespacedKey key, PersistentDataType<P, C> type, C value) {
-        values.put(key, primitiveOf(key, type, value, this));
+        Object primitive = primitiveOf(key, type, value, this);
+        // The deprecated container array and LIST.dataContainers() are the same NBT list.
+        values.put(
+                key,
+                copyValue(primitive instanceof PersistentDataContainer[] a ? java.util.Arrays.asList(a) : primitive));
     }
 
     /** As Paper: the arguments checked (IllegalArgumentException), the value as its primitive type. */
@@ -121,6 +166,7 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
 
     @Override
     public void remove(NamespacedKey key) {
+        VEntityKinds.notNull(key, "The NamespacedKey key");
         values.remove(key);
     }
 
@@ -148,7 +194,7 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
     public <P, C> boolean has(NamespacedKey key, PersistentDataType<P, C> type) {
         check(key, type);
         Object v = values.get(key);
-        return v != null && primitive(v, type.getPrimitiveType()) != null;
+        return v != null && matches(v, type);
     }
 
     @Override
@@ -164,7 +210,7 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
         if (v == null) {
             return null;
         }
-        P p = primitive(v, type.getPrimitiveType());
+        P p = primitive(v, type);
         if (p == null) {
             throw new IllegalArgumentException("The value of " + key + " is not a "
                     + type.getPrimitiveType().getSimpleName());
@@ -172,25 +218,42 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
         return type.fromPrimitive(p, this);
     }
 
-    /** A stored value as the primitive type, converting NBT number forms; null when it does not fit. */
+    /** Type probes need no detached copies of arrays, lists or nested containers. */
+    private static boolean matches(Object value, PersistentDataType<?, ?> type) {
+        if (type.getPrimitiveType() == List.class) {
+            return type instanceof ListPersistentDataType<?, ?> listType
+                    && value instanceof List<?> list
+                    && list.stream().allMatch(v -> matches(v, listType.elementType()));
+        }
+        return primitive(value, type.getPrimitiveType()) != null;
+    }
+
+    /** A typed list must also match its element's NBT type; an empty list matches every element type. */
+    @SuppressWarnings("unchecked")
+    private static <P> P primitive(Object value, PersistentDataType<P, ?> type) {
+        if (type.getPrimitiveType() == List.class) {
+            if (!(type instanceof ListPersistentDataType<?, ?> listType) || !(value instanceof List<?> list)) {
+                return null;
+            }
+            List<Object> out = new ArrayList<>(list.size());
+            for (Object entry : list) {
+                Object primitive = primitive(entry, listType.elementType());
+                if (primitive == null) return null;
+                out.add(primitive);
+            }
+            return (P) out;
+        }
+        P primitive = primitive(value, type.getPrimitiveType());
+        return primitive == null ? null : (P) copyValue(primitive);
+    }
+
+    /** A stored value as its exact NBT primitive type; never narrow or widen numeric tags. */
     @SuppressWarnings("unchecked")
     private static <P> P primitive(Object v, Class<P> type) {
         if (type.isInstance(v)) {
             return (P) v;
         }
-        if (v instanceof Number n) {
-            Object c = switch (type.getName()) {
-                case "java.lang.Byte" -> n.byteValue();
-                case "java.lang.Short" -> n.shortValue();
-                case "java.lang.Integer" -> n.intValue();
-                case "java.lang.Long" -> n.longValue();
-                case "java.lang.Float" -> n.floatValue();
-                case "java.lang.Double" -> n.doubleValue();
-                case "java.lang.Boolean" -> n.intValue() != 0;
-                default -> null;
-            };
-            return (P) c;
-        }
+        // Earlier layer SNBT could contain true/false; its NBT representation is a byte.
         if (v instanceof Boolean b && type == Byte.class) {
             return (P) (Byte) (byte) (b ? 1 : 0);
         }
@@ -212,7 +275,7 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
         if (key == null || type == null) {
             throw new IllegalArgumentException("The " + (key == null ? "key" : "type") + " cannot be null");
         }
-        C v = has(key, type) ? get(key, type) : null;
+        C v = get(key, type);
         return v != null ? v : defaultValue;
     }
 
@@ -267,7 +330,7 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
         }
         values.forEach((k, v) -> {
             if (replace || !o.values.containsKey(k)) {
-                o.values.put(k, v);
+                o.values.put(k, copyValue(v));
             }
         });
     }
@@ -291,17 +354,51 @@ public final class VPersistentData extends org.bukkit.craftbukkit.persistence.Di
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof VPersistentData d && Snbt.write(toNbt()).equals(Snbt.write(d.toNbt()));
+        return o instanceof VPersistentData d && equalNbt(toNbt(), d.toNbt());
     }
 
     @Override
     public int hashCode() {
-        return Snbt.write(toNbt()).hashCode();
+        return hashNbt(toNbt());
+    }
+
+    /** Compound order is not part of NBT equality; array contents and numeric tag types are. */
+    private static boolean equalNbt(Object a, Object b) {
+        if (a instanceof Map<?, ?> left && b instanceof Map<?, ?> right) {
+            return left.keySet().equals(right.keySet())
+                    && left.entrySet().stream().allMatch(e -> equalNbt(e.getValue(), right.get(e.getKey())));
+        }
+        if (a instanceof List<?> left && b instanceof List<?> right) {
+            if (left.size() != right.size()) return false;
+            for (int i = 0; i < left.size(); i++) {
+                if (!equalNbt(left.get(i), right.get(i))) return false;
+            }
+            return true;
+        }
+        return java.util.Objects.deepEquals(a, b);
+    }
+
+    private static int hashNbt(Object value) {
+        return switch (value) {
+            case Map<?, ?> map ->
+                map.entrySet().stream()
+                        .mapToInt(e -> e.getKey().hashCode() ^ hashNbt(e.getValue()))
+                        .sum();
+            case List<?> list -> {
+                int hash = 1;
+                for (Object entry : list) hash = 31 * hash + hashNbt(entry);
+                yield hash;
+            }
+            case byte[] a -> java.util.Arrays.hashCode(a);
+            case int[] a -> java.util.Arrays.hashCode(a);
+            case long[] a -> java.util.Arrays.hashCode(a);
+            default -> value.hashCode();
+        };
     }
 
     VPersistentData copy() {
         VPersistentData d = new VPersistentData();
-        d.values.putAll(values);
+        values.forEach((k, v) -> d.values.put(k, copyValue(v)));
         return d;
     }
 }

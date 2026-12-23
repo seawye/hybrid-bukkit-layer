@@ -384,8 +384,9 @@ final class TapChannel extends AbstractChannel {
             if (serverbound) {
                 queued = false;
             }
-            ByteBuf buf = Unpooled.buffer(body.length).writeBytes(body);
-            fed = buf;
+            // Object handlers receive the decoded packet, not a second copy of its wire body.
+            ByteBuf buf = packet == null ? Unpooled.buffer(body.length).writeBytes(body) : null;
+            fed = packet != null ? packet : buf;
             fedServerbound = serverbound;
             objects = serverbound && packets;
             fedPacket = packet;
@@ -397,8 +398,6 @@ final class TapChannel extends AbstractChannel {
                 if (serverbound) {
                     start.fireChannelRead(buf);
                 } else if (packet != null) {
-                    buf.release();
-                    fed = packet;
                     // From the tail, as Connection.send writes on Paper: through the channel the
                     // connection holds, which a plugin may have wrapped (ProtocolLib's proxy calls
                     // its outbound packet listeners there, then writes to this channel).
@@ -499,6 +498,8 @@ final class TapChannel extends AbstractChannel {
             return null;
         } catch (RuntimeException e) {
             why = e.toString();
+        } finally {
+            buf.release();
         }
         if (state == Taps.LOGIN && clientProtocol != -1 && clientProtocol != SharedConstants.getProtocolVersion()) {
             // A client of an older version that Hybrid translates logs in in its own form:

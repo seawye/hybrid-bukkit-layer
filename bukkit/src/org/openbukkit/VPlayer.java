@@ -896,7 +896,8 @@ public abstract class VPlayer extends VPlayerDisplay
             return Bukkit.getDefaultGameMode();
         }
         Native.scratch();
-        int mode = info().get(JAVA_INT, SoulPlayers.PlayerInfo.game_mode);
+        Integer current = ownerGameMode();
+        int mode = current != null ? current : info().get(JAVA_INT, SoulPlayers.PlayerInfo.game_mode);
         return switch (mode) {
             case 1 -> GameMode.CREATIVE;
             case 2 -> GameMode.ADVENTURE;
@@ -904,6 +905,29 @@ public abstract class VPlayer extends VPlayerDisplay
             case 0 -> GameMode.SURVIVAL;
             default -> throw new IllegalStateException("Unknown player game mode " + mode);
         };
+    }
+
+    /** Only entities.get sees a write queued in this event. The online roster is still the
+     * source for async readers and callbacks without access to this player's world. */
+    Integer ownerGameMode() {
+        if (ended()) {
+            Double last = finalProp(SoulEntities.prop.PLAYER_GAME_MODE);
+            return last == null ? null : last.intValue();
+        }
+        if (!Ctx.mine() || !isValid()) return null;
+        int[] status = new int[1];
+        double mode = Api.prop(uuid, SoulEntities.prop.PLAYER_GAME_MODE, status);
+        switch (status[0]) {
+            case SoulCore.status.WRONG_OWNER,
+                    SoulCore.status.WRONG_PHASE,
+                    SoulCore.status.NOT_FOUND,
+                    SoulCore.status.NOT_LOADED,
+                    SoulCore.status.UNSUPPORTED -> {
+                return null;
+            }
+            default -> Ctx.check(status[0], "Player.getGameMode");
+        }
+        return (int) mode;
     }
 
     @Override
@@ -1042,6 +1066,12 @@ public abstract class VPlayer extends VPlayerDisplay
     @Override
     public int getTotalExperience() {
         return (int) get(SoulEntities.prop.PLAYER_XP_TOTAL);
+    }
+
+    void sendRotation(ClientPackets.Buf fields) {
+        if (!ClientPackets.send(uuid, ClientPackets.of("minecraft:player_rotation", fields))) {
+            throw new IllegalStateException("Player rotation was refused");
+        }
     }
 
     // ----- Teleports

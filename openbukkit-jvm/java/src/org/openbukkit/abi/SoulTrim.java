@@ -7,14 +7,14 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface hybrid.trim 1.0: its constants, records and functions. */
+/** Interface hybrid.trim 1.1: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulTrim {
     private SoulTrim() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 0;
+    public static final int VERSION_MINOR = 1;
 
     /** Constants trim_keep. */
     public static final class trim_keep {
@@ -42,6 +42,7 @@ public final class SoulTrim {
         private trim_format() {}
         public static final int ANVIL = 0;
         public static final int HYBRID = 1;
+        public static final int SOULSHALE = 1;
     }
 
     /** Record TrimWorld: layout, size and field offsets. */
@@ -167,7 +168,7 @@ public final class SoulTrim {
     /** The interface's name, major and minor version. */
     public static final String NAME = "hybrid.trim";
     public static final int MAJOR = 1;
-    public static final int MINOR = 0;
+    public static final int MINOR = 1;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);

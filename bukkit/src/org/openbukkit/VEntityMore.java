@@ -494,23 +494,12 @@ public interface VEntityMore extends Entity, VEntityBody.KEntity {
         p.setProp(SoulEntities.prop.PITCH, Location.normalizePitch(r[1]), "Player.lookAt");
     }
 
-    /**
-     * A teleport with Paper's flags: an entity carrying passengers moves only when they stay
-     * ({@code RETAIN_PASSENGERS}); a rider leaves its vehicle unless {@code RETAIN_VEHICLE}.
-     */
+    /** Paper 26.4 retains passengers by default. Do not dismount before a cancellable teleport. */
     @Override
     default boolean teleport(
             Location location,
             org.bukkit.event.player.PlayerTeleportEvent.TeleportCause cause,
             io.papermc.paper.entity.TeleportFlag... flags) {
-        Set<io.papermc.paper.entity.TeleportFlag> set = Set.of(flags);
-        if (!set.contains(io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_PASSENGERS)
-                && !getPassengers().isEmpty()) {
-            return false;
-        }
-        if (!set.contains(io.papermc.paper.entity.TeleportFlag.EntityState.RETAIN_VEHICLE) && isInsideVehicle()) {
-            leaveVehicle();
-        }
         return teleport(location, cause);
     }
 

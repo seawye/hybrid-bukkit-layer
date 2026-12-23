@@ -63,6 +63,8 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public org.bukkit.entity.Pose getPose() {
+        var draft = VWorldGaps.Unspawned.state(this);
+        if (draft != null) return draft.pose == null ? org.bukkit.entity.Pose.STANDING : draft.pose;
         int pose = (int) prop(SoulEntities.prop.POSE, -1);
         org.bukkit.entity.Pose[] poses = org.bukkit.entity.Pose.values();
         if (pose >= 0 && pose < poses.length) {
@@ -310,15 +312,36 @@ public abstract class VEntityCommon extends VEntityBase {
     @Override
     public void setPose(org.bukkit.entity.Pose pose, boolean fixed) {
         VEntityKinds.notNull(pose, "Pose");
-        ApiEvents.pose(this, getPose(), pose);
-        if (removedData != null) {
-            // as Paper's removed entity: the pose reads back what was set
-            keep(SoulEntities.prop.POSE, pose.ordinal());
+        var draft = VWorldGaps.Unspawned.state(this);
+        if (draft != null) {
+            draft.fixedPose = false;
+            ApiEvents.pose(this, getPose(), pose);
+            draft.pose = pose;
+            draft.fixedPose = fixed;
+            return;
         }
+        if (removedData != null) {
+            keep(VEntityTraits.POSE_FIXED, 0);
+            ApiEvents.pose(this, getPose(), pose);
+            keep(SoulEntities.prop.POSE, pose.ordinal());
+            keep(VEntityTraits.POSE_FIXED, fixed ? 1 : 0);
+            return;
+        }
+        // Paper clears the old lock before dispatching EntityPoseChangeEvent.
+        if (hasFixedPose()) VEntityTraits.set(this, VEntityTraits.POSE_FIXED, false, "Entity.setPose");
+        ApiEvents.pose(this, getPose(), pose);
+        applyPose(pose, fixed);
+    }
+
+    /** The ABI permits a pose write on any entity while locked. Do not leak that temporary lock. */
+    final void applyPose(org.bukkit.entity.Pose pose, boolean fixed) {
         VEntityTraits.set(this, VEntityTraits.POSE_FIXED, true, "Entity.setPose");
-        setProp(SoulEntities.prop.POSE, pose.ordinal(), "Entity.setPose");
-        if (!fixed) {
-            VEntityTraits.set(this, VEntityTraits.POSE_FIXED, false, "Entity.setPose");
+        boolean keepFixed = false;
+        try {
+            setProp(SoulEntities.prop.POSE, pose.ordinal(), "Entity.setPose");
+            keepFixed = fixed;
+        } finally {
+            if (!keepFixed) VEntityTraits.set(this, VEntityTraits.POSE_FIXED, false, "Entity.setPose");
         }
     }
 
@@ -373,6 +396,7 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public void setVelocity(org.bukkit.util.Vector velocity) {
+        if (velocity == null) throw new IllegalArgumentException("velocity");
         velocity.checkFinite();
         double x = velocity.getX();
         double y = velocity.getY();
@@ -396,25 +420,23 @@ public abstract class VEntityCommon extends VEntityBase {
 
     @Override
     public boolean teleport(Location location, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause cause) {
-        if (location == null) {
-            throw new IllegalArgumentException("location cannot be null");
-        }
-        Location to = location.clone();
-        if (to.getWorld() == null) {
-            to.setWorld(getWorld());
-        }
-        // as Paper: a vehicle with passengers stays (before any event)
-        if (!getPassengers().isEmpty()) {
-            return false;
-        }
-        // Paper's EntityTeleportEvent of a plugin's teleport.
-        to = ApiEvents.teleport(this, to);
-        if (to == null) {
-            return false;
-        }
-        if (to.getWorld() == null) {
-            to.setWorld(getWorld());
-        }
+        checkDestination(location);
+        if (!isValid()) return false;
+        // The 26.4 host moves the passenger stack and dismounts a rider only on commit.
+        Location to = ApiEvents.teleport(this, location.clone());
+        if (to == null) return false;
+        checkDestination(to);
+        return moveToHost(to);
+    }
+
+    private static void checkDestination(Location location) {
+        if (location == null) throw new IllegalArgumentException("location cannot be null");
+        if (location.getWorld() == null) throw new IllegalArgumentException("Target world cannot be null");
+        location.checkFinite();
+    }
+
+    boolean moveToHost(Location to) {
+        if (!(to.getWorld() instanceof VWorld target) || Layer.server.world(target.id) != target) return false;
         var s = Native.scratch();
         MemorySegment loc = EntityApi.location(s, to, worldId());
         return SoulEntities.teleport(Ctx.current(), s.uuid(uuid), loc) == SoulCore.status.OK;
@@ -431,13 +453,10 @@ public abstract class VEntityCommon extends VEntityBase {
             Location location,
             org.bukkit.event.player.PlayerTeleportEvent.TeleportCause cause,
             io.papermc.paper.entity.TeleportFlag... flags) {
-        if (location == null || this instanceof VPlayer && location.getWorld() == null) {
-            throw new IllegalArgumentException("location" + (location == null ? "" : ".world") + " cannot be null");
-        }
+        checkDestination(location);
+        Location to = location.clone();
+        var options = flags.clone();
         if (this instanceof VPlayer player) {
-            Location to = location.clone();
-            to.checkFinite();
-            var options = flags.clone();
             if (!player.isValid() || !(to.getWorld() instanceof VWorld target)) {
                 return java.util.concurrent.CompletableFuture.completedFuture(false);
             }
@@ -459,7 +478,7 @@ public abstract class VEntityCommon extends VEntityBase {
         var future = new java.util.concurrent.CompletableFuture<Boolean>();
         Layer.server.scheduler.onMain(() -> {
             try {
-                future.complete(teleport(location, cause));
+                future.complete(teleport(to, cause, options));
             } catch (RuntimeException e) {
                 future.completeExceptionally(e);
             }
@@ -472,50 +491,52 @@ public abstract class VEntityCommon extends VEntityBase {
         return teleport(destination.getLocation(), cause);
     }
 
-    /** Turns the entity: a player with a teleport to where it is (no event), other entities in place. */
+    /** Paper's forceSetRotation changes neither position nor motion, including for a rider. */
     @Override
     public void setRotation(float yaw, float pitch) {
-        if (!Float.isFinite(yaw) || !Float.isFinite(pitch)) {
-            throw new IllegalArgumentException(Float.isFinite(yaw) ? "pitch not finite" : "yaw not finite");
-        }
-        if (VWorldGaps.Unspawned.isUnspawned(this)) {
-            lastYaw = Location.normalizeYaw(yaw);
-            lastPitch = Location.normalizePitch(pitch);
-            VEntityKinds.merge(this, java.util.Map.of("Rotation", List.of(lastYaw, lastPitch)));
+        rotate(yaw, false, pitch, false);
+    }
+
+    @Override
+    public void setRotation(io.papermc.paper.math.Angle yaw, io.papermc.paper.math.Angle pitch) {
+        rotate(yaw.degrees(), yaw.relative(), pitch.degrees(), pitch.relative());
+    }
+
+    private void rotate(float yaw, boolean relativeYaw, float pitch, boolean relativePitch) {
+        if (this instanceof VPlayer player && !player.isOnline()) return;
+        if (!Float.isFinite(pitch)) throw new IllegalArgumentException("pitch not finite");
+        if (!Float.isFinite(yaw)) throw new IllegalArgumentException("yaw not finite");
+        if (Ctx.asyncTask()) {
+            onOwner(() -> {
+                rotate(yaw, relativeYaw, pitch, relativePitch);
+                return null;
+            });
             return;
         }
-        Location at = getLocation();
-        at.setYaw(yaw);
-        at.setPitch(pitch);
-        if (this instanceof VPlayer player) {
-            // Paper turns the player without a teleport event.
-            if (!player.teleport(at, org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.PLUGIN, false)) {
-                throw new IllegalStateException("Player rotation was refused");
-            }
-            return;
-        }
-        // Turned in place, also with passengers or in a vehicle; a living entity's head with it,
-        // an armor stand's body too (Vanilla's armor stand keeps its body at its yaw).
-        float y = Location.normalizeYaw(yaw);
-        if (removedData != null) {
-            // as Paper's removed entity: it turns, the location reads answer the new rotation
+        // Normalize deltas before adding the current rotation; send deltas, not the sum, to the client.
+        float dy = Location.normalizeYaw(yaw);
+        float dp = Location.normalizePitch(pitch);
+        Location at = relativeYaw || relativePitch ? getLocation() : null;
+        float y = dy + (relativeYaw ? at.getYaw() : 0);
+        float p = Location.normalizePitch(dp + (relativePitch ? at.getPitch() : 0));
+        if (VWorldGaps.Unspawned.isUnspawned(this) || removedData != null) {
             lastYaw = y;
-            lastPitch = Location.normalizePitch(pitch);
+            lastPitch = p;
+            if (removedData == null) VEntityKinds.merge(this, java.util.Map.of("Rotation", List.of(y, p)));
             return;
         }
         setProp(SoulEntities.prop.YAW, y, "Entity.setRotation");
-        setProp(SoulEntities.prop.PITCH, Location.normalizePitch(pitch), "Entity.setRotation");
-        if (this instanceof org.bukkit.entity.LivingEntity) {
+        setProp(SoulEntities.prop.PITCH, p, "Entity.setRotation");
+        if (this instanceof VPlayer player) {
+            // The host updates the player's head as part of YAW, as for Player.lookAt.
+            player.sendRotation(
+                    new ClientPackets.Buf().f32(dy).bool(relativeYaw).f32(dp).bool(relativePitch));
+        } else if (this instanceof org.bukkit.entity.LivingEntity) {
             setProp(SoulEntities.prop.HEAD_YAW, y, "Entity.setRotation");
         }
         if (this instanceof org.bukkit.entity.ArmorStand) {
             setProp(SoulEntities.prop.BODY_YAW, y, "Entity.setRotation");
         }
-    }
-
-    @Override
-    public void setRotation(io.papermc.paper.math.Angle yaw, io.papermc.paper.math.Angle pitch) {
-        setRotation(yaw.degrees(), pitch.degrees());
     }
 
     @Override
@@ -572,7 +593,8 @@ public abstract class VEntityCommon extends VEntityBase {
             this instanceof org.bukkit.entity.LivingEntity ? prop(SoulEntities.prop.NO_DAMAGE_TICKS, 0) : 0.0,
             prop(SoulEntities.prop.WIDTH, 0),
             prop(SoulEntities.prop.HEIGHT, 0),
-            prop(SoulEntities.prop.POSE, -1)
+            prop(SoulEntities.prop.POSE, -1),
+            hasFixedPose()
         };
     }
 
@@ -592,6 +614,7 @@ public abstract class VEntityCommon extends VEntityBase {
         // and its size (its eyes, its box)
         keep(SoulEntities.prop.WIDTH, (Double) data[3]);
         keep(SoulEntities.prop.HEIGHT, (Double) data[4]);
+        keep(VEntityTraits.POSE_FIXED, (Boolean) data[6] ? 1 : 0);
         if ((Double) data[5] >= 0) {
             // and its pose (a dead one's DYING)
             keep(SoulEntities.prop.POSE, (Double) data[5]);

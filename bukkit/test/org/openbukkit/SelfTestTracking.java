@@ -133,6 +133,13 @@ final class SelfTestTracking {
         VMenuViews.REGISTRY_IDS.put("minecraft:entity_type", List.of("minecraft:allay", "minecraft:pig"));
         try {
             UUID pig = UUID.randomUUID();
+            byte[] complete = spawn(7, pig, 1);
+            for (int length = 0; length < complete.length; length++) {
+                byte[] prefix = java.util.Arrays.copyOf(complete, length);
+                onNetworkThread(() ->
+                        check(ServerPackets.track(player, world, prefix) == null, "truncated spawn is unchanged"));
+                check(seen.isEmpty() && read.isEmpty(), "truncated spawn has no event or entity reads: " + length);
+            }
             onNetworkThread(() -> check(ServerPackets.track(player, world, spawn(7, pig, 1)) == null, "spawn sent"));
             check(seen.size() == 1 && seen.getFirst() instanceof PlayerTrackEntityEvent, "the spawn fires the event");
             Entity entity = ((PlayerTrackEntityEvent) seen.getFirst()).getEntity();
@@ -162,8 +169,10 @@ final class SelfTestTracking {
             UUID hologram = UUID.randomUUID();
             byte[] fake = spawn(8, hologram, 1);
             ServerPackets.pluginSends(player.getUniqueId(), fake, 0);
+            onNetworkThread(() -> ServerPackets.track(player, world, java.util.Arrays.copyOf(fake, fake.length - 1)));
+            check(seen.size() == 2, "a truncated plugin spawn fires no event");
             onNetworkThread(() -> ServerPackets.track(player, world, fake));
-            check(seen.size() == 2, "a spawn a plugin sent fires no PlayerTrackEntityEvent");
+            check(seen.size() == 2, "a truncated spawn does not consume the plugin's marker");
             onNetworkThread(() -> ServerPackets.track(player, world, fake));
             check(seen.size() == 3, "only the plugin's spawn is skipped, once");
         } finally {

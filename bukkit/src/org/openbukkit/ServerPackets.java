@@ -387,6 +387,28 @@ public final class ServerPackets {
             return null;
         }
         int type = r.varInt();
+        // Validate the whole spawn before consuming a plugin marker, firing an event or
+        // recording an entity. Player mirrors need the same checks as packet-only entities.
+        if (r.remaining() < 24) {
+            return null;
+        }
+        double x = Double.longBitsToDouble(r.u64());
+        double y = Double.longBitsToDouble(r.u64());
+        double z = Double.longBitsToDouble(r.u64());
+        if (!r.canReadLpVec3()) {
+            return null;
+        }
+        r.lpVec3();
+        if (r.remaining() < 3) {
+            return null;
+        }
+        float pitch = (byte) r.u8() * 360 / 256.0F;
+        float yaw = (byte) r.u8() * 360 / 256.0F;
+        r.u8(); // head yaw
+        if (!r.canReadVarInt()) {
+            return null;
+        }
+        r.varInt(); // entity data
         if (pluginSpawn(player.getUniqueId(), id)) {
             return null;
         }
@@ -400,21 +422,6 @@ public final class ServerPackets {
         }
         if (Events.listens(io.papermc.paper.event.player.PlayerTrackEntityEvent.class)) {
             if (entity instanceof VEntityBase v && Ctx.mine()) {
-                if (r.remaining() < 24) {
-                    return null;
-                }
-                double x = Double.longBitsToDouble(r.u64());
-                double y = Double.longBitsToDouble(r.u64());
-                double z = Double.longBitsToDouble(r.u64());
-                if (!r.canReadLpVec3()) {
-                    return null;
-                }
-                r.lpVec3();
-                if (r.remaining() < 2) {
-                    return null;
-                }
-                float pitch = (byte) r.u8() * 360 / 256.0F;
-                float yaw = (byte) r.u8() * 360 / 256.0F;
                 v.spawnSent(networkId, world, x, y, z, yaw, pitch);
             }
             if (!new io.papermc.paper.event.player.PlayerTrackEntityEvent(player, entity).callEvent()) {
@@ -971,12 +978,14 @@ public final class ServerPackets {
                 c = Component.text(String.valueOf(tag));
             }
         }
-        return io.papermc.paper.command.brigadier.MessageComponentSerializer.message().serialize(c);
+        return io.papermc.paper.command.brigadier.MessageComponentSerializer.message()
+                .serialize(c);
     }
 
     private static Component tooltipComponent(com.mojang.brigadier.Message tip) {
         try {
-            return io.papermc.paper.command.brigadier.MessageComponentSerializer.message().deserialize(tip);
+            return io.papermc.paper.command.brigadier.MessageComponentSerializer.message()
+                    .deserialize(tip);
         } catch (RuntimeException e) {
             return Component.text(tip.getString());
         }

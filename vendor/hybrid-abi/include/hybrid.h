@@ -15348,7 +15348,7 @@ struct SoulStructures {
 /* Tier: extension. */
 #define SOUL_TRIM_NAME "hybrid.trim"
 #define SOUL_TRIM_MAJOR 1
-#define SOUL_TRIM_MINOR 0
+#define SOUL_TRIM_MINOR 1
 struct SoulTrim {
     uint32_t size;
     uint16_t major;
@@ -17841,6 +17841,7 @@ struct SoulServices {
  */
 #define SOUL_TRIM_FORMAT_ANVIL 0u
 #define SOUL_TRIM_FORMAT_HYBRID 1u
+#define SOUL_TRIM_FORMAT_SOULSHALE 1u
 
 /**
  * The order of providers of a contract, as Bukkit's `ServicePriority`: the highest

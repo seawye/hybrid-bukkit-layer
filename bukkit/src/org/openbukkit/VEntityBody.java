@@ -213,6 +213,9 @@ final class VEntityBody {
 
         @Override
         default boolean hasFixedPose() {
+            var draft = VWorldGaps.Unspawned.state(this);
+            if (draft != null) return draft.fixedPose;
+            if (this instanceof VEntity e && e.removedData != null) return e.kept(VEntityTraits.POSE_FIXED, 0) != 0;
             return VEntityTraits.flag(this, VEntityTraits.POSE_FIXED, "Entity.hasFixedPose");
         }
 

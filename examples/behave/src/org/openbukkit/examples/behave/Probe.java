@@ -426,11 +426,21 @@ final class Probe {
             read(path, "Player.getHealth", p::getHealth);
             read(path, "Player.getFoodLevel", p::getFoodLevel);
             write(path, "Player.setFoodLevel(same)", () -> p.setFoodLevel(p.getFoodLevel()));
+            // FallenArac possession: a borrowed interaction context must not run /spectate.
+            read(path, "Player.getSpectatorTarget", p::getSpectatorTarget);
+            write(path, "Player.setSpectatorTarget(same)", () -> {
+                if (p.getGameMode() == org.bukkit.GameMode.SPECTATOR) {
+                    p.setSpectatorTarget(p.getSpectatorTarget());
+                }
+            });
             inventory(path, "PlayerInventory", p.getInventory(), true);
             return;
         }
         write(path, "Entity.setVelocity(same)", () -> en.setVelocity(en.getVelocity()));
         if (en instanceof LivingEntity le) {
+            // In particular EntityDamageEvent, while the engine lends the mob's data out.
+            read(path, "LivingEntity.isCollidable", le::isCollidable);
+            write(path, "LivingEntity.setCollidable(same)", () -> le.setCollidable(le.isCollidable()));
             read(path, "LivingEntity.getHealth", le::getHealth);
             read(path, "LivingEntity.getEyeLocation", le::getEyeLocation);
             write(path, "LivingEntity.setHealth(same)", () -> {

@@ -119,6 +119,8 @@ interface VWorldGaps extends World {
         static final class State {
             final VPersistentData data;
             final Map<String, Object> nbt;
+            volatile org.bukkit.entity.Pose pose;
+            volatile boolean fixedPose;
             volatile boolean removed;
             volatile boolean busy;
             /** The server's status of the last insertion it refused (0 for none). */
@@ -351,6 +353,7 @@ interface VWorldGaps extends World {
                 VEntity v = (VEntity) e;
                 v.world = destination;
                 v.draft = null;
+                if (state.pose != null) v.applyPose(state.pose, state.fixedPose);
                 state.afterSpawn.forEach((p, value) -> v.setProp(p, value, "Entity property " + p));
                 return e;
             } finally {

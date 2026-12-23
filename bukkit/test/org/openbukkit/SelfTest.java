@@ -389,6 +389,7 @@ public final class SelfTest {
         check(block.getRelative(org.bukkit.block.BlockFace.UP).getY() == 3, "block relative");
         Player player = VPlayer.create((VWorld) world, UUID.randomUUID(), "Alex");
         check(player.getName().equals("Alex"), "player name");
+        SelfTestMovement.run((VWorld) world);
         // OldCombatMechanics reads the food rates and writes them back unchanged.
         player.setSaturatedRegenRate(player.getSaturatedRegenRate());
         check(
@@ -462,6 +463,8 @@ public final class SelfTest {
         SelfTest1030.run();
         SelfTest1134.run((VWorld) world);
         SelfTestEnableOnce.run();
+        SelfTestPersistenceCompat.run();
+        SelfTestInventoryCompat.run();
         SelfTestKinds.worldParts();
         SelfTestKinds.worldServerAccess(world);
         legacyMaterials(args.length > 1 ? args[1] : null);
@@ -923,7 +926,11 @@ public final class SelfTest {
         fCancelQueued.cancel(true);
         // Pump 1: admits only maxInFlight=2 chunks (0,0 and 1,0); 2,0 and 3,0 stay queued.
         tasks.removeFirst().run();
-        check(tickets.size() == 2 && eng.stats().inFlight() == 2 && eng.stats().queued() == 2, "ChunkLoads bounded in-flight");
+        check(
+                tickets.size() == 2
+                        && eng.stats().inFlight() == 2
+                        && eng.stats().queued() == 2,
+                "ChunkLoads bounded in-flight");
         // Cancel both waiters on (0,0) -> ticket released and (2,0) admitted on next pump.
         f1.cancel(true);
         f1dup.cancel(true);
@@ -939,7 +946,9 @@ public final class SelfTest {
         tasks.removeFirst().run();
         check(callbackOk[0] && f2.isDone(), "ChunkLoads callback runs on main thread");
         check(!tickets.contains(1L << 32), "ChunkLoads releases finished load ticket");
-        check(f3.isDone() && !f3.isCompletedExceptionally() && f4.isCompletedExceptionally(), "ChunkLoads partial failure isolated");
+        check(
+                f3.isDone() && !f3.isCompletedExceptionally() && f4.isCompletedExceptionally(),
+                "ChunkLoads partial failure isolated");
         // Shutdown cancels pending requests cleanly.
         var eng2 = new ChunkLoads.Engine<>(port, 2, 4);
         var fp = eng2.request(9, 9, true);
@@ -957,6 +966,8 @@ public final class SelfTest {
         check(tickets.size() == 1 && eng3.stats().inFlight() == 1, "ChunkLoads duplicate coalesced to 1 ticket");
         loaded.add((7L << 32) | 7L);
         tasks.removeFirst().run();
-        check("7,7".equals(da.join()) && "7,7".equals(db.join()) && tickets.isEmpty(), "ChunkLoads duplicate completes all");
+        check(
+                "7,7".equals(da.join()) && "7,7".equals(db.join()) && tickets.isEmpty(),
+                "ChunkLoads duplicate completes all");
     }
 }

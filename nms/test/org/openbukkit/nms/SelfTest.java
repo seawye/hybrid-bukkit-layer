@@ -920,11 +920,24 @@ public final class SelfTest {
         Taps.Around a = (after, body) -> around.add(body);
         byte[] hello = Nms.encode(
                 new net.minecraft.network.protocol.game.ClientboundSystemChatPacket(Component.literal("hello"), false));
+        byte[] original = hello.clone();
+        byte[] truncated = java.util.Arrays.copyOf(hello, hello.length - 1);
+        seen.clear();
+        check(
+                Taps.packet(Taps.CLIENTBOUND, Taps.PLAY, 20, tester, null, truncated, a) == null
+                        && !seen.contains("out ClientboundSystemChatPacket"),
+                "a failed clientbound decode preserves the byte pipeline");
         check(
                 Taps.packet(Taps.CLIENTBOUND, Taps.PLAY, 20, tester, null, hello, a) == null
                         && seen.contains("out ClientboundSystemChatPacket")
-                        && seen.contains("after ClientboundSystemChatPacket"),
-                "handlers above the encoder see a clientbound packet object " + seen);
+                        && seen.contains("after ClientboundSystemChatPacket")
+                        && java.util.Arrays.equals(hello, original),
+                "after a failed decode, object handlers see the next packet without changing its input " + seen);
+        byte[] large = Nms.encode(new net.minecraft.network.protocol.game.ClientboundSystemChatPacket(
+                Component.literal("x".repeat(32768)), false));
+        check(
+                Taps.packet(Taps.CLIENTBOUND, Taps.PLAY, 20, tester, null, large, a) == null,
+                "a large outbound object round trips without a redundant input buffer");
         check(
                 Taps.packet(
                                         Taps.CLIENTBOUND,
