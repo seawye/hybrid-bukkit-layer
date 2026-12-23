@@ -106,6 +106,7 @@ jobs:
           compile_java build/classes/test \
             "build/classes/jvm:build/classes/bukkit:$CLASSPATH_LIBS:build/classes/nms:$CLASSPATH_MC" \
             bukkit/test
+          "$JAVA" scripts/StripBridges.java build/classes/test
           "$JAVA" --enable-native-access=ALL-UNNAMED -Dopenbukkit.abi.checks=true \
             -cp "build/classes/test:build/classes/jvm:build/classes/bukkit:$CLASSPATH_LIBS" \
             org.openbukkit.SelfTest build/dist/plugins "$CLASSPATH_MC"
