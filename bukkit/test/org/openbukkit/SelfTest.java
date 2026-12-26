@@ -1049,6 +1049,9 @@ public final class SelfTest {
                 (p, m, a) -> switch (m.getName()) {
                     case "isEnabled" -> true;
                     case "getName" -> "Sprint6Test";
+                    case "equals" -> p == a[0];
+                    case "hashCode" -> System.identityHashCode(p);
+                    case "toString" -> "Sprint6Test";
                     default -> null;
                 });
 
