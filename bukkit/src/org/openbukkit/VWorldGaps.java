@@ -243,6 +243,9 @@ interface VWorldGaps extends World {
                 String name = key(property);
                 if (name != null) {
                     if (nbt.get(name) instanceof Number n) return n.doubleValue();
+                    if (property == SoulEntities.prop.HEALTH) {
+                        return property(SoulEntities.prop.MAX_HEALTH, 20.0);
+                    }
                     return fallback;
                 }
                 throw new UnsupportedOperationException("Property unavailable before spawn: " + property);
