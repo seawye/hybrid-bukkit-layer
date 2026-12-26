@@ -155,12 +155,30 @@ public final class SelfTest {
         lateTap(uuid, player);
         channelListeners();
         objectHandlers();
+        var quitThread = new java.util.concurrent.atomic.AtomicReference<Thread>();
+        var quitDone = new java.util.concurrent.CountDownLatch(1);
+        TapChannel tapped = Taps.channel(uuid);
+        check(tapped != null, "player channel is tapped before quit");
+        tapped.pipeline().addBefore("packet_handler", "selftest-quit", new io.netty.channel.ChannelInboundHandlerAdapter() {
+            @Override
+            public void channelInactive(io.netty.channel.ChannelHandlerContext ctx) throws Exception {
+                quitThread.set(Thread.currentThread());
+                quitDone.countDown();
+                super.channelInactive(ctx);
+            }
+        });
+        Nms.quit(uuid);
+        check(
+                Taps.channel(uuid) == null
+                        && quitDone.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                        && quitThread.get() != null
+                        && quitThread.get() != Thread.currentThread(),
+                "Nms.quit closes a tapped channel asynchronously (off the server thread)");
         System.gc();
         System.out.printf(
                 "NMS self test passed; heap now +%d MiB, classes %d%n",
                 (used() - heap0) >> 20,
                 ManagementFactory.getClassLoadingMXBean().getLoadedClassCount());
-        Nms.quit(uuid);
         System.exit(0);
     }
 

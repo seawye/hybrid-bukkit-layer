@@ -113,7 +113,13 @@ final class Mirrors {
         }
         Connection connection =
                 (Connection) Fields.get(p.connection, ServerCommonPacketListenerImpl.class, "connection");
-        ((io.netty.channel.Channel) Fields.get(connection, Connection.class, "channel")).close();
+        io.netty.channel.Channel channel =
+                (io.netty.channel.Channel) Fields.get(connection, Connection.class, "channel");
+        if (channel instanceof TapChannel tap) {
+            Taps.closeAsync(tap);
+        } else if (channel != null) {
+            channel.close();
+        }
     }
 
     static Entity byNetworkId(int id) {

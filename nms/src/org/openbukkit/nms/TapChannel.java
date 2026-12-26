@@ -131,6 +131,8 @@ final class TapChannel extends AbstractChannel {
     volatile boolean late;
     /** Closed by Hybrid (the player left, the tap stopped): no kick back. */
     volatile boolean quiet;
+    /** Close already scheduled off the server thread ({@link Taps#closeAsync}). */
+    final java.util.concurrent.atomic.AtomicBoolean closing = new java.util.concurrent.atomic.AtomicBoolean();
 
     private volatile boolean open = true;
     private Object fed;

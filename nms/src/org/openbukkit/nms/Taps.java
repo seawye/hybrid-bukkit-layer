@@ -478,6 +478,28 @@ public final class Taps {
         c.close();
     }
 
+    /**
+     * Closes a tapped channel off the caller's thread: {@link InlineLoop} otherwise runs
+     * {@code channelInactive} synchronously on the server thread, where async-only disconnect
+     * events (GrimAC's {@code GrimQuitEvent}) refuse to fire.
+     */
+    static void closeAsync(TapChannel c) {
+        c.quiet = true;
+        if (!c.isOpen() || !c.closing.compareAndSet(false, true)) {
+            return;
+        }
+        io.netty.channel.EventLoop loop = VirtualChannel.loop();
+        if (loop.isShuttingDown()) {
+            closeQuietly(c);
+            return;
+        }
+        try {
+            loop.execute(() -> closeQuietly(c));
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            closeQuietly(c);
+        }
+    }
+
     /** The tapped channel of an online player, null when the player's connection is not tapped. */
     static TapChannel channel(UUID player) {
         return BY_PLAYER.get(player);
@@ -502,11 +524,11 @@ public final class Taps {
         }
     }
 
-    /** A player left: the channel closes (plugins see the disconnect). */
+    /** A player left: the channel closes asynchronously (plugins see the disconnect off the server thread). */
     static void quit(UUID player) {
         TapChannel c = BY_PLAYER.remove(player);
         if (c != null) {
-            closeQuietly(c);
+            closeAsync(c);
         }
     }
 }
