@@ -1137,5 +1137,13 @@ public final class SelfTest {
             Layer.server.playersByName.remove(lowerName, vp);
             Layer.server.players.remove(vp.getUniqueId(), vp);
         }
+
+        // 4. VPlayerInventory off-owner snapshot cache: no status 7 on network/non-owner threads.
+        var inv = (VPlayerInventory) VPlayerInventory.create(vp);
+        inv.cacheSlot(0, "container.0", "{id:\"minecraft:stone\",count:3}");
+        org.openbukkit.jvm.Native.owner = null;
+        check(inv.getHeldItemSlot() == 0, "VPlayerInventory.getHeldItemSlot returns cached slot off-owner");
+        check(inv.cachedItem("weapon.mainhand", VPlayerInventory.MAIN_HAND) != null, "VPlayerInventory cache syncs MAIN_HAND");
+        check(inv.getItem(1) == null, "VPlayerInventory.getItem returns null for uncached slot off-owner without status 7");
     }
 }

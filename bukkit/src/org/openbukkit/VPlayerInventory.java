@@ -3,6 +3,8 @@ package org.openbukkit;
 
 import java.lang.invoke.MethodHandle;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeoutException;
 import org.bukkit.entity.HumanEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -27,6 +29,8 @@ public abstract class VPlayerInventory extends VHumanInventory {
     }
 
     private final VPlayer player;
+    private final ConcurrentHashMap<String, String> slotCache = new ConcurrentHashMap<>();
+    private volatile int cachedHeldSlot;
 
     protected VPlayerInventory(VPlayer player) {
         this.player = player;
@@ -53,12 +57,52 @@ public abstract class VPlayerInventory extends VHumanInventory {
             VItemStack v = VItemStack.fromSnbt(last);
             return v.isEmpty() ? null : v;
         }
-        if (Ctx.asyncTask()) return player.live(() -> read(index));
+        if (Ctx.asyncTask()) {
+            try {
+                return player.live(() -> read(index));
+            } catch (IllegalStateException e) {
+                if (e.getCause() instanceof TimeoutException) {
+                    return cachedItem(slot, index);
+                }
+                throw e;
+            }
+        }
+        if (!Ctx.mine()) {
+            // Network tap threads (e.g. GrimAC / PacketEvents on hybrid-net) cannot call
+            // owner-bound EntityApi.slot (status 7) and must not block on the world thread.
+            return cachedItem(slot, index);
+        }
         player.requireSession();
         String[] snbt = new String[1];
         MenuStates.checkInventory(EntityApi.slot(player.getUniqueId(), slot, snbt), "PlayerInventory.getItem");
+        cacheSlot(index, slot, snbt[0]);
         VItemStack v = VItemStack.fromSnbt(snbt[0]);
         return v.isEmpty() ? null : v.mirror(this, index);
+    }
+
+    VItemStack cachedItem(String slot, int index) {
+        String snbt = slotCache.get(slot);
+        if (snbt == null && index == MAIN_HAND) {
+            snbt = slotCache.get(SLOTS[Math.clamp(cachedHeldSlot, 0, 8)]);
+        }
+        if (snbt == null || snbt.isEmpty()) {
+            return null;
+        }
+        VItemStack v = VItemStack.fromSnbt(snbt);
+        return v.isEmpty() ? null : v.mirror(this, index);
+    }
+
+    void cacheSlot(int index, String slot, String snbt) {
+        String value = snbt == null ? "" : snbt;
+        slotCache.put(slot, value);
+        if (index == cachedHeldSlot) {
+            slotCache.put(name(MAIN_HAND), value);
+        } else if (index == MAIN_HAND) {
+            int held = cachedHeldSlot;
+            if (held >= 0 && held <= 8) {
+                slotCache.put(SLOTS[held], value);
+            }
+        }
     }
 
     /** The slots the server keeps for a player: its inventory, the selected hand and its ender chest. */
@@ -113,9 +157,10 @@ public abstract class VPlayerInventory extends VHumanInventory {
             throw new ArrayIndexOutOfBoundsException(index);
         }
         player.requireSession();
-        MenuStates.checkInventory(
-                EntityApi.setSlot(player.getUniqueId(), name(index), VItemStack.snbt(stack)),
-                "PlayerInventory.setItem");
+        String slot = name(index);
+        String snbt = VItemStack.snbt(stack);
+        MenuStates.checkInventory(EntityApi.setSlot(player.getUniqueId(), slot, snbt), "PlayerInventory.setItem");
+        cacheSlot(index, slot, snbt);
     }
 
     @Override
@@ -140,13 +185,27 @@ public abstract class VPlayerInventory extends VHumanInventory {
     @Override
     public int getHeldItemSlot() {
         if (player.ended()) return (int) player.get(SoulEntities.prop.PLAYER_SELECTED_SLOT);
-        if (Ctx.asyncTask()) return player.live(this::getHeldItemSlot);
+        if (Ctx.asyncTask()) {
+            try {
+                return player.live(this::getHeldItemSlot);
+            } catch (IllegalStateException e) {
+                if (e.getCause() instanceof TimeoutException) {
+                    return cachedHeldSlot;
+                }
+                throw e;
+            }
+        }
+        if (!Ctx.mine()) {
+            return cachedHeldSlot;
+        }
         player.requireSession();
         Native.scratch();
         int[] status = new int[1];
         double slot = Api.prop(player.getUniqueId(), SoulEntities.prop.PLAYER_SELECTED_SLOT, status);
         MenuStates.checkInventory(status[0], "PlayerInventory.getHeldItemSlot");
-        return (int) slot;
+        int result = (int) slot;
+        cachedHeldSlot = result;
+        return result;
     }
 
     @Override
@@ -159,5 +218,10 @@ public abstract class VPlayerInventory extends VHumanInventory {
         MenuStates.checkInventory(
                 Api.setProp(player.getUniqueId(), SoulEntities.prop.PLAYER_SELECTED_SLOT, slot),
                 "PlayerInventory.setHeldItemSlot");
+        cachedHeldSlot = slot;
+        String hotbar = slotCache.get(SLOTS[slot]);
+        if (hotbar != null) {
+            slotCache.put(name(MAIN_HAND), hotbar);
+        }
     }
 }
