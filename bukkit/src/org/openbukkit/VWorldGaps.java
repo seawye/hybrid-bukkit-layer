@@ -180,7 +180,15 @@ interface VWorldGaps extends World {
             private final Map<Integer, Double> afterSpawn = new java.util.concurrent.ConcurrentHashMap<>();
 
             private static boolean afterSpawn(int property) {
-                return property == SoulEntities.prop.VISIBLE_BY_DEFAULT || property == SoulEntities.prop.INVISIBLE;
+                return property == SoulEntities.prop.VISIBLE_BY_DEFAULT
+                        || property == SoulEntities.prop.INVISIBLE
+                        || property == SoulEntities.prop.MAX_HEALTH
+                        || property == SoulEntities.prop.COLLIDABLE
+                        || property == SoulEntities.prop.AWARE
+                        || property == SoulEntities.prop.NO_DAMAGE_TICKS
+                        || property == SoulEntities.prop.MAX_NO_DAMAGE_TICKS
+                        || property == SoulEntities.prop.TICKS_LIVED
+                        || property == SoulEntities.prop.MAX_AIR;
             }
 
             private static String key(int property) {
@@ -198,10 +206,26 @@ interface VWorldGaps extends World {
                     case SoulEntities.prop.AIR -> "Air";
                     case SoulEntities.prop.AGE -> "Age";
                     case SoulEntities.prop.HEALTH -> "Health";
+                    case SoulEntities.prop.ABSORPTION -> "AbsorptionAmount";
+                    case SoulEntities.prop.PERSISTENT -> "PersistenceRequired";
+                    case SoulEntities.prop.MOB_PICKUP -> "CanPickUpLoot";
                     case SoulEntities.prop.PORTAL_COOLDOWN -> "PortalCooldown";
                     case SoulEntities.prop.FALL_DISTANCE -> "fall_distance";
                     default -> null;
                 };
+            }
+
+            private Double attributeBase(String attribute) {
+                if (nbt.get("attributes") instanceof List<?> list) {
+                    for (Object o : list) {
+                        if (o instanceof Map<?, ?> m
+                                && attribute.equals(m.get("id"))
+                                && m.get("base") instanceof Number n) {
+                            return n.doubleValue();
+                        }
+                    }
+                }
+                return null;
             }
 
             double property(int property, double fallback) {
@@ -211,13 +235,17 @@ interface VWorldGaps extends World {
                             SoulEntities.prepared_property(Native.plugin, prepared, property, out), "Entity property");
                     return out.get(JAVA_DOUBLE, 0);
                 }
+                if (property == SoulEntities.prop.MAX_HEALTH) {
+                    Double attr = attributeBase("minecraft:max_health");
+                    if (attr != null) return attr;
+                }
                 if (afterSpawn(property)) return afterSpawn.getOrDefault(property, fallback);
                 String name = key(property);
-                if (name != null && nbt.get(name) instanceof Number n) return n.doubleValue();
-                if (name == null || property == SoulEntities.prop.HEALTH) {
-                    throw new UnsupportedOperationException("Property unavailable before spawn: " + property);
+                if (name != null) {
+                    if (nbt.get(name) instanceof Number n) return n.doubleValue();
+                    return fallback;
                 }
-                return fallback;
+                throw new UnsupportedOperationException("Property unavailable before spawn: " + property);
             }
 
             void setProperty(int property, double value) {
@@ -238,7 +266,7 @@ interface VWorldGaps extends World {
                     case SoulEntities.prop.FIRE_TICKS, SoulEntities.prop.AIR -> (short) value;
                     case SoulEntities.prop.AGE, SoulEntities.prop.FREEZE_TICKS, SoulEntities.prop.PORTAL_COOLDOWN ->
                         (int) value;
-                    case SoulEntities.prop.HEALTH -> (float) value;
+                    case SoulEntities.prop.HEALTH, SoulEntities.prop.ABSORPTION -> (float) value;
                     case SoulEntities.prop.FALL_DISTANCE -> value;
                     default -> (byte) (value == 0 ? 0 : 1);
                 };

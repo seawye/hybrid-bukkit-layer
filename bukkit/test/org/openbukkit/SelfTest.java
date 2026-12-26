@@ -465,6 +465,7 @@ public final class SelfTest {
         SelfTestEnableOnce.run();
         SelfTestPersistenceCompat.run();
         SelfTestInventoryCompat.run();
+        sprint5Compat((VWorld) world, player);
         SelfTestKinds.worldParts();
         SelfTestKinds.worldServerAccess(world);
         legacyMaterials(args.length > 1 ? args[1] : null);
@@ -969,5 +970,73 @@ public final class SelfTest {
         check(
                 "7,7".equals(da.join()) && "7,7".equals(db.join()) && tickets.isEmpty(),
                 "ChunkLoads duplicate completes all");
+    }
+
+    /** Sprint-5 Paper/Purpur API compat: Server.Spigot configs, createProfile fallback, pre-spawn entity properties. */
+    static void sprint5Compat(VWorld world, Player player) throws Exception {
+        // 1. Server.Spigot YAML config getters: non-null, cached, reflectively accessible.
+        var spigot = Layer.server.spigot();
+        check(spigot instanceof VServer.ServerSpigot, "Server.spigot() exposes public ServerSpigot adapter");
+        for (String method : new String[] {"getConfig", "getSpigotConfig", "getBukkitConfig", "getPaperConfig"}) {
+            var m = spigot.getClass().getMethod(method);
+            Object first = m.invoke(spigot);
+            Object second = m.invoke(spigot);
+            check(
+                    first instanceof org.bukkit.configuration.file.YamlConfiguration && first == second,
+                    "Server.Spigot." + method + "() returns cached non-null YamlConfiguration");
+        }
+
+        // 2. createProfile(UUID, String): safe fallback without native runtime for online, offline, and null profiles.
+        VPlayer vp = (VPlayer) player;
+        Layer.server.players.put(vp.getUniqueId(), vp);
+        try {
+            var onlineProf = Layer.server.createProfile(vp.getUniqueId(), null);
+            check(
+                    vp.getUniqueId().equals(onlineProf.getId()) && vp.getName().equals(onlineProf.getName()),
+                    "createProfile resolves online player safely without native runtime");
+        } finally {
+            Layer.server.players.remove(vp.getUniqueId());
+        }
+        UUID offlineId = UUID.randomUUID();
+        var offlineProf = Layer.server.createProfile(offlineId, "OfflineOne");
+        var emptyProf = Layer.server.createProfile((UUID) null, null);
+        check(
+                offlineId.equals(offlineProf.getId())
+                        && "OfflineOne".equals(offlineProf.getName())
+                        && emptyProf.getId() == null
+                        && emptyProf.getName() == null
+                        && refuses(() -> Layer.server.createProfile(offlineId, "0123456789abcdefX"),
+                                IllegalArgumentException.class),
+                "createProfile handles offline, null, and overlong names");
+
+        // 3. Unspawned.State pre-spawn HEALTH and base properties read/write + NBT preservation.
+        var draft = world.createEntity(new org.bukkit.Location(world, 4, 64, 8), org.bukkit.entity.Zombie.class);
+        check(draft.getHealth() == 20.0 && draft.getMaxHealth() == 20.0, "pre-spawn default health and maxHealth");
+        draft.setHealth(12.5);
+        draft.setAbsorptionAmount(4.0);
+        ((VEntity) draft).setPersistenceRequired(true);
+        draft.setCanPickupItems(true);
+        draft.setCollidable(false);
+        draft.setAware(false);
+        check(
+                draft.getHealth() == 12.5
+                        && draft.getAbsorptionAmount() == 4.0
+                        && ((VEntity) draft).isPersistenceRequired()
+                        && draft.getCanPickupItems()
+                        && !draft.isCollidable()
+                        && !draft.isAware(),
+                "pre-spawn entity properties read back without UnsupportedOperationException");
+        var snapshot = VWorldGaps.Unspawned.release(draft);
+        check(
+                snapshot != null
+                        && snapshot.get("Health") instanceof Number h
+                        && h.doubleValue() == 12.5
+                        && snapshot.get("AbsorptionAmount") instanceof Number a
+                        && a.doubleValue() == 4.0
+                        && snapshot.get("PersistenceRequired") instanceof Number p
+                        && p.intValue() == 1
+                        && (Boolean.TRUE.equals(snapshot.get("CanPickUpLoot"))
+                                || (snapshot.get("CanPickUpLoot") instanceof Number c && c.intValue() == 1)),
+                "pre-spawn entity properties preserved in NBT snapshot: " + snapshot);
     }
 }

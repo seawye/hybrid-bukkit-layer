@@ -1334,6 +1334,9 @@ public abstract class VServer extends VServerWorlds {
         checkProfileName(name);
         Player online = uniqueId != null ? getPlayer(uniqueId) : name != null ? getPlayerExact(name) : null;
         if (online != null && (name == null || name.equals(online.getName()))) {
+            if (!Native.host.equals(MemorySegment.NULL)) {
+                return online.getPlayerProfile();
+            }
             return VProfile.create(online.getUniqueId(), online.getName());
         }
         return VProfile.create(uniqueId, name);
@@ -1351,7 +1354,33 @@ public abstract class VServer extends VServerWorlds {
         return VProfile.create(uniqueId, name);
     }
 
-    private final Spigot spigot = new Spigot() {
+    private record CachedYaml(String path, boolean exists, long modified, org.bukkit.configuration.file.YamlConfiguration config) {}
+
+    private final Map<String, CachedYaml> yamlCache = new ConcurrentHashMap<>();
+
+    private org.bukkit.configuration.file.YamlConfiguration cachedConfig(String key, File... candidates) {
+        File chosen = null;
+        for (File candidate : candidates) {
+            if (candidate.isFile()) {
+                chosen = candidate;
+                break;
+            }
+        }
+        String path = chosen != null ? chosen.getPath() : "";
+        boolean exists = chosen != null;
+        long modified = exists ? chosen.lastModified() : -1L;
+        CachedYaml cached = yamlCache.get(key);
+        if (cached != null && cached.exists == exists && cached.modified == modified && cached.path.equals(path)) {
+            return cached.config;
+        }
+        org.bukkit.configuration.file.YamlConfiguration loaded =
+                exists ? ConfigFiles.load(chosen) : new org.bukkit.configuration.file.YamlConfiguration();
+        yamlCache.put(key, new CachedYaml(path, exists, modified, loaded));
+        return loaded;
+    }
+
+    /** Public {@link Server.Spigot} adapter exposing legacy config getters for reflective and direct callers. */
+    public final class ServerSpigot extends Spigot {
         @Override
         public void restart() {
             VServer.this.restart();
@@ -1366,7 +1395,25 @@ public abstract class VServer extends VServerWorlds {
         public void broadcast(net.md_5.bungee.api.chat.BaseComponent... components) {
             VServer.this.broadcast(Texts.bungee(components));
         }
-    };
+
+        public org.bukkit.configuration.file.YamlConfiguration getConfig() {
+            return getSpigotConfig();
+        }
+
+        public org.bukkit.configuration.file.YamlConfiguration getSpigotConfig() {
+            return cachedConfig("spigot", new File("spigot.yml"));
+        }
+
+        public org.bukkit.configuration.file.YamlConfiguration getBukkitConfig() {
+            return cachedConfig("bukkit", BUKKIT_YML);
+        }
+
+        public org.bukkit.configuration.file.YamlConfiguration getPaperConfig() {
+            return cachedConfig("paper", new File("config/paper-global.yml"), new File("paper.yml"));
+        }
+    }
+
+    private final Spigot spigot = new ServerSpigot();
 
     @Override
     public Spigot spigot() {
