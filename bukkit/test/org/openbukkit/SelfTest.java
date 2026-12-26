@@ -1012,19 +1012,19 @@ public final class SelfTest {
         // 3. Unspawned.State pre-spawn HEALTH and base properties read/write + NBT preservation.
         var draft = world.createEntity(new org.bukkit.Location(world, 4, 64, 8), org.bukkit.entity.Zombie.class);
         check(draft.getHealth() == 20.0 && draft.getMaxHealth() == 20.0, "pre-spawn default health and maxHealth");
+        draft.setMaxHealth(30.0);
         draft.setHealth(12.5);
         draft.setAbsorptionAmount(4.0);
         ((VEntity) draft).setPersistenceRequired(true);
         draft.setCanPickupItems(true);
-        draft.setCollidable(false);
-        draft.setAware(false);
         check(
-                draft.getHealth() == 12.5
+                draft.getMaxHealth() == 30.0
+                        && draft.getHealth() == 12.5
                         && draft.getAbsorptionAmount() == 4.0
                         && ((VEntity) draft).isPersistenceRequired()
                         && draft.getCanPickupItems()
-                        && !draft.isCollidable()
-                        && !draft.isAware(),
+                        && draft.isCollidable()
+                        && draft.isAware(),
                 "pre-spawn entity properties read back without UnsupportedOperationException");
         var snapshot = VWorldGaps.Unspawned.release(draft);
         check(

@@ -612,8 +612,12 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
     }
 
     void setAttributeBase(org.bukkit.attribute.Attribute attribute, double value) {
-        int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.setBaseValue");
         var state = draft;
+        if (state != null && state.handle() == 0 && attribute == org.bukkit.attribute.Attribute.MAX_HEALTH) {
+            state.setProperty(SoulEntities.prop.MAX_HEALTH, value);
+            return;
+        }
+        int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.setBaseValue");
         if (state != null && state.handle() != 0) {
             Ctx.check(
                     SoulEntities.set_prepared_base(Native.plugin, state.prepared, key, value),
