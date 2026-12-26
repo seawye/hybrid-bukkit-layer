@@ -196,7 +196,7 @@ public final class Taps {
      */
     public static byte[] packet(
             int direction, int state, long connection, UUID player, String address, byte[] body, Around around) {
-        if (!tapping || connection == 0) {
+        if (!tapping || connection == 0 || body == null || body.length == 0) {
             return null;
         }
         TapChannel c = BY_CONNECTION.get(connection);
@@ -271,6 +271,9 @@ public final class Taps {
 
     /** The profile of a login's {@code login_finished} body; null for other bodies. */
     private static com.mojang.authlib.GameProfile profile(byte[] body) {
+        if (body == null || body.length == 0) {
+            return null;
+        }
         ByteBuf buf = Unpooled.wrappedBuffer(body);
         try {
             if (LoginProtocols.CLIENTBOUND.codec().decode(buf) instanceof ClientboundLoginFinishedPacket p) {
@@ -278,12 +281,17 @@ public final class Taps {
             }
         } catch (RuntimeException e) {
             // not a body Mojang's code reads
+        } finally {
+            buf.release();
         }
         return null;
     }
 
     /** The packet id of a body (its leading {@code VarInt}); -1 when unreadable. */
     static int packetId(byte[] body) {
+        if (body == null) {
+            return -1;
+        }
         int value = 0;
         for (int i = 0, shift = 0; i < body.length && shift < 35; i++, shift += 7) {
             value |= (body[i] & 0x7F) << shift;
@@ -296,9 +304,19 @@ public final class Taps {
 
     /** The protocol version of a handshake body ({@code VarInt} id, {@code VarInt} version); -1 when unreadable. */
     static int protocol(byte[] body) {
+        if (body == null) {
+            return -1;
+        }
         int i = 0;
-        while (i < body.length && (body[i] & 0x80) != 0) {
-            i++;
+        boolean idDone = false;
+        for (int shift = 0; i < body.length && shift < 35; i++, shift += 7) {
+            if ((body[i] & 0x80) == 0) {
+                idDone = true;
+                break;
+            }
+        }
+        if (!idDone) {
+            return -1;
         }
         int value = 0;
         for (int shift = 0; ++i < body.length && shift < 35; shift += 7) {
@@ -317,25 +335,29 @@ public final class Taps {
         }
         int i = 0;
         int id = 0;
+        boolean idDone = false;
         for (int shift = 0; i < body.length && shift < 35; i++, shift += 7) {
             id |= (body[i] & 0x7F) << shift;
             if ((body[i] & 0x80) == 0) {
                 i++;
+                idDone = true;
                 break;
             }
         }
-        if (id != 0 || i >= body.length) {
+        if (!idDone || id != 0 || i >= body.length) {
             return null;
         }
         int len = 0;
+        boolean lenDone = false;
         for (int shift = 0; i < body.length && shift < 35; i++, shift += 7) {
             len |= (body[i] & 0x7F) << shift;
             if ((body[i] & 0x80) == 0) {
                 i++;
+                lenDone = true;
                 break;
             }
         }
-        if (len <= 0 || len > 64 || i + len > body.length) {
+        if (!lenDone || len <= 0 || len > 64 || i + len > body.length) {
             return null;
         }
         return new String(body, i, len, StandardCharsets.UTF_8);

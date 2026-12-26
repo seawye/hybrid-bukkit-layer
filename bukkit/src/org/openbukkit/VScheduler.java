@@ -10,7 +10,12 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 import org.openbukkit.abi.*;
@@ -29,6 +34,11 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
     private static final AtomicInteger IDS = new AtomicInteger();
     static final Map<Integer, Task> TASKS = new ConcurrentHashMap<>();
     private final ExecutorService async = Executors.newCachedThreadPool(AsyncThread::new);
+    private final ScheduledExecutorService asyncTimer = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "Open Bukkit Layer async timer");
+        t.setDaemon(true);
+        return t;
+    });
 
     /** A thread of the layer's async tasks: it may wait for a world's owner ({@link #onWorldAndWait}). */
     static final class AsyncThread extends Thread {
@@ -45,19 +55,25 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
     <T> T onWorldAndWait(int world, java.util.function.Supplier<T> body) {
         java.util.concurrent.CompletableFuture<T> result = new java.util.concurrent.CompletableFuture<>();
         var claimed = new java.util.concurrent.atomic.AtomicBoolean();
-        onWorld(world, () -> {
-            if (!claimed.compareAndSet(false, true)) return;
-            try {
-                result.complete(body.get());
-            } catch (RuntimeException | Error e) {
-                result.completeExceptionally(e);
-            }
-        });
+        Task task = sync(
+                null,
+                () -> {
+                    if (!claimed.compareAndSet(false, true)) return;
+                    try {
+                        result.complete(body.get());
+                    } catch (RuntimeException | Error e) {
+                        result.completeExceptionally(e);
+                    }
+                },
+                0,
+                0,
+                world);
         try {
             return result.get(10, java.util.concurrent.TimeUnit.SECONDS);
         } catch (java.util.concurrent.TimeoutException | InterruptedException e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             if (claimed.compareAndSet(false, true)) {
+                task.cancel();
                 throw new IllegalStateException("World call cancelled before execution", e);
             }
             // Once the owner has started, only its actual result can settle a write.
@@ -76,9 +92,11 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         final int id;
         final Plugin plugin;
         final Runnable body;
+        final Consumer<? super BukkitTask> consumer;
         final boolean sync;
         final boolean repeating;
         long nativeId;
+        volatile ScheduledFuture<?> future;
         volatile boolean cancelled;
         volatile boolean running;
 
@@ -86,6 +104,16 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
             this.id = IDS.incrementAndGet();
             this.plugin = plugin;
             this.body = body;
+            this.consumer = null;
+            this.sync = sync;
+            this.repeating = repeating;
+        }
+
+        Task(Plugin plugin, Consumer<? super BukkitTask> consumer, boolean sync, boolean repeating) {
+            this.id = IDS.incrementAndGet();
+            this.plugin = plugin;
+            this.body = null;
+            this.consumer = consumer;
             this.sync = sync;
             this.repeating = repeating;
         }
@@ -93,7 +121,11 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         void invoke() {
             try {
                 running = true;
-                body.run();
+                if (consumer != null) {
+                    consumer.accept(this);
+                } else {
+                    body.run();
+                }
             } catch (Throwable t) {
                 RepeatedErrors.log(
                         SoulCore.log_level.WARN,
@@ -130,6 +162,11 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
             TASKS.remove(id);
             if (sync) {
                 SoulScheduler.cancel(Native.plugin, nativeId);
+            } else {
+                ScheduledFuture<?> f = future;
+                if (f != null) {
+                    f.cancel(false);
+                }
             }
         }
     }
@@ -142,6 +179,8 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         static final long SLOW_MS = 50;
         static final long WINDOW_MS = 30_000;
         private static final Map<String, SlowTasks> SEEN = new java.util.HashMap<>();
+        /** Earliest window end among entries in {@link #SEEN}, or 0 when empty (lock-free fast path). */
+        private static volatile long nextReportAt;
         private final long since = System.currentTimeMillis();
         private int count;
         private long longest;
@@ -149,17 +188,27 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         private String longestTask = "";
 
         static void note(Task task, long took) {
+            if (took < SLOW_MS) {
+                long next = nextReportAt;
+                if (next == 0 || System.currentTimeMillis() < next) {
+                    return;
+                }
+                report(false);
+                return;
+            }
             String plugin = task.plugin.getName();
             synchronized (SEEN) {
-                if (!SEEN.isEmpty()) {
+                if (!SEEN.isEmpty() && System.currentTimeMillis() >= nextReportAt) {
                     report(false);
-                }
-                if (took < SLOW_MS) {
-                    return;
                 }
                 SlowTasks seen = SEEN.get(plugin);
                 if (seen == null) {
-                    SEEN.put(plugin, new SlowTasks());
+                    SlowTasks entry = new SlowTasks();
+                    SEEN.put(plugin, entry);
+                    long due = entry.since + WINDOW_MS;
+                    if (nextReportAt == 0 || due < nextReportAt) {
+                        nextReportAt = due;
+                    }
                     Native.log(
                             SoulCore.log_level.WARN,
                             "Task of " + plugin + " (" + name(task) + ") ran " + took
@@ -185,25 +234,39 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         /** Logs the counted tasks of the plugins whose window ended ({@code all}: every one). */
         static void report(boolean all) {
             synchronized (SEEN) {
+                if (SEEN.isEmpty()) {
+                    nextReportAt = 0;
+                    return;
+                }
                 long now = System.currentTimeMillis();
-                SEEN.entrySet().removeIf(e -> {
+                long earliest = 0;
+                var it = SEEN.entrySet().iterator();
+                while (it.hasNext()) {
+                    var e = it.next();
                     SlowTasks seen = e.getValue();
-                    boolean ended = all || now - seen.since >= WINDOW_MS;
-                    if (ended && seen.count > 0) {
-                        Native.log(
-                                SoulCore.log_level.WARN,
-                                seen.count + " more slow tasks of " + e.getKey() + " in "
-                                        + (now - seen.since) / 1000 + " s: " + seen.total + " ms in total, the longest "
-                                        + seen.longest + " ms (" + seen.longestTask + ")");
+                    long due = seen.since + WINDOW_MS;
+                    boolean ended = all || now >= due;
+                    if (ended) {
+                        if (seen.count > 0) {
+                            Native.log(
+                                    SoulCore.log_level.WARN,
+                                    seen.count + " more slow tasks of " + e.getKey() + " in "
+                                            + (now - seen.since) / 1000 + " s: " + seen.total + " ms in total, the longest "
+                                            + seen.longest + " ms (" + seen.longestTask + ")");
+                        }
+                        it.remove();
+                    } else if (earliest == 0 || due < earliest) {
+                        earliest = due;
                     }
-                    return ended;
-                });
+                }
+                nextReportAt = earliest;
             }
         }
 
         /** The task's class without the JVM's lambda suffix. */
         private static String name(Task task) {
-            String name = task.body.getClass().getName();
+            Object target = task.body != null ? task.body : task.consumer;
+            String name = target.getClass().getName();
             int lambda = name.indexOf("$$Lambda");
             return lambda < 0 ? name : name.substring(0, lambda);
         }
@@ -247,6 +310,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         for (Task t : TASKS.values()) {
             t.cancel();
         }
+        asyncTimer.shutdownNow();
         async.shutdownNow();
     }
 
@@ -265,7 +329,14 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
     }
 
     Task sync(Plugin plugin, Runnable body, long delay, long period, int world) {
-        Task task = new Task(plugin, body, true, period > 0);
+        return scheduleSync(new Task(plugin, body, true, period > 0), delay, period, world);
+    }
+
+    private Task syncConsumer(Plugin plugin, Consumer<? super BukkitTask> body, long delay, long period) {
+        return scheduleSync(new Task(plugin, body, true, period > 0), delay, period, GLOBAL);
+    }
+
+    private Task scheduleSync(Task task, long delay, long period, int world) {
         TASKS.put(task.id, task);
         var s = Native.scratch();
         MemorySegment spec = s.alloc(SoulScheduler.TaskSpec.SIZE);
@@ -295,35 +366,68 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
     }
 
     Task async(Plugin plugin, Runnable body, long delay, long period) {
-        Task task = new Task(plugin, body, false, period > 0);
+        return scheduleAsync(new Task(plugin, body, false, period > 0), delay, period);
+    }
+
+    private Task asyncConsumer(Plugin plugin, Consumer<? super BukkitTask> body, long delay, long period) {
+        return scheduleAsync(new Task(plugin, body, false, period > 0), delay, period);
+    }
+
+    private Task scheduleAsync(Task task, long delay, long period) {
         TASKS.put(task.id, task);
-        async.execute(() -> {
-            try {
-                Thread.sleep(delay * 50);
-                do {
-                    if (task.cancelled) {
-                        return;
-                    }
-                    Worker worker = new Worker(task.id, task.plugin, Thread.currentThread());
-                    WORKERS.add(worker);
-                    try {
-                        task.invoke();
-                    } finally {
-                        WORKERS.remove(worker);
-                    }
-                    if (period > 0) {
-                        Thread.sleep(period * 50);
-                    }
-                } while (period > 0);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            } finally {
-                if (period <= 0) {
-                    TASKS.remove(task.id);
-                }
-            }
-        });
+        long delayMs = Math.max(delay, 0) * 50L;
+        long periodMs = period > 0 ? period * 50L : 0L;
+        if (delayMs == 0) {
+            dispatchAsync(task, periodMs);
+        } else {
+            scheduleAsyncAfter(task, delayMs, periodMs);
+        }
         return task;
+    }
+
+    private void scheduleAsyncAfter(Task task, long delayMs, long periodMs) {
+        if (task.cancelled) {
+            TASKS.remove(task.id);
+            return;
+        }
+        try {
+            ScheduledFuture<?> f = asyncTimer.schedule(() -> dispatchAsync(task, periodMs), delayMs, TimeUnit.MILLISECONDS);
+            task.future = f;
+            if (task.cancelled) {
+                f.cancel(false);
+            }
+        } catch (RejectedExecutionException ignored) {
+            TASKS.remove(task.id);
+        }
+    }
+
+    private void dispatchAsync(Task task, long periodMs) {
+        if (task.cancelled) {
+            TASKS.remove(task.id);
+            return;
+        }
+        try {
+            async.execute(() -> {
+                if (task.cancelled) {
+                    TASKS.remove(task.id);
+                    return;
+                }
+                Worker worker = new Worker(task.id, task.plugin, Thread.currentThread());
+                WORKERS.add(worker);
+                try {
+                    task.invoke();
+                } finally {
+                    WORKERS.remove(worker);
+                    if (periodMs > 0 && !task.cancelled) {
+                        scheduleAsyncAfter(task, periodMs, periodMs);
+                    } else {
+                        TASKS.remove(task.id);
+                    }
+                }
+            });
+        } catch (RejectedExecutionException ignored) {
+            TASKS.remove(task.id);
+        }
     }
 
     @Override
@@ -454,69 +558,34 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
 
     // ----- Consumer forms, futures and executors
 
-    private static Runnable consume(Task[] self, java.util.function.Consumer<? super BukkitTask> body) {
-        return () -> body.accept(self[0]);
+    @Override
+    public void runTask(Plugin plugin, Consumer<? super BukkitTask> task) {
+        syncConsumer(plugin, task, 0, 0);
     }
 
     @Override
-    public void runTask(Plugin plugin, java.util.function.Consumer<? super BukkitTask> task) {
-        Task[] self = new Task[1];
-        self[0] = sync(plugin, consume(self, task), 0, 0);
+    public void runTaskLater(Plugin plugin, Consumer<? super BukkitTask> task, long delay) {
+        syncConsumer(plugin, task, delay, 0);
     }
 
     @Override
-    public void runTaskLater(Plugin plugin, java.util.function.Consumer<? super BukkitTask> task, long delay) {
-        Task[] self = new Task[1];
-        self[0] = sync(plugin, consume(self, task), delay, 0);
+    public void runTaskTimer(Plugin plugin, Consumer<? super BukkitTask> task, long delay, long period) {
+        syncConsumer(plugin, task, delay, period);
     }
 
     @Override
-    public void runTaskTimer(
-            Plugin plugin, java.util.function.Consumer<? super BukkitTask> task, long delay, long period) {
-        Task[] self = new Task[1];
-        self[0] = sync(plugin, consume(self, task), delay, period);
+    public void runTaskAsynchronously(Plugin plugin, Consumer<? super BukkitTask> task) {
+        asyncConsumer(plugin, task, 0, 0);
     }
 
     @Override
-    public void runTaskAsynchronously(Plugin plugin, java.util.function.Consumer<? super BukkitTask> task) {
-        Task[] self = new Task[1];
-        self[0] = asyncHeld(plugin, self, task, 0, 0);
+    public void runTaskLaterAsynchronously(Plugin plugin, Consumer<? super BukkitTask> task, long delay) {
+        asyncConsumer(plugin, task, delay, 0);
     }
 
     @Override
-    public void runTaskLaterAsynchronously(
-            Plugin plugin, java.util.function.Consumer<? super BukkitTask> task, long delay) {
-        Task[] self = new Task[1];
-        self[0] = asyncHeld(plugin, self, task, delay, 0);
-    }
-
-    @Override
-    public void runTaskTimerAsynchronously(
-            Plugin plugin, java.util.function.Consumer<? super BukkitTask> task, long delay, long period) {
-        Task[] self = new Task[1];
-        self[0] = asyncHeld(plugin, self, task, delay, period);
-    }
-
-    /** An asynchronous task whose body gets the task; the body waits until the task is known. */
-    private Task asyncHeld(
-            Plugin plugin, Task[] self, java.util.function.Consumer<? super BukkitTask> body, long delay, long period) {
-        java.util.concurrent.CountDownLatch known = new java.util.concurrent.CountDownLatch(1);
-        Task t = async(
-                plugin,
-                () -> {
-                    try {
-                        known.await();
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        return;
-                    }
-                    body.accept(self[0]);
-                },
-                delay,
-                period);
-        self[0] = t;
-        known.countDown();
-        return t;
+    public void runTaskTimerAsynchronously(Plugin plugin, Consumer<? super BukkitTask> task, long delay, long period) {
+        asyncConsumer(plugin, task, delay, period);
     }
 
     @Override

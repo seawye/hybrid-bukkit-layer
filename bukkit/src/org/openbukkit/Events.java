@@ -150,7 +150,8 @@ final class Events {
      */
     static void listened(Class<?> type) {
         ServerTicks.listened(type);
-        Integer kind = KINDS.get(type.getName().replace('.', '/'));
+        String internal = type.getName().replace('.', '/');
+        Integer kind = KINDS.get(internal);
         if (kind != null && LATE && started && !subscribed.contains(kind)) {
             subscribeLate(kind);
         }
@@ -160,7 +161,7 @@ final class Events {
                     type.getSimpleName() + " listeners registered at run time get no events: "
                             + "the event was not found in any plugin jar at load");
         } else if (kind == null
-                && !ServerPackets.CLASSES.contains(type.getName().replace('.', '/'))
+                && !ServerPackets.CLASSES.contains(internal)
                 && !ClientEvents.FIRED.contains(type)
                 && warned.add(type)
                 && !type.getName().startsWith("org.bukkit.event.server")
@@ -347,7 +348,7 @@ final class Events {
         long key = header.address();
         depth++;
         try {
-            State state = STATES.get(key);
+            State state = STATES.isEmpty() ? null : STATES.get(key);
             if (state == null) {
                 if (priority != EventPriority.LOWEST) {
                     return SoulCore.status.OK;
@@ -360,7 +361,7 @@ final class Events {
                     BlockSystemEvents.physicsBatch(header.address());
                     return SoulCore.status.OK;
                 }
-                state = create(header);
+                state = create(kind, header);
                 if (state == null) {
                     // Nothing to fire: the later stages need not come.
                     take(ctx);
@@ -378,7 +379,9 @@ final class Events {
                 state.done();
             }
         } catch (Throwable t) {
-            STATES.remove(key);
+            if (!STATES.isEmpty()) {
+                STATES.remove(key);
+            }
             Native.log(SoulCore.log_level.ERROR, "Event dispatch failed: " + Native.trace(t));
         } finally {
             depth--;
@@ -411,8 +414,7 @@ final class Events {
         return kind == SoulEvents.event.PLAYER_KICK && !previous.equals(MemorySegment.NULL);
     }
 
-    private static State create(MemorySegment header) {
-        int kind = header.reinterpret(SoulCore.EventHeader.SIZE).get(JAVA_INT, SoulCore.EventHeader.kind);
+    private static State create(int kind, MemorySegment header) {
         return switch (kind) {
             case SoulEvents.event.PLAYER_LOGIN -> new Login(header.reinterpret(SoulEvents.LoginEvent.SIZE));
             case SoulEvents.event.PLAYER_JOIN -> new Join(header.reinterpret(SoulEvents.PlayerJoinEvent.SIZE));

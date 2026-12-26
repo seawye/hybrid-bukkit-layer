@@ -12,6 +12,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
@@ -57,7 +58,7 @@ public final class VFolia {
     public static final class FTask implements ScheduledTask, Consumer<Object> {
         private final Plugin plugin;
         private final boolean repeating;
-        private volatile ExecutionState state = ExecutionState.IDLE;
+        private final AtomicReference<ExecutionState> state = new AtomicReference<>(ExecutionState.IDLE);
         private volatile Runnable cancel = () -> {};
         private volatile Consumer<ScheduledTask> body = t -> {};
 
@@ -68,21 +69,15 @@ public final class VFolia {
 
         /** Runs one execution; false if the task is cancelled. */
         boolean runOnce(Consumer<ScheduledTask> body) {
-            synchronized (this) {
-                if (state == ExecutionState.CANCELLED || state == ExecutionState.FINISHED) {
-                    return false;
-                }
-                state = ExecutionState.RUNNING;
+            if (!state.compareAndSet(ExecutionState.IDLE, ExecutionState.RUNNING)) {
+                return false;
             }
             try {
                 body.accept(this);
             } finally {
-                synchronized (this) {
-                    if (state == ExecutionState.CANCELLED_RUNNING) {
-                        state = ExecutionState.CANCELLED;
-                    } else if (state == ExecutionState.RUNNING) {
-                        state = repeating ? ExecutionState.IDLE : ExecutionState.FINISHED;
-                    }
+                ExecutionState next = repeating ? ExecutionState.IDLE : ExecutionState.FINISHED;
+                if (!state.compareAndSet(ExecutionState.RUNNING, next)) {
+                    state.compareAndSet(ExecutionState.CANCELLED_RUNNING, ExecutionState.CANCELLED);
                 }
             }
             return true;
@@ -94,8 +89,8 @@ public final class VFolia {
         }
 
         /** Marks the task finished without running (an entity's task after it was removed). */
-        synchronized void retire() {
-            state = ExecutionState.CANCELLED;
+        void retire() {
+            state.set(ExecutionState.CANCELLED);
             cancel.run();
         }
 
@@ -110,36 +105,42 @@ public final class VFolia {
         }
 
         @Override
-        public synchronized CancelledState cancel() {
-            switch (state) {
-                case IDLE -> {
-                    state = ExecutionState.CANCELLED;
-                    cancel.run();
-                    return CancelledState.CANCELLED_BY_CALLER;
-                }
-                case RUNNING -> {
-                    cancel.run();
-                    if (!repeating) {
-                        return CancelledState.RUNNING;
+        public CancelledState cancel() {
+            for (; ; ) {
+                ExecutionState cur = state.get();
+                switch (cur) {
+                    case IDLE -> {
+                        if (state.compareAndSet(cur, ExecutionState.CANCELLED)) {
+                            cancel.run();
+                            return CancelledState.CANCELLED_BY_CALLER;
+                        }
                     }
-                    state = ExecutionState.CANCELLED_RUNNING;
-                    return CancelledState.NEXT_RUNS_CANCELLED;
-                }
-                case CANCELLED -> {
-                    return CancelledState.CANCELLED_ALREADY;
-                }
-                case CANCELLED_RUNNING -> {
-                    return CancelledState.NEXT_RUNS_CANCELLED_ALREADY;
-                }
-                default -> {
-                    return CancelledState.ALREADY_EXECUTED;
+                    case RUNNING -> {
+                        if (!repeating) {
+                            cancel.run();
+                            return CancelledState.RUNNING;
+                        }
+                        if (state.compareAndSet(cur, ExecutionState.CANCELLED_RUNNING)) {
+                            cancel.run();
+                            return CancelledState.NEXT_RUNS_CANCELLED;
+                        }
+                    }
+                    case CANCELLED -> {
+                        return CancelledState.CANCELLED_ALREADY;
+                    }
+                    case CANCELLED_RUNNING -> {
+                        return CancelledState.NEXT_RUNS_CANCELLED_ALREADY;
+                    }
+                    default -> {
+                        return CancelledState.ALREADY_EXECUTED;
+                    }
                 }
             }
         }
 
         @Override
         public ExecutionState getExecutionState() {
-            return state;
+            return state.get();
         }
     }
 
@@ -186,7 +187,7 @@ public final class VFolia {
 
     /** Whether {@code task} runs again after this execution (repeating and not cancelled). */
     private static boolean again(FTask task) {
-        return task.repeating && task.state == ScheduledTask.ExecutionState.RUNNING;
+        return task.repeating && task.state.get() == ScheduledTask.ExecutionState.RUNNING;
     }
 
     private static int worldId(World world) {
@@ -203,16 +204,37 @@ public final class VFolia {
     public static final class Global extends io.papermc.paper.threadedregions.scheduler.FoliaGlobalRegionScheduler {
         private final Map<Plugin, java.util.Set<FTask>> tasks = new ConcurrentHashMap<>();
 
-        private FTask track(FTask task) {
-            tasks.computeIfAbsent(task.getOwningPlugin(), p -> ConcurrentHashMap.newKeySet())
-                    .add(task);
-            return task;
+        private java.util.Set<FTask> ownSet(Plugin plugin) {
+            return tasks.computeIfAbsent(plugin, p -> ConcurrentHashMap.newKeySet());
         }
 
         private FTask schedule(Plugin plugin, Consumer<ScheduledTask> body, long delay, long period) {
+            enabled(plugin);
             FTask task = new FTask(plugin, period > 0);
+            java.util.Set<FTask> own = ownSet(plugin);
+            own.add(task);
             if (!NmsMode.running()) {
-                return track(onWorld(task, VScheduler.GLOBAL, body, delay, period));
+                Consumer<ScheduledTask> wrapped = period > 0
+                        ? body
+                        : t -> {
+                            try {
+                                body.accept(t);
+                            } finally {
+                                own.remove(task);
+                            }
+                        };
+                try {
+                    onWorld(task, VScheduler.GLOBAL, wrapped, delay, period);
+                } catch (RuntimeException e) {
+                    own.remove(task);
+                    throw e;
+                }
+                Runnable host = task.cancel;
+                task.cancel = () -> {
+                    own.remove(task);
+                    host.run();
+                };
+                return task;
             }
             long[] deadline = {tick + Math.max(delay, 1)};
             waiting(task, deadline[0]);
@@ -224,6 +246,8 @@ public final class VFolia {
                     if (again(task)) {
                         deadline[0] = tick + period;
                         waiting(t, deadline[0]);
+                    } else {
+                        own.remove(task);
                     }
                 }
             };
@@ -231,14 +255,16 @@ public final class VFolia {
                 onWorld(task, VScheduler.GLOBAL, listed, delay, period);
             } catch (RuntimeException e) {
                 notWaiting(task, deadline[0]);
+                own.remove(task);
                 throw e;
             }
             Runnable host = task.cancel;
             task.cancel = () -> {
+                own.remove(task);
                 host.run();
                 untilDeadline(VScheduler.GLOBAL, deadline[0], () -> notWaiting(task, deadline[0]));
             };
-            return track(task);
+            return task;
         }
 
         @Override
@@ -394,20 +420,20 @@ public final class VFolia {
             if (!entity.isValid()) {
                 return false;
             }
-            runDelayed(plugin, t -> run.run(), retired, Math.max(delay, 1));
+            schedule(plugin, t -> run.run(), retired, Math.max(delay, 1), 0, true);
             return true;
         }
 
         @Override
         public ScheduledTask run(Plugin plugin, Consumer<ScheduledTask> task, Runnable retired) {
-            return schedule(plugin, task, retired, 0, 0);
+            return schedule(plugin, task, retired, 0, 0, false);
         }
 
         @Override
         public ScheduledTask runDelayed(
                 Plugin plugin, Consumer<ScheduledTask> task, Runnable retired, long delayTicks) {
             checkDelay(delayTicks);
-            return schedule(plugin, task, retired, delayTicks, 0);
+            return schedule(plugin, task, retired, delayTicks, 0, false);
         }
 
         @Override
@@ -419,7 +445,7 @@ public final class VFolia {
                 long periodTicks) {
             checkDelay(initialDelayTicks);
             checkDelay(periodTicks);
-            return schedule(plugin, task, retired, initialDelayTicks, periodTicks);
+            return schedule(plugin, task, retired, initialDelayTicks, periodTicks, false);
         }
 
         private synchronized io.papermc.paper.threadedregions.EntityScheduler book() {
@@ -430,8 +456,13 @@ public final class VFolia {
         }
 
         private ScheduledTask schedule(
-                Plugin plugin, Consumer<ScheduledTask> body, Runnable retired, long delay, long period) {
-            if (!entity.isValid()) {
+                Plugin plugin,
+                Consumer<ScheduledTask> body,
+                Runnable retired,
+                long delay,
+                long period,
+                boolean validated) {
+            if (!validated && !entity.isValid()) {
                 return null;
             }
             FTask task = new FTask(plugin, period > 0);

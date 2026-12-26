@@ -441,16 +441,34 @@ public abstract class VPluginManager implements org.bukkit.plugin.PluginManager 
 
     /** Calls the listeners of one priority ({@code null}: all) of an event. */
     void call(Event event, EventPriority only) {
+        RegisteredListener[] listeners = event.getHandlers().getRegisteredListeners();
+        int len = listeners.length;
+        if (len == 0) {
+            return;
+        }
         boolean async = event.isAsynchronous() && ASYNC_EVENT.get() == null;
         if (async) {
             ASYNC_EVENT.set(Boolean.TRUE);
         }
         try {
-            for (RegisteredListener listener : event.getHandlers().getRegisteredListeners()) {
-                if (only != null && listener.getPriority() != only) {
-                    continue;
+            if (only == null) {
+                for (int i = 0; i < len; i++) {
+                    callListener(event, listeners[i]);
                 }
-                callListener(event, listener);
+            } else {
+                // HandlerList bakes listeners in EventPriority.ordinal() order: stop once past target.
+                int target = only.ordinal();
+                for (int i = 0; i < len; i++) {
+                    RegisteredListener listener = listeners[i];
+                    int p = listener.getPriority().ordinal();
+                    if (p < target) {
+                        continue;
+                    }
+                    if (p > target) {
+                        break;
+                    }
+                    callListener(event, listener);
+                }
             }
         } finally {
             if (async) {

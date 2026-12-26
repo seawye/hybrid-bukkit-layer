@@ -182,20 +182,32 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         return e;
     }
 
-    private Environment environment;
+    private volatile Environment environment;
 
     /** The environment a plugin created the world with (a data pack's dimension type reports it, as on Paper). */
     void environment(Environment environment) {
         this.environment = environment;
     }
 
-    /** {@code {minY, height, logical}} of the world's dimension type, from the server once. */
+    /** Immutable world metadata (minY, height, seed) cached once from the host. */
+    private volatile WorldApi.Info cachedInfo;
+
+    private WorldApi.Info worldInfo() {
+        WorldApi.Info info = cachedInfo;
+        if (info == null) {
+            info = WorldApi.info(id);
+            cachedInfo = info;
+        }
+        return info;
+    }
+
+    /** {@code {minY, height}} of the world's dimension type, from the server once. */
     private volatile int[] bounds;
 
     private int[] bounds() {
         int[] b = bounds;
         if (b == null) {
-            WorldApi.Info info = WorldApi.info(id);
+            WorldApi.Info info = worldInfo();
             b = new int[] {info.minY(), info.height()};
             bounds = b;
         }
@@ -454,17 +466,22 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
         return getBlockAt(location.getBlockX(), location.getBlockY(), location.getBlockZ());
     }
 
+    private static final java.util.Comparator<Player> ARRIVAL_ORDER =
+            java.util.Comparator.comparingLong(p -> ((VPlayer) p).arrival);
+
     @Override
     public List<Player> getPlayers() {
         List<Player> out = new ArrayList<>();
         for (VPlayer p : Layer.server.joinOrder) {
             // as Paper, the quit listeners still find the leaving player in its world
-            if (p.isValid() && p.worldId() == id) {
+            if (p.worldId() == id && p.isValid()) {
                 out.add(p);
             }
         }
         // as Paper: in the order the players entered this world
-        out.sort(java.util.Comparator.comparingLong(p -> ((VPlayer) p).arrival));
+        if (out.size() > 1) {
+            out.sort(ARRIVAL_ORDER);
+        }
         return out;
     }
 
@@ -922,8 +939,7 @@ public abstract class VWorld extends VWorldActions implements VWorldMore {
 
     @Override
     public long getSeed() {
-        WorldApi.Info info = WorldApi.info(id);
-        return info.seed();
+        return worldInfo().seed();
     }
 
     @Override

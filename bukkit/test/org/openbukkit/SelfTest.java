@@ -466,6 +466,7 @@ public final class SelfTest {
         SelfTestPersistenceCompat.run();
         SelfTestInventoryCompat.run();
         sprint5Compat((VWorld) world, player);
+        sprint6PluginSpeedup(player);
         SelfTestKinds.worldParts();
         SelfTestKinds.worldServerAccess(world);
         legacyMaterials(args.length > 1 ? args[1] : null);
@@ -1038,5 +1039,100 @@ public final class SelfTest {
                         && (Boolean.TRUE.equals(snapshot.get("CanPickUpLoot"))
                                 || (snapshot.get("CanPickUpLoot") instanceof Number c && c.intValue() == 1)),
                 "pre-spawn entity properties preserved in NBT snapshot: " + snapshot);
+    }
+
+    /** Sprint-6 plugin speedup: lock-free FTask, VScheduler Consumer task, priority-sliced event dispatch, O(1) getPlayerExact. */
+    static void sprint6PluginSpeedup(Player player) {
+        var plugin = (org.bukkit.plugin.Plugin) java.lang.reflect.Proxy.newProxyInstance(
+                SelfTest.class.getClassLoader(),
+                new Class<?>[] {org.bukkit.plugin.Plugin.class},
+                (p, m, a) -> switch (m.getName()) {
+                    case "isEnabled" -> true;
+                    case "getName" -> "Sprint6Test";
+                    default -> null;
+                });
+
+        // 1. Lock-free VFolia.FTask state transitions (one-shot and repeating with cancel-while-running).
+        var oneShot = new VFolia.FTask(plugin, false);
+        int[] runs = {0};
+        check(
+                oneShot.runOnce(t -> runs[0]++)
+                        && runs[0] == 1
+                        && oneShot.getExecutionState()
+                                == io.papermc.paper.threadedregions.scheduler.ScheduledTask.ExecutionState.FINISHED
+                        && !oneShot.runOnce(t -> runs[0]++)
+                        && oneShot.cancel()
+                                == io.papermc.paper.threadedregions.scheduler.ScheduledTask.CancelledState
+                                        .ALREADY_EXECUTED,
+                "VFolia.FTask one-shot CAS transitions");
+        var repeating = new VFolia.FTask(plugin, true);
+        io.papermc.paper.threadedregions.scheduler.ScheduledTask.CancelledState[] cancelDuringRun = {null};
+        check(
+                repeating.runOnce(t -> cancelDuringRun[0] = t.cancel())
+                        && cancelDuringRun[0]
+                                == io.papermc.paper.threadedregions.scheduler.ScheduledTask.CancelledState
+                                        .NEXT_RUNS_CANCELLED
+                        && repeating.getExecutionState()
+                                == io.papermc.paper.threadedregions.scheduler.ScheduledTask.ExecutionState.CANCELLED
+                        && !repeating.runOnce(t -> runs[0]++),
+                "VFolia.FTask repeating cancel-while-running CAS transitions");
+
+        // 2. VScheduler.Task direct Consumer invocation without CountDownLatch / wrapper array.
+        org.bukkit.scheduler.BukkitTask[] seenTask = {null};
+        var consumerTask = new VScheduler.Task(plugin, t -> seenTask[0] = t, false, false);
+        consumerTask.invoke();
+        check(
+                seenTask[0] == consumerTask && consumerTask.getOwner() == plugin && !consumerTask.isSync(),
+                "VScheduler.Task invokes Consumer directly with self");
+
+        // 3. VPluginManager.call priority-sliced dispatch & O(1) VServer.getPlayerExact.
+        var handlers = new org.bukkit.event.HandlerList();
+        var dummyEvent = new org.bukkit.event.Event() {
+            @Override
+            public org.bukkit.event.HandlerList getHandlers() {
+                return handlers;
+            }
+        };
+        var order = new java.util.ArrayList<org.bukkit.event.EventPriority>();
+        org.bukkit.event.Listener emptyListener = new org.bukkit.event.Listener() {};
+        for (var prio : new org.bukkit.event.EventPriority[] {
+            org.bukkit.event.EventPriority.MONITOR,
+            org.bukkit.event.EventPriority.LOWEST,
+            org.bukkit.event.EventPriority.NORMAL
+        }) {
+            handlers.register(new org.bukkit.plugin.RegisteredListener(
+                    emptyListener, (l, e) -> order.add(prio), prio, plugin, false));
+        }
+        Layer.server.pluginManager.call(dummyEvent, org.bukkit.event.EventPriority.NORMAL);
+        check(
+                order.equals(java.util.List.of(org.bukkit.event.EventPriority.NORMAL)),
+                "VPluginManager.call(event, NORMAL) invokes only NORMAL priority");
+        order.clear();
+        Layer.server.pluginManager.call(dummyEvent, null);
+        check(
+                order.equals(java.util.List.of(
+                        org.bukkit.event.EventPriority.LOWEST,
+                        org.bukkit.event.EventPriority.NORMAL,
+                        org.bukkit.event.EventPriority.MONITOR)),
+                "VPluginManager.call(event, null) invokes all priorities in order");
+        handlers.unregister(plugin);
+
+        VPlayer vp = (VPlayer) player;
+        String lowerName = vp.getName().toLowerCase(java.util.Locale.ROOT);
+        Layer.server.players.put(vp.getUniqueId(), vp);
+        Layer.server.playersByName.put(lowerName, vp);
+        try {
+            check(
+                    Layer.server.getPlayerExact(vp.getName().toUpperCase(java.util.Locale.ROOT)) == vp
+                            && Layer.server.getPlayerExact(null) == null,
+                    "VServer.getPlayerExact resolves via O(1) playersByName map");
+            Layer.server.playersByName.remove(lowerName, vp);
+            check(
+                    Layer.server.getPlayerExact(vp.getName()) == vp,
+                    "VServer.getPlayerExact falls back cleanly when players map is mutated directly");
+        } finally {
+            Layer.server.playersByName.remove(lowerName, vp);
+            Layer.server.players.remove(vp.getUniqueId(), vp);
+        }
     }
 }

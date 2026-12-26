@@ -41,6 +41,8 @@ import org.openbukkit.jvm.Native;
 /** Hybrid as a Bukkit {@link Server} (its generated class is {@code org.bukkit.craftbukkit.CraftServer}). */
 public abstract class VServer extends VServerWorlds {
     final Map<UUID, VPlayer> players = new ConcurrentHashMap<>();
+    /** Lower-case player name -> online player for O(1) {@link #getPlayerExact(String)} lookups. */
+    final Map<String, VPlayer> playersByName = new ConcurrentHashMap<>();
     /** The online players in the order they joined (Paper's player list order). */
     final List<VPlayer> joinOrder = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** The players in the order they joined, which a respawn does not change (the chunks' viewers). */
@@ -174,9 +176,11 @@ public abstract class VServer extends VServerWorlds {
         }
         VPlayer before = players.put(id, p);
         if (before != null) {
+            playersByName.remove(before.getName().toLowerCase(Locale.ROOT), before);
             joinOrder.remove(before);
             connectOrder.remove(before);
         }
+        playersByName.put(p.getName().toLowerCase(Locale.ROOT), p);
         joinOrder.remove(p);
         joinOrder.add(p);
         p.arrived();
@@ -206,6 +210,7 @@ public abstract class VServer extends VServerWorlds {
 
     void left(VPlayer player) {
         players.remove(player.getUniqueId(), player);
+        playersByName.remove(player.getName().toLowerCase(Locale.ROOT), player);
         joinOrder.remove(player);
         connectOrder.remove(player);
         VPlayerViews.forget(player.getUniqueId());
@@ -860,6 +865,16 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public Player getPlayerExact(String name) {
+        if (name == null) {
+            return null;
+        }
+        VPlayer cached = playersByName.get(name.toLowerCase(Locale.ROOT));
+        if (cached != null) {
+            return hiddenByValidation(cached.getUniqueId()) ? null : cached;
+        }
+        if (playersByName.size() == players.size()) {
+            return null;
+        }
         for (VPlayer p : players.values()) {
             if (!hiddenByValidation(p.getUniqueId()) && p.getName().equalsIgnoreCase(name)) {
                 return p;

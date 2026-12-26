@@ -85,6 +85,7 @@ static CALLS: [AtomicUsize; 5] = [
 ];
 
 /// A native function that does nothing, to measure the cost of a Java→native call.
+#[inline]
 extern "C" fn noop(x: i32) -> i32 {
     x
 }
@@ -248,6 +249,7 @@ extern "C" fn jvm_exit(code: jint) {
     ));
 }
 
+#[inline]
 fn str(s: &str) -> abi::Str {
     abi::Str {
         ptr: s.as_ptr(),
@@ -1258,6 +1260,7 @@ fn call_boot(
 
 type Lifecycle = unsafe extern "C" fn(abi::Ctx) -> Status;
 
+#[inline]
 unsafe fn call(slot: usize, ctx: abi::Ctx) -> Status {
     let f = CALLS[slot].load(Ordering::Acquire);
     if f == 0 {

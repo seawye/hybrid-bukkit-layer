@@ -14,6 +14,7 @@
 
 /// Marks the calling thread to be detached from the JVM when it ends; nothing outside Windows.
 /// Java calls it once per thread, on the thread's first upcall.
+#[inline]
 pub(crate) extern "C" fn mark_native_thread() {
     #[cfg(windows)]
     windows::mark();
@@ -21,6 +22,7 @@ pub(crate) extern "C" fn mark_native_thread() {
 
 #[cfg(windows)]
 mod windows {
+    use std::cell::Cell;
     use std::ffi::c_void;
     use std::sync::OnceLock;
     use std::sync::atomic::Ordering;
@@ -35,7 +37,17 @@ mod windows {
     /// The fiber-local storage slot whose callback detaches an ending thread.
     static SLOT: OnceLock<Option<u32>> = OnceLock::new();
 
+    thread_local! {
+        /// Fast-path flag so repeat calls on the same thread skip `GetCurrentThreadId`/`FlsSetValue`.
+        static MARKED: Cell<bool> = const { Cell::new(false) };
+    }
+
+    #[inline]
     pub(super) fn mark() {
+        if MARKED.get() {
+            return;
+        }
+        MARKED.set(true);
         // The thread that created the JVM was not attached by an upcall: it stays as it is.
         // SAFETY: no preconditions.
         if crate::JVM_CREATOR.load(Ordering::Acquire) == unsafe { GetCurrentThreadId() } {

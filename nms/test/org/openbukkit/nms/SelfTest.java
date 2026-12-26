@@ -155,6 +155,7 @@ public final class SelfTest {
         lateTap(uuid, player);
         channelListeners();
         objectHandlers();
+        malformedTapBodies(uuid);
         var quitThread = new java.util.concurrent.atomic.AtomicReference<Thread>();
         var quitDone = new java.util.concurrent.CountDownLatch(1);
         TapChannel tapped = Taps.channel(uuid);
@@ -180,6 +181,34 @@ public final class SelfTest {
                 (used() - heap0) >> 20,
                 ManagementFactory.getClassLoadingMXBean().getLoadedClassCount());
         System.exit(0);
+    }
+
+    /**
+     * Malformed, empty or truncated packet bodies must never throw in {@link Taps}'s VarInt
+     * helpers or while dispatching through a tapped channel.
+     */
+    private static void malformedTapBodies(UUID uuid) {
+        byte[] truncatedVarInt = new byte[] {(byte) 0x80};
+        byte[] overlongVarInt = new byte[] {(byte) 0x80, (byte) 0x80, (byte) 0x80, (byte) 0x80, (byte) 0x80, 0x01};
+        byte[] validHandshake = new byte[] {0x00, (byte) 0x87, 0x06};
+        check(Taps.packetId(null) == -1, "Taps.packetId(null)");
+        check(Taps.packetId(new byte[0]) == -1, "Taps.packetId(empty)");
+        check(Taps.packetId(truncatedVarInt) == -1, "Taps.packetId(truncated VarInt)");
+        check(Taps.packetId(overlongVarInt) == -1, "Taps.packetId(overlong VarInt)");
+        check(Taps.packetId(new byte[] {0x2a}) == 0x2a, "Taps.packetId(valid)");
+        check(Taps.protocol(null) == -1, "Taps.protocol(null)");
+        check(Taps.protocol(new byte[0]) == -1, "Taps.protocol(empty)");
+        check(Taps.protocol(new byte[] {0x00}) == -1, "Taps.protocol(id only)");
+        check(Taps.protocol(truncatedVarInt) == -1, "Taps.protocol(truncated id)");
+        check(Taps.protocol(overlongVarInt) == -1, "Taps.protocol(overlong id)");
+        check(Taps.protocol(new byte[] {0x00, (byte) 0x80}) == -1, "Taps.protocol(truncated protocol)");
+        check(Taps.protocol(validHandshake) == 775, "Taps.protocol(valid 775)");
+        check(
+                Taps.packet(Taps.CLIENTBOUND, Taps.PLAY, 1L, uuid, "127.0.0.1:12345", new byte[0], null) == null,
+                "Taps.packet(empty body) returns null without throwing");
+        check(
+                Taps.packet(Taps.CLIENTBOUND, Taps.PLAY, 1L, uuid, "127.0.0.1:12345", null, null) == null,
+                "Taps.packet(null body) returns null without throwing");
     }
 
     /**

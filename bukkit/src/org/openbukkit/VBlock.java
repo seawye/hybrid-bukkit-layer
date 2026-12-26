@@ -239,9 +239,11 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
         return getRelative(face.getModX() * distance, face.getModY() * distance, face.getModZ() * distance);
     }
 
+    private static final BlockFace[] FACES = BlockFace.values();
+
     @Override
     public BlockFace getFace(Block block) {
-        for (BlockFace face : BlockFace.values()) {
+        for (BlockFace face : FACES) {
             if (block.getX() == x + face.getModX()
                     && block.getY() == y + face.getModY()
                     && block.getZ() == z + face.getModZ()) {
@@ -262,34 +264,36 @@ public abstract class VBlock extends org.bukkit.craftbukkit.block.CraftBlock {
         return LegacyMaterials.data(getBlockData()).getData();
     }
 
-    /** {@code {sky, block}} light here. */
-    private int[] light() {
+    /** {@code (sky << 8) | (block & 0xFF)} light here, avoiding array allocation on hot calls. */
+    private int lightPacked() {
         if (Ctx.asyncTask()) {
-            return Layer.server.scheduler.onWorldAndWait(world.id, this::light);
+            return Layer.server.scheduler.onWorldAndWait(world.id, this::lightPacked);
         }
         NativeAccess.requireChunk(world, x >> 4, z >> 4);
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulBlocks.Light.SIZE);
         int status = SoulBlocks.light(Ctx.current(), Api.world(world.id), pos(s), out);
         Ctx.check(status, "Block light");
-        return new int[] {out.get(JAVA_INT, SoulBlocks.Light.sky), out.get(JAVA_INT, SoulBlocks.Light.block)};
+        return (out.get(JAVA_INT, SoulBlocks.Light.sky) << 8) | (out.get(JAVA_INT, SoulBlocks.Light.block) & 0xFF);
     }
 
     /** Vanilla's {@code getMaxLocalRawBrightness}: block light or sky light less the sky's darkness. */
     @Override
     public byte getLightLevel() {
-        int[] light = light();
-        return (byte) Math.max(light[1], light[0] - world.skyDarken());
+        int light = lightPacked();
+        int sky = light >>> 8;
+        int block = light & 0xFF;
+        return (byte) Math.max(block, sky - world.skyDarken());
     }
 
     @Override
     public byte getLightFromSky() {
-        return (byte) light()[0];
+        return (byte) (lightPacked() >>> 8);
     }
 
     @Override
     public byte getLightFromBlocks() {
-        return (byte) light()[1];
+        return (byte) (lightPacked() & 0xFF);
     }
 
     /** {@code Biome.getTemperature(pos, seaLevel)}: the biome's temperature adjusted for the height (blocks 1.6). */

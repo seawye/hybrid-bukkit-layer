@@ -266,6 +266,9 @@ public final class ServerPackets {
                 return;
             }
             long len = ev.get(JAVA_LONG, SoulNetwork.PacketEvent.body + SoulCore.Bytes.len);
+            if (len <= 0) {
+                return;
+            }
             byte[] body = ev.get(ADDRESS, SoulNetwork.PacketEvent.body + SoulCore.Bytes.ptr)
                     .reinterpret(len)
                     .toArray(JAVA_BYTE);
@@ -563,7 +566,13 @@ public final class ServerPackets {
     /** Paper's {@code PlayerCodeOfConductSendEvent}: plugins may change the code of conduct a configuring player is sent. */
     private static byte[] conduct(long connection, UUID uuid, String address, byte[] body) {
         Reader r = new Reader(body);
+        if (!r.canReadVarInt()) {
+            return null;
+        }
         int packetId = r.varInt();
+        if (!r.canReadString(1 << 18)) {
+            return null;
+        }
         String text = r.string(1 << 18);
         VPlayer p = Layer.server.joining(uuid);
         var profile = VProfile.create(uuid, p == null ? null : p.getName());
@@ -1060,8 +1069,23 @@ public final class ServerPackets {
     private static byte[] status(long connection, UUID player, String address, byte[] body) {
         Hello hello = HELLOS.remove(connection);
         Reader r = new Reader(body);
+        if (!r.canReadVarInt()) {
+            return null;
+        }
         int id = r.varInt();
-        JsonObject json = JsonParser.parseString(r.string(32767)).getAsJsonObject();
+        if (!r.canReadString(32767)) {
+            return null;
+        }
+        JsonObject json;
+        try {
+            JsonElement parsed = JsonParser.parseString(r.string(32767));
+            if (!parsed.isJsonObject()) {
+                return null;
+            }
+            json = parsed.getAsJsonObject();
+        } catch (RuntimeException malformed) {
+            return null;
+        }
         JsonObject version = json.has("version") ? json.getAsJsonObject("version") : new JsonObject();
         JsonObject players = json.has("players") ? json.getAsJsonObject("players") : null;
         Component motd = json.has("description")
@@ -1211,7 +1235,7 @@ public final class ServerPackets {
         int at;
 
         Reader(byte[] b) {
-            this.b = b;
+            this.b = b == null ? new byte[0] : b;
         }
 
         int remaining() {

@@ -57,8 +57,20 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
     }
 
     private static final java.util.Map<EntityType, MethodHandle> TYPED = new java.util.concurrent.ConcurrentHashMap<>();
-    /** Its type when known without asking the server (an entity that is not in its world yet). */
-    EntityType knownType;
+    private static final java.util.Map<String, EntityType> ENTITY_TYPES_BY_KEY = buildEntityTypesByKey();
+
+    private static java.util.Map<String, EntityType> buildEntityTypesByKey() {
+        java.util.Map<String, EntityType> map = new java.util.HashMap<>();
+        for (EntityType t : EntityType.values()) {
+            if (t != EntityType.UNKNOWN) {
+                map.put(t.name().toLowerCase(java.util.Locale.ROOT), t);
+            }
+        }
+        return java.util.Map.copyOf(map);
+    }
+
+    /** Its type when known without asking the server (immutable for the entity's lifetime). */
+    volatile EntityType knownType;
 
     /**
      * An entity whose type is known: an instance of the type's API interface (a zombie is a
@@ -424,8 +436,9 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
 
     @Override
     public EntityType getType() {
-        if (knownType != null) {
-            return knownType;
+        EntityType type = knownType;
+        if (type != null) {
+            return type;
         }
         if (Ctx.asyncTask()) {
             return onOwner(this::getType);
@@ -435,14 +448,9 @@ public abstract class VEntityBase extends org.bukkit.craftbukkit.entity.CraftEnt
         Ctx.check(SoulEntities.kind(Ctx.current(), s.uuid(uuid), out), "Entity.getType");
         String name = Api.keyName(out.get(JAVA_INT, 0));
         NamespacedKey key = name == null ? null : NamespacedKey.fromString(name);
-        for (EntityType t : EntityType.values()) {
-            if (t != EntityType.UNKNOWN
-                    && key != null
-                    && key.getKey().equals(t.name().toLowerCase(java.util.Locale.ROOT))) {
-                return t;
-            }
-        }
-        return EntityType.UNKNOWN;
+        EntityType resolved = key == null ? EntityType.UNKNOWN : ENTITY_TYPES_BY_KEY.getOrDefault(key.getKey(), EntityType.UNKNOWN);
+        knownType = resolved;
+        return resolved;
     }
 
     @Override

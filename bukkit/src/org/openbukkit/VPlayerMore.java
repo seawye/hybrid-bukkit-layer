@@ -340,14 +340,18 @@ public interface VPlayerMore extends Player, VEntityLiving, VPlayerStations, VEn
                             : "execute as " + getUniqueId() + " run spectate " + entity.getUniqueId() + " @s");
             return;
         }
-        var s = Native.scratch();
-        Ctx.check(
-                SoulEntities.set(
-                        Ctx.current(),
-                        s.uuid(getUniqueId()),
-                        SoulEntities.prop.PLAYER_SPECTATOR_TARGET,
-                        NativeProps.uuid(entity == null ? null : entity.getUniqueId())),
-                "Player.setSpectatorTarget");
+        UUID target = entity == null ? null : entity.getUniqueId();
+        ((VPlayerProps) this)
+                .request(
+                        () -> {
+                            var s = Native.scratch();
+                            return SoulEntities.set(
+                                    Ctx.current(),
+                                    s.uuid(getUniqueId()),
+                                    SoulEntities.prop.PLAYER_SPECTATOR_TARGET,
+                                    NativeProps.uuid(target));
+                        },
+                        "Player.setSpectatorTarget");
     }
 
     private void command(String line) {

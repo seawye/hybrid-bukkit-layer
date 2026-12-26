@@ -8,6 +8,7 @@
     reason = "the guard that hands out the raw environment"
 )]
 
+use std::cell::Cell;
 use std::ffi::c_void;
 use std::marker::PhantomData;
 
@@ -15,6 +16,14 @@ use jni_sys::{JNI_OK, JNIEnv, JavaVM, jint, jvalue};
 
 /// JNI version 21, which the layer needs.
 pub(crate) const VERSION: jint = 0x0015_0000;
+
+thread_local! {
+    /// Cached `(vm, env)` for threads currently known to be attached to the JVM.
+    /// Avoids repeated JNI `GetEnv` calls on nested or already-attached transitions;
+    /// cleared in [`Attached::drop`] whenever this guard detaches the thread.
+    static THREAD_ENV: Cell<(*mut JavaVM, *mut JNIEnv)> =
+        const { Cell::new((std::ptr::null_mut(), std::ptr::null_mut())) };
+}
 
 /// The JNI environment of the calling thread while it is attached to the JVM.
 #[derive(Debug)]
@@ -32,12 +41,18 @@ impl Attached {
     ///
     /// # Safety
     /// `vm` is the running JVM.
+    #[inline]
     pub(crate) unsafe fn current(vm: *mut JavaVM) -> Result<Attached, String> {
+        let (cached_vm, cached_env) = THREAD_ENV.get();
+        if cached_vm == vm && !cached_env.is_null() {
+            return Ok(Attached::of(vm, cached_env.cast(), false));
+        }
         let mut env: *mut c_void = std::ptr::null_mut();
         // SAFETY: `vm` is the running JVM (caller); its invocation table is filled by it.
         let invoke = unsafe { &**vm };
         // SAFETY: as above, with a valid out pointer.
         if unsafe { (invoke.v1_2.GetEnv)(vm, &raw mut env, VERSION) } == JNI_OK {
+            THREAD_ENV.set((vm, env.cast()));
             return Ok(Attached::of(vm, env, false));
         }
         // SAFETY: as above; the thread is not attached.
@@ -46,15 +61,19 @@ impl Attached {
         if rc != JNI_OK || env.is_null() {
             return Err(format!("cannot attach the thread to the JVM ({rc})"));
         }
+        THREAD_ENV.set((vm, env.cast()));
         Ok(Attached::of(vm, env, true))
     }
 
     /// The environment `JNI_CreateJavaVM` gave the thread that created the JVM: it stays
     /// attached for the life of the JVM.
+    #[inline]
     pub(crate) fn created(vm: *mut JavaVM, env: *mut c_void) -> Attached {
+        THREAD_ENV.set((vm, env.cast()));
         Attached::of(vm, env, false)
     }
 
+    #[inline]
     fn of(vm: *mut JavaVM, env: *mut c_void, detach: bool) -> Attached {
         Attached {
             vm,
@@ -111,6 +130,7 @@ impl Attached {
 impl Drop for Attached {
     fn drop(&mut self) {
         if self.detach {
+            THREAD_ENV.set((std::ptr::null_mut(), std::ptr::null_mut()));
             // SAFETY: this guard attached the calling thread, which runs no Java code now.
             unsafe { ((**self.vm).v1_1.DetachCurrentThread)(self.vm) };
         }
