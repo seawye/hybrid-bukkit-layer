@@ -1152,10 +1152,11 @@ public final class SelfTest {
             check(
                     inv.getItem(1) == null,
                     "VPlayerInventory.getItem returns null for uncached slot off-owner without status 7");
-        } catch (Throwable t) {
-            System.out.println("STEP4_DEBUG_ERROR: " + t);
-            t.printStackTrace(System.out);
-            throw t;
+            inv.onHeldSlot(2);
+            check(
+                    inv.getHeldItemSlot() == 2
+                            && inv.cachedItem("weapon.mainhand", VPlayerInventory.MAIN_HAND) == null,
+                    "VPlayerInventory.onHeldSlot clears stale MAIN_HAND when target hotbar slot is empty");
         } finally {
             org.openbukkit.jvm.Native.owner = prevOwner;
         }

@@ -89,7 +89,23 @@ public abstract class VPlayerInventory extends VHumanInventory {
             return null;
         }
         VItemStack v = VItemStack.fromSnbt(snbt);
-        return v.isEmpty() ? null : v.mirror(this, index);
+        if (v.isEmpty()) {
+            return null;
+        }
+        return Ctx.mine() ? v.mirror(this, index) : v;
+    }
+
+    void onHeldSlot(int slot) {
+        if (slot < 0 || slot > 8) {
+            return;
+        }
+        cachedHeldSlot = slot;
+        String hotbar = slotCache.get(SLOTS[slot]);
+        if (hotbar != null) {
+            slotCache.put(name(MAIN_HAND), hotbar);
+        } else {
+            slotCache.remove(name(MAIN_HAND));
+        }
     }
 
     void cacheSlot(int index, String slot, String snbt) {
@@ -222,6 +238,8 @@ public abstract class VPlayerInventory extends VHumanInventory {
         String hotbar = slotCache.get(SLOTS[slot]);
         if (hotbar != null) {
             slotCache.put(name(MAIN_HAND), hotbar);
+        } else {
+            slotCache.remove(name(MAIN_HAND));
         }
     }
 }

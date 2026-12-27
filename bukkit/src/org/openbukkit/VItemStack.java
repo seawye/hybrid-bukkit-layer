@@ -61,9 +61,16 @@ public class VItemStack extends ItemStack {
         }
     }
 
+    private static boolean isAir(Material m) {
+        return m == Material.AIR
+                || m == Material.CAVE_AIR
+                || m == Material.VOID_AIR
+                || m == Material.LEGACY_AIR;
+    }
+
     protected VItemStack(Material type, int amount) {
         this.type = type == null ? Material.AIR : type;
-        this.amount = this.type.isAir() ? 0 : amount;
+        this.amount = isAir(this.type) ? 0 : amount;
     }
 
     /** A copy of a stack as read from the server: same type, count and components. */
@@ -198,7 +205,7 @@ public class VItemStack extends ItemStack {
                 ? n.intValue()
                 : m.get("Count") instanceof Number n2 ? n2.intValue() : 1;
         VItemStack v = create(type == null ? Material.AIR : type, count);
-        if (m.get("components") instanceof Map<?, ?> c && !c.isEmpty() && !v.type.isAir()) {
+        if (m.get("components") instanceof Map<?, ?> c && !c.isEmpty() && !isAir(v.type)) {
             v.meta = VItemMeta.fromComponents(v.type, (Map<String, Object>) c);
         }
         return v;
@@ -250,7 +257,7 @@ public class VItemStack extends ItemStack {
      */
     int plainItemId() {
         pull();
-        if (meta != null || type.isAir() || amount < 1 || amount > 99) {
+        if (meta != null || isAir(type) || amount < 1 || amount > 99) {
             return -1;
         }
         return itemIds().byOrdinal[type.ordinal()];
@@ -268,7 +275,7 @@ public class VItemStack extends ItemStack {
     }
 
     private static String snbtOf(Material type, int amount, VItemMeta meta) {
-        if (type.isAir() || amount <= 0) {
+        if (isAir(type) || amount <= 0) {
             return "{}";
         }
         Map<String, Object> m = new LinkedHashMap<>();
@@ -357,7 +364,7 @@ public class VItemStack extends ItemStack {
     @Override
     public boolean isEmpty() {
         pull();
-        return type.isAir() || amount <= 0;
+        return isAir(type) || amount <= 0;
     }
 
     // ----- Meta
@@ -365,7 +372,7 @@ public class VItemStack extends ItemStack {
     @Override
     public ItemMeta getItemMeta() {
         pull();
-        if (type.isAir() || amount <= 0) {
+        if (isAir(type) || amount <= 0) {
             return null;
         }
         return meta == null ? VItemMeta.create(type) : meta.clone();
@@ -410,7 +417,7 @@ public class VItemStack extends ItemStack {
     @Override
     public boolean editPersistentDataContainer(Consumer<PersistentDataContainer> consumer) {
         pull();
-        if (type.isAir() || amount <= 0) {
+        if (isAir(type) || amount <= 0) {
             return false;
         }
         VItemMeta m = (VItemMeta) getItemMeta();
@@ -485,7 +492,7 @@ public class VItemStack extends ItemStack {
 
     private void components(Map<String, Object> c) {
         beforeChange();
-        meta = c.isEmpty() || type.isAir() ? null : VItemMeta.fromComponents(type, c);
+        meta = c.isEmpty() || isAir(type) ? null : VItemMeta.fromComponents(type, c);
         push();
     }
 
