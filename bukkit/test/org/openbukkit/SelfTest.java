@@ -1145,12 +1145,17 @@ public final class SelfTest {
         org.openbukkit.jvm.Native.owner = null;
         try {
             check(inv.getHeldItemSlot() == 0, "VPlayerInventory.getHeldItemSlot returns cached slot off-owner");
+            var handItem = inv.cachedItem("weapon.mainhand", VPlayerInventory.MAIN_HAND);
             check(
-                    inv.cachedItem("weapon.mainhand", VPlayerInventory.MAIN_HAND) != null,
+                    handItem != null && handItem.getType() == org.bukkit.Material.STONE && handItem.getAmount() == 3,
                     "VPlayerInventory cache syncs MAIN_HAND");
             check(
                     inv.getItem(1) == null,
                     "VPlayerInventory.getItem returns null for uncached slot off-owner without status 7");
+        } catch (Throwable t) {
+            System.out.println("STEP4_DEBUG_ERROR: " + t);
+            t.printStackTrace(System.out);
+            throw t;
         } finally {
             org.openbukkit.jvm.Native.owner = prevOwner;
         }
