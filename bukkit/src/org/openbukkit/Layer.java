@@ -602,6 +602,12 @@ public final class Layer implements JvmPlugin {
                     deps.add(real);
                 }
             }
+            // AxGraves 1.34.0 uses PlaceholderAPI on its hologram thread but omits
+            // softdepend. Reverse shutdown must stop the consumer before the provider.
+            if (name.equals("AxGraves") && c.description.getVersion().equals("1.34.0")
+                    && provided.containsKey("PlaceholderAPI")) {
+                deps.add(provided.get("PlaceholderAPI"));
+            }
             for (String d : c.description.getLoadBefore()) {
                 String real = provided.get(d);
                 if (real != null) {
