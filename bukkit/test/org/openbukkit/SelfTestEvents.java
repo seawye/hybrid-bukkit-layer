@@ -825,6 +825,10 @@ final class SelfTestEvents {
      */
     static void entityMore(VWorld world) {
         VPlayer distant = VPlayer.create(world, UUID.randomUUID(), "Distant");
+        var arrow = VEntity.create(world, UUID.randomUUID(), org.bukkit.entity.EntityType.ARROW);
+        check(WorldEvents.eventDamager(arrow, distant) == arrow, "a player-fired arrow is the damage event's damager");
+        check(WorldEvents.eventDamager(null, distant) == distant, "an absent direct entity falls back to the attacker");
+        check(WorldEvents.eventDamager(null, null) == null, "environmental damage has no entity damager");
         check(
                 SelfTest.refuses(distant::getViewDistance, IllegalStateException.class)
                         && SelfTest.refuses(distant::getSimulationDistance, IllegalStateException.class)

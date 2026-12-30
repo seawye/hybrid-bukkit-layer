@@ -711,6 +711,12 @@ final class WorldEvents {
         }
     }
 
+    /** Paper exposes the projectile itself via getDamager(). The shooter remains the
+     * causing entity on the damage source. Older hosts may only supply the attacker. */
+    static Entity eventDamager(Entity direct, Entity attacker) {
+        return direct != null ? direct : attacker;
+    }
+
     private static final class Damage extends Events.State {
         private final EntityDamageEvent event;
         private double damage;
@@ -750,9 +756,7 @@ final class WorldEvents {
                 source.withDirectEntity(direct);
             }
             EntityDamageEvent.DamageCause cause = kind.cause;
-            // The damager: the player behind a projectile when there is one (protection plugins
-            // look for players), else the entity that hit.
-            Entity damager = attacker instanceof VPlayer ? attacker : direct != null ? direct : attacker;
+            Entity damager = eventDamager(direct, attacker);
             DamageSource built = source.build();
             EntityDamageEvent byBlock =
                     damager != null ? null : ProtectionEvents.byBlock(victim, typeKey, cause, built, amount);

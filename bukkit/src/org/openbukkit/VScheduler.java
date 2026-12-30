@@ -142,6 +142,9 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         static final long SLOW_MS = 50;
         static final long WINDOW_MS = 30_000;
         private static final Map<String, SlowTasks> SEEN = new java.util.HashMap<>();
+        // Only the first task past a window boundary needs to scan the map. Keep the
+        // deadline visible without taking SEEN on every normal scheduler callback.
+        private static volatile long nextReport = Long.MAX_VALUE;
         private final long since = System.currentTimeMillis();
         private int count;
         private long longest;
@@ -149,17 +152,23 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         private String longestTask = "";
 
         static void note(Task task, long took) {
-            String plugin = task.plugin.getName();
-            synchronized (SEEN) {
-                if (!SEEN.isEmpty()) {
+            if (took < SLOW_MS) {
+                long due = nextReport;
+                if (due != Long.MAX_VALUE && System.currentTimeMillis() >= due) {
                     report(false);
                 }
-                if (took < SLOW_MS) {
-                    return;
+                return;
+            }
+            String plugin = task.plugin.getName();
+            synchronized (SEEN) {
+                if (System.currentTimeMillis() >= nextReport) {
+                    report(false);
                 }
                 SlowTasks seen = SEEN.get(plugin);
                 if (seen == null) {
-                    SEEN.put(plugin, new SlowTasks());
+                    seen = new SlowTasks();
+                    SEEN.put(plugin, seen);
+                    nextReport = Math.min(nextReport, seen.since + WINDOW_MS);
                     Native.log(
                             SoulCore.log_level.WARN,
                             "Task of " + plugin + " (" + name(task) + ") ran " + took
@@ -198,6 +207,11 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                     }
                     return ended;
                 });
+                long next = Long.MAX_VALUE;
+                for (SlowTasks seen : SEEN.values()) {
+                    next = Math.min(next, seen.since + WINDOW_MS);
+                }
+                nextReport = next;
             }
         }
 
