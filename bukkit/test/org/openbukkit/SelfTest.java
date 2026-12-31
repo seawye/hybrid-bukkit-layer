@@ -366,6 +366,9 @@ public final class SelfTest {
             check(signatures.contains("setDamage(I)V")
                             && signatures.contains("hasDisplayName()Z")
                             && signatures.contains("addEnchant(Lorg/bukkit/enchantments/Enchantment;IZ)Z")
+                            && signatures.contains("damage(IZ)Z")
+                            && signatures.contains("repair(I)V")
+                            && signatures.contains("getLocalizedName()Ljava/lang/String;")
                             && signatures.contains("getDamage()I"),
                     "Purpur item bridge preserves primitive, reference and void signatures");
         }

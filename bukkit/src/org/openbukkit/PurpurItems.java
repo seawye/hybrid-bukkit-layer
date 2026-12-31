@@ -127,6 +127,73 @@ public final class PurpurItems {
         edit(stack, meta -> meta.setUnbreakable(enabled));
     }
 
+    public static String getLocalizedName(ItemStack stack) {
+        return stack.getItemMeta().getLocalizedName();
+    }
+
+    public static void setLocalizedName(ItemStack stack, String name) {
+        edit(stack, meta -> meta.setLocalizedName(name));
+    }
+
+    public static boolean hasLocalizedName(ItemStack stack) {
+        return stack.hasItemMeta() && stack.getItemMeta().hasLocalizedName();
+    }
+
+    public static void repair(ItemStack stack) {
+        repair(stack, 1);
+    }
+
+    public static void repair(ItemStack stack, int amount) {
+        damage(stack, -amount);
+    }
+
+    public static boolean damage(ItemStack stack) {
+        return damage(stack, 1);
+    }
+
+    public static boolean damage(ItemStack stack, int amount) {
+        return damage(stack, amount, false);
+    }
+
+    private static boolean purpurArmor(Material material) {
+        if (material == Material.TURTLE_HELMET) return true;
+        String key = material.name();
+        int split = key.indexOf('_');
+        if (split < 0) return false;
+        return switch (key.substring(0, split)) {
+            case "LEATHER", "CHAINMAIL", "IRON", "GOLDEN", "DIAMOND", "NETHERITE" ->
+                    switch (key.substring(split + 1)) {
+                        case "BOOTS", "HELMET", "LEGGINGS", "CHESTPLATE" -> true;
+                        default -> false;
+                    };
+            default -> false;
+        };
+    }
+
+    public static boolean damage(ItemStack stack, int amount, boolean ignoreUnbreaking) {
+        // Purpur 2670 applies Unbreaking even through the boolean overload and only breaks
+        // beyond the material limit. Keep those observable semantics for binary compatibility.
+        Damageable meta = (Damageable) stack.getItemMeta();
+        int delta = amount;
+        int level = amount > 0 ? meta.getEnchantLevel(Enchantment.UNBREAKING) : 0;
+        if (level > 0) {
+            boolean armor = purpurArmor(stack.getType());
+            var random = java.util.concurrent.ThreadLocalRandom.current();
+            delta = 0;
+            for (int i = 0; i < amount; i++) {
+                if (armor ? random.nextFloat() >= 0.6f : random.nextInt(level + 1) == 0) delta++;
+            }
+        }
+        int result = meta.getDamage() + delta;
+        if (delta != 0 || amount == 0) {
+            meta.setDamage(result);
+            stack.setItemMeta(meta);
+        }
+        if (result <= stack.getType().getMaxDurability()) return false;
+        if (stack.getAmount() > 0) stack.setAmount(0);
+        return true;
+    }
+
     public static boolean hasDamage(ItemStack stack) {
         return stack.hasItemMeta() && ((Damageable) stack.getItemMeta()).hasDamage();
     }
