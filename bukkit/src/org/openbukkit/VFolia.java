@@ -262,7 +262,13 @@ public final class VFolia {
             task.cancel = () -> {
                 own.remove(task);
                 host.run();
-                untilDeadline(VScheduler.GLOBAL, deadline[0], () -> notWaiting(task, deadline[0]));
+                if (plugin.isEnabled()) {
+                    untilDeadline(VScheduler.GLOBAL, deadline[0], () -> notWaiting(task, deadline[0]));
+                } else {
+                    // No plugin callbacks remain to inspect this entry. Do not queue new
+                    // host work during shutdown or retain the disabled class loader.
+                    notWaiting(task, deadline[0]);
+                }
             };
             return task;
         }
@@ -345,6 +351,12 @@ public final class VFolia {
         private final Map<Plugin, java.util.Set<FTask>> tasks = new ConcurrentHashMap<>();
 
         private FTask schedule(Plugin plugin, Consumer<ScheduledTask> body, long delay, long period, TimeUnit unit) {
+            java.util.Objects.requireNonNull(plugin, "Plugin may not be null");
+            java.util.Objects.requireNonNull(body, "Task may not be null");
+            java.util.Objects.requireNonNull(unit, "Time unit may not be null");
+            if (delay < 0) {
+                throw new IllegalArgumentException("Delay may not be < 0");
+            }
             enabled(plugin);
             FTask task = new FTask(plugin, period > 0);
             java.util.Set<FTask> own = tasks.computeIfAbsent(plugin, p -> ConcurrentHashMap.newKeySet());
@@ -362,13 +374,28 @@ public final class VFolia {
                     },
                     0,
                     0);
-            ScheduledFuture<?> future = period > 0
-                    ? TIMER.scheduleAtFixedRate(once, delay, period, unit)
-                    : TIMER.schedule(once, delay, unit);
+            ScheduledFuture<?> future;
+            try {
+                future = period > 0
+                        ? TIMER.scheduleAtFixedRate(once, delay, period, unit)
+                        : TIMER.schedule(once, delay, unit);
+            } catch (RuntimeException e) {
+                own.remove(task);
+                throw e;
+            }
             task.cancel = () -> {
                 future.cancel(false);
                 own.remove(task);
             };
+            // A zero-delay callback or concurrent plugin disable may have cancelled the
+            // task before the future was published. Do not leave a repeating timer alive.
+            if (task.isCancelled()) {
+                task.cancel.run();
+            }
+            if (!plugin.isEnabled()) {
+                task.cancel();
+                if (own.isEmpty()) tasks.remove(plugin, own);
+            }
             return task;
         }
 
@@ -379,7 +406,7 @@ public final class VFolia {
 
         @Override
         public ScheduledTask runDelayed(Plugin plugin, Consumer<ScheduledTask> task, long delay, TimeUnit unit) {
-            return schedule(plugin, task, Math.max(delay, 0), 0, unit);
+            return schedule(plugin, task, delay, 0, unit);
         }
 
         @Override
@@ -388,7 +415,7 @@ public final class VFolia {
             if (period <= 0) {
                 throw new IllegalArgumentException("Period must be > 0");
             }
-            return schedule(plugin, task, Math.max(initialDelay, 0), period, unit);
+            return schedule(plugin, task, initialDelay, period, unit);
         }
 
         @Override

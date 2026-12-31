@@ -1080,6 +1080,24 @@ public final class SelfTest {
                         && !repeating.runOnce(t -> runs[0]++),
                 "VFolia.FTask repeating cancel-while-running CAS transitions");
 
+        check(
+                VScheduler.timerPeriod(0) == 1
+                        && VScheduler.timerPeriod(7) == 7
+                        && VScheduler.timerPeriod(-1) == 0
+                        && VScheduler.timerPeriod(Long.MIN_VALUE) == 0,
+                "Bukkit timers repeat every tick for period zero and run once for negative periods");
+        var unit = java.util.concurrent.TimeUnit.DAYS;
+        check(
+                refuses(() -> VFolia.ASYNC.runDelayed(plugin, t -> {}, -1, unit), IllegalArgumentException.class)
+                        && refuses(
+                                () -> VFolia.ASYNC.runAtFixedRate(plugin, t -> {}, -1, 1, unit),
+                                IllegalArgumentException.class),
+                "Folia async rejects negative delays before publishing a task");
+        var delayed = VFolia.ASYNC.runDelayed(plugin, t -> {}, 1, unit);
+        var periodic = VFolia.ASYNC.runAtFixedRate(plugin, t -> {}, 1, 1, unit);
+        VFolia.ASYNC.cancelTasks(plugin);
+        check(delayed.isCancelled() && periodic.isCancelled(), "plugin cleanup cancels pending Folia timers");
+
         // 2. VScheduler.Task direct Consumer invocation without CountDownLatch / wrapper array.
         org.bukkit.scheduler.BukkitTask[] seenTask = {null};
         var consumerTask = new VScheduler.Task(plugin, t -> seenTask[0] = t, false, false);

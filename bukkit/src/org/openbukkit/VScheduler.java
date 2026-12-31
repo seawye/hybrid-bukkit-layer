@@ -430,6 +430,12 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         }
     }
 
+    // Paper treats zero as a one-tick period only at Bukkit timer entry points.
+    // In the host scheduler, zero is the sentinel for a one-shot task.
+    static long timerPeriod(long period) {
+        return period == 0 ? 1 : Math.max(period, 0);
+    }
+
     @Override
     public BukkitTask runTask(Plugin plugin, Runnable task) {
         return sync(plugin, task, 0, 0);
@@ -442,7 +448,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
 
     @Override
     public BukkitTask runTaskTimer(Plugin plugin, Runnable task, long delay, long period) {
-        return sync(plugin, task, delay, period);
+        return sync(plugin, task, delay, timerPeriod(period));
     }
 
     @Override
@@ -457,7 +463,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
 
     @Override
     public BukkitTask runTaskTimerAsynchronously(Plugin plugin, Runnable task, long delay, long period) {
-        return async(plugin, task, delay, period);
+        return async(plugin, task, delay, timerPeriod(period));
     }
 
     @Override
@@ -472,7 +478,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
 
     @Override
     public int scheduleSyncRepeatingTask(Plugin plugin, Runnable task, long delay, long period) {
-        return sync(plugin, task, delay, period).id;
+        return sync(plugin, task, delay, timerPeriod(period)).id;
     }
 
     // ----- The deprecated BukkitRunnable overloads: refused as on Paper, the runnable schedules itself
@@ -570,7 +576,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
 
     @Override
     public void runTaskTimer(Plugin plugin, Consumer<? super BukkitTask> task, long delay, long period) {
-        syncConsumer(plugin, task, delay, period);
+        syncConsumer(plugin, task, delay, timerPeriod(period));
     }
 
     @Override
@@ -585,7 +591,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
 
     @Override
     public void runTaskTimerAsynchronously(Plugin plugin, Consumer<? super BukkitTask> task, long delay, long period) {
-        asyncConsumer(plugin, task, delay, period);
+        asyncConsumer(plugin, task, delay, timerPeriod(period));
     }
 
     @Override
@@ -600,7 +606,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
 
     @Override
     public int scheduleAsyncRepeatingTask(Plugin plugin, Runnable task, long delay, long period) {
-        return async(plugin, task, delay, period).id;
+        return async(plugin, task, delay, timerPeriod(period)).id;
     }
 
     @Override
