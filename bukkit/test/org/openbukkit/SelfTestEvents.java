@@ -244,12 +244,14 @@ final class SelfTestEvents {
     static void pluginRun595() throws Exception {
         // A draft keeps its identity when its saved data already has a UUID.
         java.util.UUID id = new java.util.UUID(0x0000000100000002L, 0x0000000300000004L);
+        var saved = Snbt.compound("{UUID:[I;0,0,0,0],Item:{id:\"minecraft:stone\"},Rotation:[1.25f,2.0f]}");
+        String original = Snbt.write(saved);
         check(
-                VWorld.withUuid("", id).equals("{UUID:[I;1,2,3,4]}")
-                        && VWorld.withUuid("{UUID:[I;0,0,0,0]}", id).equals("{UUID:[I;1,2,3,4]}")
-                        && VWorld.withUuid("{Item:{id:\"minecraft:stone\"}}", id)
-                                .equals("{UUID:[I;1,2,3,4],Item:{id:\"minecraft:stone\"}}"),
-                "World.spawn from an event hook: the data with the chosen UUID");
+                VWorldActions.withUuid(java.util.Map.of(), id).equals("{UUID:[I;1,2,3,4]}")
+                        && VWorldActions.withUuid(saved, id)
+                                .equals("{UUID:[I;1,2,3,4],Item:{id:\"minecraft:stone\"},Rotation:[1.25f,2.0f]}")
+                        && original.equals(Snbt.write(saved)),
+                "World.spawn writes the chosen UUID once without changing the snapshot or field types");
         // Paper's brigadier: CommandNode.removeCommand (Typewriter unregisters its commands).
         var node = com.mojang.brigadier.builder.LiteralArgumentBuilder.<Object>literal("tw")
                 .then(com.mojang.brigadier.builder.LiteralArgumentBuilder.<Object>literal("a"))

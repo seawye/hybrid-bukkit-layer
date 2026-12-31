@@ -412,7 +412,7 @@ interface VWorldGaps extends World {
                 VEntityKinds.requireSpawnData(data);
                 Location target = at == null ? e.getLocation() : at;
                 if (at != null) data.put("Rotation", List.of(at.getYaw(), at.getPitch()));
-                String snbt = VWorld.withUuid(Snbt.write(data), e.getUniqueId());
+                String snbt = VWorldActions.withUuid(data, e.getUniqueId());
                 VWorld destination = (VWorld) world;
                 int status = destination.addDraft(target, e, snbt, state.source, state.prepared);
                 state.refused = status;

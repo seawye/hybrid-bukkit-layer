@@ -165,15 +165,11 @@ public abstract class VWorldActions extends VWorldRules {
         return new Spawned(status, status == SoulCore.status.OK ? Native.uuid(out) : null);
     }
 
-    /** Entity data as SNBT with its {@code UUID} set (as {@code /summon} takes it). */
-    static String withUuid(String nbt, UUID uuid) {
+    /** Write the typed draft once, keeping its chosen UUID first even when a snapshot supplied another. */
+    static String withUuid(Map<String, Object> fields, UUID uuid) {
         Map<String, Object> data = new java.util.LinkedHashMap<>();
         data.put("UUID", VEntityKinds.uuidNbt(uuid));
-        if (nbt != null && !nbt.isBlank()) {
-            Map<String, Object> supplied = VEntityKinds.compound(nbt);
-            supplied.remove("UUID");
-            data.putAll(supplied);
-        }
+        fields.forEach(data::putIfAbsent);
         return Snbt.write(data);
     }
 

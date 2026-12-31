@@ -299,6 +299,7 @@ final class SelfTestKinds {
                 t.getTranslation().equals(new org.joml.Vector3f(1, 2, 3))
                         && t.getScale().equals(new org.joml.Vector3f(2, 2, 2)),
                 "display transformation from a matrix");
+        draftDisplay(world);
         data.clear();
         var bullet = (org.bukkit.entity.ShulkerBullet)
                 VEntity.create(world, id, org.bukkit.entity.EntityType.SHULKER_BULLET);
@@ -314,6 +315,32 @@ final class SelfTestKinds {
                     "clearing a saved value throws: " + ex.getMessage());
         }
         VEntityKinds.DETACHED.remove(id);
+    }
+
+    private static void draftDisplay(VWorld world) {
+        var display = (org.bukkit.entity.BlockDisplay) VWorldGaps.Unspawned.create(
+                world,
+                org.bukkit.entity.EntityType.BLOCK_DISPLAY,
+                new org.bukkit.Location(world, 1, 2, 3),
+                java.util.Map.of("brightness", java.util.Map.of("extra", 7, "block", 1)));
+        var matrix = new org.joml.Matrix4f().translation(1, 2, 3).scale(2);
+        display.setTransformationMatrix(matrix);
+        matrix.identity();
+        display.setBrightness(new org.bukkit.entity.Display.Brightness(15, 10));
+        display.setTeleportDuration(2);
+        display.setInterpolationDuration(3);
+        display.setViewRange(1.5f);
+        check(
+                display.getTransformation().getTranslation().equals(new org.joml.Vector3f(1, 2, 3))
+                        && display.getTeleportDuration() == 2
+                        && display.getInterpolationDuration() == 3
+                        && display.getViewRange() == 1.5f,
+                "draft display snapshots its input and exposes changes before insertion");
+        var data = VWorldGaps.Unspawned.release(display);
+        check(
+                java.util.Map.of("extra", 7, "block", 15, "sky", 10).equals(data.get("brightness"))
+                        && data.equals(Snbt.compound(Snbt.write(data))),
+                "draft display preserves compound fields and numeric types through spawn serialization");
     }
 
     /** More entity kinds (#550): explosion powers as Vanilla saves them (whole ones on a large fireball). */

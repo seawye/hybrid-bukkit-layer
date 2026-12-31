@@ -532,6 +532,22 @@ final class VEntityObjects {
         return out;
     }
 
+    /**
+     * A spawn consumer sets several display fields before insertion. These setters produce
+     * fresh, already typed NBT (no plugin-owned objects). Keep it until insert serializes the
+     * draft once, preserving compound merges for snapshots and the normal live/removed paths.
+     */
+    private static void displayField(Display display, String key, Object value) {
+        var draft = display instanceof VEntity v && v.removedData == null ? v.draft : null;
+        if (draft == null) {
+            merge(display, key, value);
+        } else if (value instanceof Map<?, ?> && draft.nbt.get(key) instanceof Map<?, ?>) {
+            VEntityKinds.mergeInto(draft.nbt, Map.of(key, value));
+        } else {
+            draft.nbt.put(key, value);
+        }
+    }
+
     public interface KDisplay extends Display {
         @Override
         default Transformation getTransformation() {
@@ -540,7 +556,7 @@ final class VEntityObjects {
 
         @Override
         default void setTransformation(Transformation t) {
-            merge(this, "transformation", transformationNbt(VEntityKinds.notNull(t, "Transformation")));
+            displayField(this, "transformation", transformationNbt(VEntityKinds.notNull(t, "Transformation")));
         }
 
         @Override
@@ -552,7 +568,7 @@ final class VEntityObjects {
             for (float f : rowMajor) {
                 values.add(f);
             }
-            merge(this, "transformation", values);
+            displayField(this, "transformation", values);
         }
 
         @Override
@@ -562,7 +578,7 @@ final class VEntityObjects {
 
         @Override
         default void setInterpolationDuration(int ticks) {
-            merge(this, "interpolation_duration", ticks);
+            displayField(this, "interpolation_duration", ticks);
         }
 
         @Override
@@ -575,7 +591,7 @@ final class VEntityObjects {
             if (ticks < 0 || ticks > 59) {
                 throw new IllegalArgumentException("Teleport duration must be between 0 and 59");
             }
-            merge(this, "teleport_duration", ticks);
+            displayField(this, "teleport_duration", ticks);
         }
 
         @Override
@@ -585,7 +601,7 @@ final class VEntityObjects {
 
         @Override
         default void setViewRange(float range) {
-            merge(this, "view_range", range);
+            displayField(this, "view_range", range);
         }
 
         @Override
@@ -595,7 +611,7 @@ final class VEntityObjects {
 
         @Override
         default void setShadowRadius(float radius) {
-            merge(this, "shadow_radius", radius);
+            displayField(this, "shadow_radius", radius);
         }
 
         @Override
@@ -605,7 +621,7 @@ final class VEntityObjects {
 
         @Override
         default void setShadowStrength(float strength) {
-            merge(this, "shadow_strength", strength);
+            displayField(this, "shadow_strength", strength);
         }
 
         @Override
@@ -615,7 +631,7 @@ final class VEntityObjects {
 
         @Override
         default void setDisplayWidth(float width) {
-            merge(this, "width", width);
+            displayField(this, "width", width);
         }
 
         @Override
@@ -625,7 +641,7 @@ final class VEntityObjects {
 
         @Override
         default void setDisplayHeight(float height) {
-            merge(this, "height", height);
+            displayField(this, "height", height);
         }
 
         @Override
@@ -635,7 +651,7 @@ final class VEntityObjects {
 
         @Override
         default void setInterpolationDelay(int ticks) {
-            merge(this, "start_interpolation", ticks);
+            displayField(this, "start_interpolation", ticks);
         }
 
         @Override
@@ -647,7 +663,7 @@ final class VEntityObjects {
 
         @Override
         default void setBillboard(Display.Billboard billboard) {
-            merge(this, "billboard", VEntityKinds.name(VEntityKinds.notNull(billboard, "Billboard")));
+            displayField(this, "billboard", VEntityKinds.name(VEntityKinds.notNull(billboard, "Billboard")));
         }
 
         @Override
@@ -658,7 +674,7 @@ final class VEntityObjects {
 
         @Override
         default void setGlowColorOverride(Color color) {
-            merge(this, "glow_color_override", color == null ? -1 : color.asARGB());
+            displayField(this, "glow_color_override", color == null ? -1 : color.asARGB());
         }
 
         @Override
@@ -680,7 +696,7 @@ final class VEntityObjects {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("block", brightness.getBlockLight());
             m.put("sky", brightness.getSkyLight());
-            merge(this, "brightness", m);
+            displayField(this, "brightness", m);
         }
     }
 
@@ -812,7 +828,7 @@ final class VEntityObjects {
 
         @Override
         default void setBlock(BlockData block) {
-            merge(this, "block_state", VEntityKinds.blockDataNbt(VEntityKinds.notNull(block, "Block")));
+            displayField(this, "block_state", VEntityKinds.blockDataNbt(VEntityKinds.notNull(block, "Block")));
         }
     }
 
