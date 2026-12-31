@@ -660,6 +660,10 @@ public abstract class VEntityCommon extends VEntityBase {
 
     // ----- Vehicles
 
+    // Paper returns the same Bukkit wrapper that mounted the passenger. Keep it only
+    // while referenced elsewhere and always verify the current mount with the host.
+    private java.lang.ref.WeakReference<VEntityCommon> mountedOn;
+
     @Override
     public Entity getVehicle() {
         if (removedData != null
@@ -673,11 +677,19 @@ public abstract class VEntityCommon extends VEntityBase {
         MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
         int status = SoulEntities.vehicle(Ctx.current(), s.uuid(uuid), out);
         if (status == SoulCore.status.NOT_FOUND) {
+            mountedOn = null;
             requirePresent();
             return null;
         }
         Ctx.check(status, "Entity.getVehicle");
-        return WorldEvents.entity(world, Native.uuid(out), null);
+        var id = Native.uuid(out);
+        var ref = mountedOn;
+        var previous = ref == null ? null : ref.get();
+        if (previous != null && previous.world == world && previous.uuid.equals(id)
+                && previous.removedData == null) return previous;
+        Entity current = WorldEvents.entity(world, id, null);
+        mountedOn = current instanceof VEntityCommon v ? new java.lang.ref.WeakReference<>(v) : null;
+        return current;
     }
 
     @Override
@@ -692,7 +704,9 @@ public abstract class VEntityCommon extends VEntityBase {
             return false;
         }
         var s = Native.scratch();
-        return SoulEntities.dismount(Ctx.current(), s.uuid(uuid)) == SoulCore.status.OK;
+        boolean left = SoulEntities.dismount(Ctx.current(), s.uuid(uuid)) == SoulCore.status.OK;
+        if (left) mountedOn = null;
+        return left;
     }
 
     @Override
@@ -726,6 +740,9 @@ public abstract class VEntityCommon extends VEntityBase {
                 || passenger instanceof VEntity v && v.removedData != null) return false;
         MemorySegment rider = s.uuid(passenger.getUniqueId());
         int status = SoulEntities.mount(Ctx.current(), rider, s.uuid(uuid));
+        if (status == SoulCore.status.OK && passenger instanceof VEntityCommon v) {
+            v.mountedOn = new java.lang.ref.WeakReference<>(this);
+        }
         return status == SoulCore.status.OK;
     }
 
