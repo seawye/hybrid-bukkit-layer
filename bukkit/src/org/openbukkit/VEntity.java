@@ -544,6 +544,12 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
             // asked from an async task (BetterHud's HUD updates): the entity's owner answers
             return onOwner(() -> attribute(attribute, touch));
         }
+        var state = draft;
+        if (state != null && state.handle() == 0) {
+            return state.baseOf(getType(), attribute.getKey().toString()) == null
+                    ? null
+                    : VAttribute.create(this, attribute);
+        }
         int key = Api.key(attribute.getKey().toString());
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulEntities.AttributeValue.SIZE);
@@ -601,6 +607,11 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
         if (Ctx.asyncTask()) {
             return onOwner(() -> attribute(attribute));
         }
+        var state = draft;
+        if (state != null && state.handle() == 0) {
+            double base = state.baseOf(getType(), attribute.getKey().toString());
+            return new double[] {base, base};
+        }
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.getValue");
         var s = Native.scratch();
         MemorySegment out = s.alloc(SoulEntities.AttributeValue.SIZE);
@@ -613,8 +624,8 @@ public abstract class VEntity extends VEntityCommon implements Entity, VEntityMo
 
     void setAttributeBase(org.bukkit.attribute.Attribute attribute, double value) {
         var state = draft;
-        if (state != null && state.handle() == 0 && attribute == org.bukkit.attribute.Attribute.MAX_HEALTH) {
-            state.setProperty(SoulEntities.prop.MAX_HEALTH, value);
+        if (state != null && state.handle() == 0) {
+            state.setBase(attribute.getKey().toString(), value);
             return;
         }
         int key = EntityApi.key(attribute.getKey().toString(), "AttributeInstance.setBaseValue");

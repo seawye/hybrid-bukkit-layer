@@ -169,8 +169,9 @@ public final class NmsMode {
             // A jar that brings Netty itself does not need the server's.
             boolean ownNetty = file.getEntry(NETTY + "Channel.class") != null
                     || file.getEntry(NETTY_CONCURRENT + "DefaultThreadFactory.class") != null;
-            for (JarEntry e : java.util.Collections.list(file.entries())) {
-                if (e.getName().startsWith(OWN_ADAPTERS) || replaced.stream().anyMatch(e.getName()::startsWith)) {
+            for (var entries = file.entries(); entries.hasMoreElements(); ) {
+                JarEntry e = entries.nextElement();
+                if (isReplaced(e.getName(), replaced)) {
                     // WorldEdit's and FAWE's adapters per Minecraft version and the classes a
                     // plugin's adapter replaces: the layer brings its own
                     continue;
@@ -195,8 +196,7 @@ public final class NmsMode {
                     }
                 } else if (e.getName().endsWith(".class")) {
                     try (InputStream in = file.getInputStream(e)) {
-                        byte[] bytes = in.readAllBytes();
-                        String text = new String(bytes, StandardCharsets.ISO_8859_1);
+                        String text = classText(in, e.getSize());
                         if (text.contains(PLUGIN_LOADER)) {
                             var library = LIBRARIES_WITH_INTERNALS.matcher(text);
                             if (library.find()) {
@@ -210,7 +210,7 @@ public final class NmsMode {
                                 return e.getName() + " -> library " + library.group();
                             }
                         }
-                        String hit = scan(bytes, reflected, ownNetty);
+                        String hit = scan(text, reflected, ownNetty);
                         if (hit != null) {
                             return e.getName() + " -> " + hit;
                         }
@@ -219,7 +219,8 @@ public final class NmsMode {
                     try (ZipInputStream nested = new ZipInputStream(file.getInputStream(e))) {
                         for (var n = nested.getNextEntry(); n != null; n = nested.getNextEntry()) {
                             if (n.getName().endsWith(".class")) {
-                                String hit = scan(nested.readAllBytes(), reflected, ownNetty);
+                                String text = new String(nested.readAllBytes(), StandardCharsets.ISO_8859_1);
+                                String hit = scan(text, reflected, ownNetty);
                                 if (hit != null) {
                                     return e.getName() + "!" + n.getName() + " -> " + hit;
                                 }
@@ -330,6 +331,34 @@ public final class NmsMode {
     /** Where WorldEdit and FastAsyncWorldEdit keep their adapters per Minecraft version. */
     private static final String OWN_ADAPTERS = "com/sk89q/worldedit/bukkit/adapter/";
 
+    /** Avoid readAllBytes' scratch buffer and extra copy for every small class in an uncached jar. */
+    private static String classText(InputStream in, long size) throws IOException {
+        // Limit eager allocation and keep reading to EOF even for inaccurate zip metadata.
+        if (size < 0 || size > 65536) {
+            return new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
+        }
+        byte[] bytes = new byte[(int) size];
+        int count = in.readNBytes(bytes, 0, bytes.length);
+        String text = new String(bytes, 0, count, StandardCharsets.ISO_8859_1);
+        int next = in.read();
+        if (next < 0) {
+            return text;
+        }
+        return text + (char) next + new String(in.readAllBytes(), StandardCharsets.ISO_8859_1);
+    }
+
+    private static boolean isReplaced(String name, List<String> replaced) {
+        if (name.startsWith(OWN_ADAPTERS)) {
+            return true;
+        }
+        for (int i = 0; i < replaced.size(); i++) {
+            if (name.startsWith(replaced.get(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * The server's Netty channels: plugins that hook into the network (ViaVersion, PacketEvents)
      * or run their own servers on it (Plasmo Voice) take Netty from the server, which has it in
@@ -353,8 +382,7 @@ public final class NmsMode {
      * The first internal class a class file links to, null without one; reflective names go to
      * {@code reflected}. Netty's classes count unless the jar brings its own ({@code ownNetty}).
      */
-    private static String scan(byte[] cls, java.util.Set<String> reflected, boolean ownNetty) {
-        String text = new String(cls, StandardCharsets.ISO_8859_1);
+    private static String scan(String text, java.util.Set<String> reflected, boolean ownNetty) {
         for (String marker : MARKERS) {
             if (ownNetty && (marker.equals(NETTY) || marker.equals(NETTY_CONCURRENT))) {
                 continue;

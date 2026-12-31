@@ -49,6 +49,20 @@ final class SelfTestKinds {
      * (on entities whose data the layer keeps itself).
      */
     static void entityKinds(VWorld world) throws Exception {
+        var draft = new VWorldGaps.Unspawned.State(new java.util.LinkedHashMap<>());
+        var mods = java.util.List.of(java.util.Map.of("id", "test:boost", "amount", 1.0));
+        String camera = "minecraft:camera_distance";
+        draft.nbt.put("attributes", java.util.List.of(java.util.Map.of("id", camera, "base", 4.0, "modifiers", mods)));
+        draft.setBase("minecraft:max_health", 17.0);
+        draft.setBase(camera, 1.0);
+        draft.setBase(camera, 0.0);
+        var type = org.bukkit.entity.EntityType.ARMOR_STAND;
+        check(draft.baseOf(type, camera) == 0.0
+                        && draft.baseOf(type, "minecraft:max_health") == 17.0
+                        && draft.snapshot().get("attributes") instanceof java.util.List<?> attrs
+                        && attrs.size() == 2
+                        && attrs.contains(java.util.Map.of("id", camera, "base", 0.0, "modifiers", mods)),
+                "pre-spawn base changes retain other attributes and modifiers");
         entityRoundTrips(world);
         entityData(world);
         goneNotNull(world);
@@ -597,7 +611,29 @@ final class SelfTestKinds {
         check(
                 scan.apply(java.util.Map.of("x/lib/takenaka/accessor/platform/MapperPlatforms.class", "")) != null,
                 "takenaka's accessors start NMS mode (ScreamingBedWars)");
+        nmsAdapters();
         legacyBytecode();
+    }
+
+    private static void nmsAdapters() throws Exception {
+        File jar = File.createTempFile("adapters", ".jar");
+        jar.deleteOnExit();
+        try (var out = new java.util.jar.JarOutputStream(new java.io.FileOutputStream(jar))) {
+            for (String path : java.util.List.of("com/sk89q/worldedit/bukkit/adapter/", "x/v1/", "x/v2/")) {
+                out.putNextEntry(new java.util.jar.JarEntry(path + "Adapter.class"));
+                out.write("net/minecraft/world/World".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+            }
+        }
+        check(
+                "x/v1/Adapter.class -> net/minecraft/world/World".equals(NmsMode.usesInternals(jar)),
+                "NMS scan ignores built-in WorldEdit adapters and returns the first match");
+        check(
+                "x/v2/Adapter.class -> net/minecraft/world/World"
+                        .equals(NmsMode.usesInternals(jar, java.util.List.of("x/v1/"))),
+                "NMS scan resumes after replaced adapter classes");
+        check(
+                NmsMode.usesInternals(jar, java.util.List.of("x/v1/", "x/v2/")) == null,
+                "NMS scan ignores all replaced adapters");
     }
 
     /** Classes built against an older API: moved types get their new names, CraftBukkit's descriptors resolve (#521). */

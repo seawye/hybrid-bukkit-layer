@@ -215,6 +215,42 @@ interface VWorldGaps extends World {
                 };
             }
 
+            // A snapshot or a non-Mob (e.g. ArmorStand) has no native handle before insertion.
+            // Defaults belong to the entity type, not the global attribute registry.
+            private static final Map<EntityType, Map<String, Double>> BASES =
+                    new java.util.concurrent.ConcurrentHashMap<>();
+
+            Double baseOf(EntityType type, String attribute) {
+                Double saved = attributeBase(attribute);
+                if (saved != null) return saved;
+                return BASES.computeIfAbsent(type, t -> {
+                    var entry = VWorld.registryEntry("minecraft:entity_type", t.getKey().toString());
+                    var attrs = entry.getAsJsonObject("attributes");
+                    if (attrs == null) return Map.of();
+                    Map<String, Double> bases = new LinkedHashMap<>();
+                    attrs.entrySet().forEach(e -> bases.put(e.getKey(), e.getValue().getAsDouble()));
+                    return Map.copyOf(bases);
+                }).get(attribute);
+            }
+
+            void setBase(String attribute, double value) {
+                var entries = new ArrayList<Object>();
+                var changed = new LinkedHashMap<String, Object>();
+                if (nbt.get("attributes") instanceof List<?> list) {
+                    for (Object o : list) {
+                        if (o instanceof Map<?, ?> m && attribute.equals(m.get("id"))) {
+                            m.forEach((k, v) -> changed.put((String) k, v));
+                        } else {
+                            entries.add(o);
+                        }
+                    }
+                }
+                changed.put("id", attribute);
+                changed.put("base", value);
+                entries.add(changed);
+                nbt.put("attributes", entries);
+            }
+
             private Double attributeBase(String attribute) {
                 if (nbt.get("attributes") instanceof List<?> list) {
                     for (Object o : list) {
