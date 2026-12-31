@@ -142,6 +142,7 @@ public final class LayerLoader extends URLClassLoader {
 
     @Override
     protected Class<?> findClass(String name) throws ClassNotFoundException {
+        if (name.equals("org.bukkit.inventory.ItemStack")) return itemStack(name);
         boolean attached = nms != null;
         if (!attached && NMS_ONLY.contains(name)) {
             throw new ClassNotFoundException(name);
@@ -163,6 +164,49 @@ public final class LayerLoader extends URLClassLoader {
         } catch (java.io.IOException e) {
             throw new ClassNotFoundException(name, e);
         }
+    }
+
+    // Add Purpur's ItemStack convenience methods without replacing Paper's API jar.
+    // Only reference Bukkit types by descriptor here: the bootstrap loader has no API.
+    private Class<?> itemStack(String name) throws ClassNotFoundException {
+        var source = findResource("org/bukkit/inventory/ItemStack.class");
+        var delegates = findResource("org/openbukkit/PurpurItems.class");
+        if (source == null || delegates == null) return super.findClass(name);
+        try (var api = source.openStream(); var helper = delegates.openStream()) {
+            byte[] bytes = withItemAccess(api.readAllBytes(), helper.readAllBytes());
+            return defineClass(name, bytes, 0, bytes.length);
+        } catch (java.io.IOException e) {
+            throw new ClassNotFoundException(name, e);
+        }
+    }
+
+    /** The transformed API bytes, also used by the self-test without starting a world. */
+    public static byte[] withItemAccess(byte[] api, byte[] helper) {
+        var cf = java.lang.classfile.ClassFile.of();
+        var stack = cf.parse(api);
+        var methods = cf.parse(helper);
+        var existing = new java.util.HashSet<String>();
+        stack.methods().forEach(m -> existing.add(m.methodName().stringValue() + m.methodType().stringValue()));
+        return cf.transformClass(stack, java.lang.classfile.ClassTransform.endHandler(cb -> {
+            for (var m : methods.methods()) {
+                if (!m.flags().has(java.lang.reflect.AccessFlag.PUBLIC)
+                        || !m.flags().has(java.lang.reflect.AccessFlag.STATIC)) continue;
+                var target = m.methodTypeSymbol();
+                if (target.parameterCount() == 0
+                        || !target.parameterType(0).equals(stack.thisClass().asSymbol())) continue;
+                var type = target.dropParameterTypes(0, 1);
+                String method = m.methodName().stringValue();
+                if (existing.contains(method + type.descriptorString())) continue;
+                cb.withMethodBody(method, type, java.lang.classfile.ClassFile.ACC_PUBLIC, code -> {
+                    code.aload(0);
+                    for (int i = 0; i < type.parameterCount(); i++) {
+                        code.loadLocal(java.lang.classfile.TypeKind.from(type.parameterType(i)), code.parameterSlot(i));
+                    }
+                    code.invokestatic(methods.thisClass().asSymbol(), method, target);
+                    code.return_(java.lang.classfile.TypeKind.from(type.returnType()));
+                });
+            }
+        }));
     }
 
     private Class<?> defineOpened(String name) throws ClassNotFoundException {

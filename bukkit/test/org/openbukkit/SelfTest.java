@@ -351,6 +351,24 @@ public final class SelfTest {
     }
 
     public static void main(String[] args) throws Throwable {
+        try (var stack = org.bukkit.inventory.ItemStack.class.getResourceAsStream("ItemStack.class");
+                var helper = PurpurItems.class.getResourceAsStream("PurpurItems.class")) {
+            var methods = helper.readAllBytes();
+            var once = org.openbukkit.boot.LayerLoader.withItemAccess(stack.readAllBytes(), methods);
+            var twice = org.openbukkit.boot.LayerLoader.withItemAccess(once, methods);
+            var parsed = java.lang.classfile.ClassFile.of().parse(twice);
+            var signatures = new java.util.HashSet<String>();
+            for (var m : parsed.methods()) {
+                if (!signatures.add(m.methodName().stringValue() + m.methodType().stringValue())) {
+                    throw new AssertionError("duplicate method on transformed ItemStack");
+                }
+            }
+            check(signatures.contains("setDamage(I)V")
+                            && signatures.contains("hasDisplayName()Z")
+                            && signatures.contains("addEnchant(Lorg/bukkit/enchantments/Enchantment;IZ)Z")
+                            && signatures.contains("getDamage()I"),
+                    "Purpur item bridge preserves primitive, reference and void signatures");
+        }
         abiLayouts();
         bareLayer();
         versionAndGenerated(args);
