@@ -374,13 +374,14 @@ public final class VEntityKinds {
         return VTileState.textNbt(c);
     }
 
-    /** A block state as Vanilla saves it ({@code {Name, Properties}}), null for none. */
+    /** BlockState.CODEC uses a plain id or {id, properties}. NbtUtils uses {Name, Properties}. */
     static BlockData blockData(Object v) {
-        if (!(v instanceof Map<?, ?> m) || !(m.get("Name") instanceof String name)) {
-            return null;
-        }
+        if (v instanceof String id) return Bukkit.createBlockData(id);
+        if (!(v instanceof Map<?, ?> m)) return null;
+        boolean codec = m.get("id") instanceof String;
+        if (!(m.get(codec ? "id" : "Name") instanceof String name)) return null;
         StringBuilder b = new StringBuilder(name);
-        if (m.get("Properties") instanceof Map<?, ?> p && !p.isEmpty()) {
+        if (m.get(codec ? "properties" : "Properties") instanceof Map<?, ?> p && !p.isEmpty()) {
             b.append('[');
             boolean first = true;
             for (var en : p.entrySet()) {
