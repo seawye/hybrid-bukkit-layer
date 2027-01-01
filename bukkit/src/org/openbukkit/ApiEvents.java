@@ -143,7 +143,9 @@ final class ApiEvents {
         if (!Events.listens(org.bukkit.event.entity.EntityTeleportEvent.class)) {
             return to;
         }
-        var event = new org.bukkit.event.entity.EntityTeleportEvent(entity, entity.getLocation(), to);
+        // Preserve the caller's Location when a listener modifies the destination.
+        // With no listeners the host reads the original directly, without allocating a copy.
+        var event = new org.bukkit.event.entity.EntityTeleportEvent(entity, entity.getLocation(), to.clone());
         return call(event) ? event.getTo() : null;
     }
 

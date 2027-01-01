@@ -423,7 +423,7 @@ public abstract class VEntityCommon extends VEntityBase {
         checkDestination(location);
         if (!isValid()) return false;
         // The 26.4 host moves the passenger stack and dismounts a rider only on commit.
-        Location to = ApiEvents.teleport(this, location.clone());
+        Location to = ApiEvents.teleport(this, location);
         if (to == null) return false;
         checkDestination(to);
         return moveToHost(to);
