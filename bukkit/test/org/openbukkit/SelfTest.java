@@ -1114,6 +1114,17 @@ public final class SelfTest {
                                 () -> VFolia.ASYNC.runAtFixedRate(plugin, t -> {}, -1, 1, unit),
                                 IllegalArgumentException.class),
                 "Folia async rejects negative delays before publishing a task");
+        var timer = AsyncTimers.create("timer cancellation test");
+        try {
+            var retained = timer.schedule(() -> {}, 1, unit);
+            for (int i = 0; i < 1024; i++) {
+                timer.schedule(() -> {}, 2, unit).cancel(false);
+            }
+            check(timer.getQueue().size() == 1 && timer.getQueue().peek() == retained,
+                    "async cancellation removes delayed entries behind a live timer immediately");
+        } finally {
+            timer.shutdownNow();
+        }
         var delayed = VFolia.ASYNC.runDelayed(plugin, t -> {}, 1, unit);
         var periodic = VFolia.ASYNC.runAtFixedRate(plugin, t -> {}, 1, 1, unit);
         VFolia.ASYNC.cancelTasks(plugin);

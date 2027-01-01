@@ -34,11 +34,7 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
     private static final AtomicInteger IDS = new AtomicInteger();
     static final Map<Integer, Task> TASKS = new ConcurrentHashMap<>();
     private final ExecutorService async = Executors.newCachedThreadPool(AsyncThread::new);
-    private final ScheduledExecutorService asyncTimer = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "Open Bukkit Layer async timer");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ScheduledExecutorService asyncTimer = AsyncTimers.create("Open Bukkit Layer async timer");
 
     /** A thread of the layer's async tasks: it may wait for a world's owner ({@link #onWorldAndWait}). */
     static final class AsyncThread extends Thread {

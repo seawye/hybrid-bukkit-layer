@@ -8,7 +8,6 @@ import io.papermc.paper.threadedregions.scheduler.RegionScheduler;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -28,11 +27,7 @@ import org.bukkit.plugin.Plugin;
 public final class VFolia {
     private VFolia() {}
 
-    private static final ScheduledExecutorService TIMER = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "Open Bukkit Layer async scheduler");
-        t.setDaemon(true);
-        return t;
-    });
+    private static final ScheduledExecutorService TIMER = AsyncTimers.create("Open Bukkit Layer async scheduler");
 
     /**
      * Paper's {@code MinecraftServer.currentTick} while NMS mode runs (set at each tick start): the
