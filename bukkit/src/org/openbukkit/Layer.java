@@ -171,6 +171,7 @@ public final class Layer implements JvmPlugin {
                 .toAbsolutePath()
                 .normalize()
                 .getParent();
+        optional("mod discovery", () -> org.openbukkit.mods.ModDiscovery.scan(dir.getParent()));
         List<Path> jars;
         try (var files = Files.list(dir)) {
             jars = files.filter(p -> p.toString().endsWith(".jar")).sorted().toList();
