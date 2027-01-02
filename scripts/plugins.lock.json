@@ -213,5 +213,65 @@
     "url": "https://cdn.modrinth.com/data/9eGKb6K1/versions/D1HSyonS/voicechat-bukkit-2.6.28.jar",
     "version": "bukkit-2.6.28",
     "sha256": "0765ea4edcd45e244fd2aa2f96d5ccaebb29494903e7186f39ea300d575718bc"
+  },
+  "Chunky": {
+    "source": "modrinth:fALzjamp",
+    "url": "https://cdn.modrinth.com/data/fALzjamp/versions/OHR5NWjD/Chunky-Paper-1.5.123.jar",
+    "version": "1.5.123",
+    "sha256": "3666cb5fe003a977db0d4acc3519584d3a08f3ddb2d0dd9f92e99ca54e58dc3b"
+  },
+  "TAB": {
+    "source": "modrinth:gG7VFbG0",
+    "url": "https://cdn.modrinth.com/data/gG7VFbG0/versions/OhuNIUO2/TAB%20v6.3.0.jar",
+    "version": "6.3.0",
+    "sha256": "cc3abae189503a34d4d70aa869a9d9e85f9b6328b55588d26c0fbb52bf2a2000"
+  },
+  "MiniMOTD": {
+    "source": "modrinth:16vhQOQN",
+    "url": "https://cdn.modrinth.com/data/16vhQOQN/versions/O7m5YIEb/minimotd-bukkit-2.4.0.jar",
+    "version": "2.4.0",
+    "sha256": "e73c4208c3533345e9e4c1a0258c9434dc22d82a8e267a21f9630125e35ab74e"
+  },
+  "PacketEvents": {
+    "source": "modrinth:HYKaKraK",
+    "url": "https://cdn.modrinth.com/data/HYKaKraK/versions/qayhOCO2/packetevents-spigot-2.15.1.jar",
+    "version": "2.15.1+spigot",
+    "sha256": "7574f06ce5bbe2fc6c342c220465eeba4bae95b1aa9765d7ae2c636f370ddd53"
+  },
+  "ViaVersion": {
+    "source": "modrinth:P1OZGk5p",
+    "url": "https://cdn.modrinth.com/data/P1OZGk5p/versions/R8cIXP4F/ViaVersion-5.13.3-SNAPSHOT.jar",
+    "version": "5.13.3-SNAPSHOT+1193",
+    "sha256": "c4a623e2ebc779b42253f010ae2fded492208dbd0bb30228dc8868938e16b8b0"
+  },
+  "FancyNpcs": {
+    "source": "modrinth:EeyAn23L",
+    "url": "https://cdn.modrinth.com/data/EeyAn23L/versions/CS2OAZwQ/FancyNpcs-2.13.1.jar",
+    "version": "2.13.1",
+    "sha256": "c27d9a431630e65c390a270c6fbbe06535407b535cba10164fd8eb6057756eba"
+  },
+  "FancyHolograms": {
+    "source": "modrinth:5QNgOj66",
+    "url": "https://cdn.modrinth.com/data/5QNgOj66/versions/wIddtZfk/FancyHolograms-3.0.0-SNAPSHOT.106.jar",
+    "version": "3.0.0-SNAPSHOT.106",
+    "sha256": "881dad8798affb8b9f47bf634db2027834211deb495b1f3dd0733fe74390d12a"
+  },
+  "AuraSkills": {
+    "source": "modrinth:uDdZAVls",
+    "url": "https://cdn.modrinth.com/data/uDdZAVls/versions/SBBKhB53/AuraSkills-2.4.2.jar",
+    "version": "2.4.2",
+    "sha256": "2d5095c64975567e6dd9e6c4ea25baae5c8ceaaf5a6fce89741fa39030c87c2d"
+  },
+  "FastAsyncWorldEdit": {
+    "source": "modrinth:z4HZZnLr",
+    "url": "https://cdn.modrinth.com/data/z4HZZnLr/versions/Tu9mQnl2/FastAsyncWorldEdit-Paper-2.17.0.jar",
+    "version": "2.17.0",
+    "sha256": "ba24d04cd9d7d37f4e05da3b8886512b2643595f9a89c5dda5d7977e056d9032"
+  },
+  "GriefPrevention": {
+    "source": "modrinth:O4o4mKaq",
+    "url": "https://cdn.modrinth.com/data/O4o4mKaq/versions/MtwPHMAS/GriefPrevention.jar",
+    "version": "16.18.8",
+    "sha256": "83d199575808ddbab49de36990b99ed1e5549a8c4e844a9906ac30e90fe51701"
   }
 }

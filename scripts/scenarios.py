@@ -1071,6 +1071,37 @@ SCENARIOS = [
          "why": "InteractiveChat 2026.1.3 has no internals for Paper 26.4 and leaves its [item] marker in the line"
                 " there; told 26.3 by the layer, it shows the item",
          "expect": [r"look at my \[item\.minecraft\.diamond_sword\]"]}}},
+    # Modrinth Folia/Paper/Purpur functional scenarios (Sprint 10 expansion).
+    {"name": "Chunky", "plugins": ["Chunky"], "mask": NUMBERS, "steps": [
+        "con chunky radius 32", "wait 1", "con chunky start", "wait 3", "con chunky cancel", "wait 1",
+    ]},
+    {"name": "TAB", "plugins": ["TAB"], "steps": [
+        "wait 2", "con tab reload", "wait 2", "a /tab", "wait 1", "chat tab",
+    ]},
+    {"name": "MiniMOTD", "plugins": ["MiniMOTD"], "steps": [
+        "wait 1", "con minimotd reload", "wait 1", "con minimotd about", "wait 1",
+    ]},
+    {"name": "PacketEvents", "plugins": ["PacketEvents"], "steps": [
+        "wait 2", "con packetevents", "wait 1",
+    ]},
+    {"name": "ViaVersion", "plugins": ["ViaVersion"], "steps": [
+        "wait 2", "con viaver list", "wait 1",
+    ]},
+    {"name": "FancyNpcs", "plugins": ["FancyNpcs"], "steps": [
+        "wait 2", "a /npc create testnpc", "wait 2", "a /npc list", "wait 1", "chat list",
+        "a /npc remove testnpc", "wait 1",
+    ]},
+    {"name": "FancyHolograms", "plugins": ["FancyHolograms"], "steps": [
+        "wait 2", "a /holo create text testholo", "wait 2", "a /holo list", "wait 1", "chat list",
+        "a /holo remove testholo", "wait 1",
+    ]},
+    {"name": "AuraSkills", "plugins": ["AuraSkills"], "steps": [
+        "wait 2", "con sk xp add pt00000 farming 50", "wait 1", "a /skills", "wait 2", "a !close", "wait 1",
+    ]},
+    {"name": "FastAsyncWorldEdit", "plugins": ["FastAsyncWorldEdit"], "steps": [
+        "wait 2", "a //pos1 4,200,4", "a //pos2 6,200,6", "wait 1", "a //set gold_block", "wait 3",
+        "probe area blocks world 4 200 4 6 200 6",
+    ]},
 ]
 
 # The fixed set: popular plugins with their main commands, run every night (CI) with the jars
