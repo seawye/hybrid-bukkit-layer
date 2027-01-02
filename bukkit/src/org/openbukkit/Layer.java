@@ -479,6 +479,12 @@ public final class Layer implements JvmPlugin {
         return api.strip().startsWith(major);
     }
 
+    private static final java.util.Set<String> FOLIA_PLUGINS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    static boolean isFoliaSupported(org.bukkit.plugin.Plugin plugin) {
+        return plugin != null && FOLIA_PLUGINS.contains(plugin.getName());
+    }
+
     /** Reads {@code paper-plugin.yml} or {@code plugin.yml} of a jar; null without either. */
     Candidate describe(File file) throws Exception {
         try (JarFile jar = new JarFile(file)) {
@@ -486,9 +492,13 @@ public final class Layer implements JvmPlugin {
             if (paper != null) {
                 try (InputStream in = jar.getInputStream(paper)) {
                     Map<String, Object> yml = new Yaml().load(in);
+                    PluginDescriptionFile desc = fromPaperYml(yml, file);
+                    if (Boolean.TRUE.equals(yml.get("folia-supported"))) {
+                        FOLIA_PLUGINS.add(desc.getName());
+                    }
                     return new Candidate(
                             file,
-                            fromPaperYml(yml, file),
+                            desc,
                             true,
                             className(yml.get("bootstrapper")),
                             className(yml.get("loader")));
@@ -500,7 +510,13 @@ public final class Layer implements JvmPlugin {
                 return null;
             }
             try (InputStream in = jar.getInputStream(yml)) {
-                return new Candidate(file, new PluginDescriptionFile(in), false);
+                byte[] raw = in.readAllBytes();
+                PluginDescriptionFile desc = new PluginDescriptionFile(new java.io.ByteArrayInputStream(raw));
+                Object parsed = new Yaml().load(new java.io.ByteArrayInputStream(raw));
+                if (parsed instanceof Map<?, ?> m && Boolean.TRUE.equals(m.get("folia-supported"))) {
+                    FOLIA_PLUGINS.add(desc.getName());
+                }
+                return new Candidate(file, desc, false);
             }
         }
     }
