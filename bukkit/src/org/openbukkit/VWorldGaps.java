@@ -129,6 +129,7 @@ interface VWorldGaps extends World {
             VWorldActions.DropSource source;
             private Entity fresh;
             volatile long prepared;
+            volatile int blockStateId;
             private java.lang.ref.Cleaner.Cleanable cleanup;
 
             synchronized long handle() {
@@ -407,26 +408,71 @@ interface VWorldGaps extends World {
                         || e instanceof org.bukkit.entity.Creeper creeper && creeper.getIgniter() != null) {
                     throw new UnsupportedOperationException("Cannot preserve this entity's spawn data");
                 }
-                Map<String, Object> data = state.spawnData();
-                data.remove("Pos");
-                VEntityKinds.requireSpawnData(data);
                 Location target = at == null ? e.getLocation() : at;
-                if (at != null) data.put("Rotation", List.of(at.getYaw(), at.getPitch()));
-                String snbt = VWorldActions.withUuid(data, e.getUniqueId());
                 VWorld destination = (VWorld) world;
-                int status = destination.addDraft(target, e, snbt, state.source, state.prepared);
+                int status;
+                boolean binaryAppliedHidden = false;
+                if (SoulEntities.hostMinor() >= 23
+                        && state.source == null
+                        && state.prepared == 0
+                        && state.data.isEmpty()
+                        && canSpawnBinary(state)) {
+                    int flags = 0;
+                    Double vis = state.afterSpawn.get(SoulEntities.prop.VISIBLE_BY_DEFAULT);
+                    if (vis != null && vis == 0.0) {
+                        flags |= SoulEntities.spawn_flag.HIDDEN_BY_DEFAULT;
+                        binaryAppliedHidden = true;
+                    }
+                    if (state.nbt.get("NoGravity") instanceof Number n && n.intValue() != 0) {
+                        flags |= SoulEntities.spawn_flag.NO_GRAVITY;
+                    }
+                    if (state.nbt.get("Bukkit.persist") instanceof Number n && n.intValue() == 0) {
+                        flags |= SoulEntities.spawn_flag.NOT_PERSISTENT;
+                    }
+                    int tpDur = state.nbt.get("teleport_duration") instanceof Number n ? n.intValue() : 0;
+                    int blkState = state.nbt.containsKey("block_state") ? state.blockStateId : 0;
+                    status = destination.addDraftBinary(target, e, flags, tpDur, blkState);
+                } else {
+                    Map<String, Object> data = state.spawnData();
+                    data.remove("Pos");
+                    VEntityKinds.requireSpawnData(data);
+                    if (at != null) data.put("Rotation", List.of(at.getYaw(), at.getPitch()));
+                    String snbt = VWorldActions.withUuid(data, e.getUniqueId());
+                    status = destination.addDraft(target, e, snbt, state.source, state.prepared);
+                }
                 state.refused = status;
                 if (status != SoulCore.status.OK) return null;
                 VEntity v = (VEntity) e;
                 v.world = destination;
                 v.draft = null;
                 if (state.pose != null) v.applyPose(state.pose, state.fixedPose);
+                if (binaryAppliedHidden) state.afterSpawn.remove(SoulEntities.prop.VISIBLE_BY_DEFAULT);
                 state.afterSpawn.forEach((p, value) -> v.setProp(p, value, "Entity property " + p));
                 return e;
             } finally {
                 if (state.prepared != 0) state.discard();
                 state.busy = false;
             }
+        }
+
+        private static boolean canSpawnBinary(State state) {
+            for (String key : state.nbt.keySet()) {
+                switch (key) {
+                    case "Pos", "Rotation", "NoGravity", "Bukkit.persist" -> {}
+                    case "teleport_duration" -> {
+                        if (!(state.nbt.get(key) instanceof Number n) || n.intValue() < 0 || n.intValue() > 59) {
+                            return false;
+                        }
+                    }
+                    case "block_state" -> {
+                        if (state.blockStateId == 0) return false;
+                    }
+                    default -> {
+                        return false;
+                    }
+                }
+            }
+            return true;
         }
     }
 

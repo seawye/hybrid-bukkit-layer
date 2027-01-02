@@ -828,7 +828,12 @@ final class VEntityObjects {
 
         @Override
         default void setBlock(BlockData block) {
-            displayField(this, "block_state", VEntityKinds.blockDataNbt(VEntityKinds.notNull(block, "Block")));
+            BlockData checked = VEntityKinds.notNull(block, "Block");
+            var draft = VWorldGaps.Unspawned.state(this);
+            if (draft != null && checked instanceof VBlockData vd) {
+                draft.blockStateId = vd.stateId();
+            }
+            displayField(this, "block_state", VEntityKinds.blockDataNbt(checked));
         }
     }
 

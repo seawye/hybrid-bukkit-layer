@@ -7,14 +7,22 @@ import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import static java.lang.foreign.ValueLayout.*;
 
-/** Interface hybrid.entities 1.22: its constants, records and functions. */
+/** Interface hybrid.entities 1.23: its constants, records and functions. */
 @SuppressWarnings({"unused", "checkstyle:all"})
 public final class SoulEntities {
     private SoulEntities() {}
 
     /** The unit's version. */
     public static final int VERSION_MAJOR = 1;
-    public static final int VERSION_MINOR = 22;
+    public static final int VERSION_MINOR = 23;
+
+    /** Constants spawn_flag. */
+    public static final class spawn_flag {
+        private spawn_flag() {}
+        public static final int HIDDEN_BY_DEFAULT = 1;
+        public static final int NO_GRAVITY = 2;
+        public static final int NOT_PERSISTENT = 4;
+    }
 
     /** Constants prop. */
     public static final class prop {
@@ -411,6 +419,32 @@ public final class SoulEntities {
             SoulCore.Str.LAYOUT.withName("nbt")).withName("SpawnSpec");
     }
 
+    /** Record BinarySpawnSpec: layout, size and field offsets. */
+    public static final class BinarySpawnSpec {
+        private BinarySpawnSpec() {}
+        public static final long SIZE = 72;
+        public static final long size = 0;
+        public static final long kind = 4;
+        public static final long pos = 8;
+        public static final long yaw = 32;
+        public static final long pitch = 36;
+        public static final long uuid = 40;
+        public static final long flags = 56;
+        public static final long teleport_duration = 60;
+        public static final long block_state = 64;
+        public static final StructLayout LAYOUT = MemoryLayout.structLayout(
+            JAVA_INT.withName("size"),
+            JAVA_INT.withName("kind"),
+            SoulCore.Vec3.LAYOUT.withName("pos"),
+            JAVA_FLOAT.withName("yaw"),
+            JAVA_FLOAT.withName("pitch"),
+            SoulCore.Uuid.LAYOUT.withName("uuid"),
+            JAVA_INT.withName("flags"),
+            JAVA_INT.withName("teleport_duration"),
+            JAVA_INT.withName("block_state"),
+            MemoryLayout.paddingLayout(4)).withName("BinarySpawnSpec");
+    }
+
     /** Record EntityInfo: layout, size and field offsets. */
     public static final class EntityInfo {
         private EntityInfo() {}
@@ -494,7 +528,7 @@ public final class SoulEntities {
     /** The interface's name, major and minor version. */
     public static final String NAME = "hybrid.entities";
     public static final int MAJOR = 1;
-    public static final int MINOR = 22;
+    public static final int MINOR = 23;
 
     private static final class T {
         static final MemorySegment TABLE = Native.table(NAME, MAJOR, 0);
@@ -1356,6 +1390,21 @@ public final class SoulEntities {
         Native.bump();
         try {
             return (int) H_all_into_transition.H.invokeExact(ctx, world, kind, found, out);
+        } catch (Throwable t) {
+            throw Native.rethrow(t);
+        } finally {
+            Native.bump();
+        }
+    }
+
+    private static final class H_spawn_binary {
+        static final MethodHandle H = Native.link(T.TABLE, "entities.spawn_binary", 424, FunctionDescriptor.of(JAVA_INT, ADDRESS, SoulCore.WorldHandle.LAYOUT, ADDRESS, ADDRESS), false);
+    }
+    /** entities.spawn_binary [write(world)] -> Uuid (normal). */
+    public static int spawn_binary(MemorySegment ctx, MemorySegment world, MemorySegment spec, MemorySegment out) {
+        Native.bump();
+        try {
+            return (int) H_spawn_binary.H.invokeExact(ctx, world, spec, out);
         } catch (Throwable t) {
             throw Native.rethrow(t);
         } finally {

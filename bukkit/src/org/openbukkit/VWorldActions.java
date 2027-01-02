@@ -52,6 +52,17 @@ public abstract class VWorldActions extends VWorldRules {
 
     /** Spawns an entity of a type as {@code /summon} does, turned as the location. */
     private Entity spawnType(Location loc, org.bukkit.entity.EntityType type) {
+        if (type == null || !type.isSpawnable() || type == org.bukkit.entity.EntityType.PLAYER) {
+            throw new IllegalArgumentException("Cannot spawn an entity of type " + type);
+        }
+        if (SoulEntities.hostMinor() >= 23) {
+            Spawned spawned = spawnBinaryNow(loc, type, null, 0, 0, 0);
+            if (spawned.status != SoulCore.status.OK && WorldEvents.spawnCancelled()) {
+                return VWorldGaps.Unspawned.create((VWorld) this, type, loc, java.util.Map.of());
+            }
+            Ctx.check(spawned.status, "World.spawn " + type.getKey());
+            return VEntity.create((VWorld) this, spawned.uuid, type);
+        }
         return spawnType(loc, type, "");
     }
 
@@ -92,6 +103,56 @@ public abstract class VWorldActions extends VWorldRules {
 
     private static int entityKind(org.bukkit.entity.EntityType type) {
         return KIND_BY_TYPE.computeIfAbsent(type, t -> Api.key(t.getKey().toString()));
+    }
+
+    /** Adds an entity made outside the world using the typed binary ABI (hybrid.entities 1.23+, no SNBT). */
+    int addDraftBinary(Location loc, Entity entity, int flags, int teleportDuration, int blockState) {
+        Spawned spawned = spawnBinaryNow(loc, entity.getType(), entity.getUniqueId(), flags, teleportDuration, blockState);
+        if (spawned.status != SoulCore.status.OK) return spawned.status;
+        if (!entity.getUniqueId().equals(spawned.uuid)) {
+            Ctx.check(
+                    SoulEntities.remove(Ctx.current(), Native.scratch().uuid(spawned.uuid)),
+                    "Discard mismatched spawn");
+            throw new IllegalStateException("Spawn returned a different UUID");
+        }
+        return SoulCore.status.OK;
+    }
+
+    private Spawned spawnBinaryNow(
+            Location loc,
+            org.bukkit.entity.EntityType type,
+            UUID uuid,
+            int flags,
+            int teleportDuration,
+            int blockState) {
+        int kind = entityKind(type);
+        WorldEvents.spawnStarts();
+        Boolean outer = WorldEvents.PLUGIN_SPAWN.get();
+        WorldEvents.PLUGIN_SPAWN.set(true);
+        try {
+            var s = Native.scratch();
+            MemorySegment spec = s.alloc(SoulEntities.BinarySpawnSpec.SIZE);
+            spec.fill((byte) 0);
+            spec.set(JAVA_INT, SoulEntities.BinarySpawnSpec.size, (int) SoulEntities.BinarySpawnSpec.SIZE);
+            spec.set(JAVA_INT, SoulEntities.BinarySpawnSpec.kind, kind);
+            spec.set(JAVA_DOUBLE, SoulEntities.BinarySpawnSpec.pos + SoulCore.Vec3.x, loc.getX());
+            spec.set(JAVA_DOUBLE, SoulEntities.BinarySpawnSpec.pos + SoulCore.Vec3.y, loc.getY());
+            spec.set(JAVA_DOUBLE, SoulEntities.BinarySpawnSpec.pos + SoulCore.Vec3.z, loc.getZ());
+            spec.set(JAVA_FLOAT, SoulEntities.BinarySpawnSpec.yaw, loc.getYaw());
+            spec.set(JAVA_FLOAT, SoulEntities.BinarySpawnSpec.pitch, loc.getPitch());
+            if (uuid != null) {
+                MemorySegment.copy(s.uuid(uuid), 0, spec, SoulEntities.BinarySpawnSpec.uuid, SoulCore.Uuid.SIZE);
+            }
+            spec.set(JAVA_INT, SoulEntities.BinarySpawnSpec.flags, flags);
+            spec.set(JAVA_INT, SoulEntities.BinarySpawnSpec.teleport_duration, teleportDuration);
+            spec.set(JAVA_INT, SoulEntities.BinarySpawnSpec.block_state, blockState);
+            MemorySegment out = s.alloc(SoulCore.Uuid.SIZE);
+            int status = SoulEntities.spawn_binary(Ctx.current(), nativeWorld(), spec, out);
+            return new Spawned(status, status == SoulCore.status.OK ? Native.uuid(out) : null);
+        } finally {
+            if (outer == null) WorldEvents.PLUGIN_SPAWN.remove();
+            else WorldEvents.PLUGIN_SPAWN.set(outer);
+        }
     }
 
     private Spawned spawnNow(
