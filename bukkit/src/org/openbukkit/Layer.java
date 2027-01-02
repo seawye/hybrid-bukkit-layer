@@ -527,7 +527,8 @@ public final class Layer implements JvmPlugin {
                 "load",
                 "permissions",
                 "default-permission",
-                "provides")) {
+                "provides",
+                "folia-supported")) {
             if (yml.containsKey(key)) {
                 out.put(key, yml.get(key));
             }

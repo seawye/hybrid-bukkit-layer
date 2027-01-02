@@ -85,9 +85,18 @@ public abstract class VWorldActions extends VWorldRules {
         return SoulCore.status.OK;
     }
 
+    private static final java.util.concurrent.ConcurrentHashMap<Class<?>, org.bukkit.entity.EntityType> TYPE_BY_CLASS =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.concurrent.ConcurrentHashMap<org.bukkit.entity.EntityType, Integer> KIND_BY_TYPE =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static int entityKind(org.bukkit.entity.EntityType type) {
+        return KIND_BY_TYPE.computeIfAbsent(type, t -> Api.key(t.getKey().toString()));
+    }
+
     private Spawned spawnNow(
             Location loc, org.bukkit.entity.EntityType type, String nbt, DropSource source, long prepared) {
-        int kind = Api.key(type.getKey().toString());
+        int kind = entityKind(type);
         WorldEvents.spawnStarts();
         Boolean outer = WorldEvents.PLUGIN_SPAWN.get();
         WorldEvents.PLUGIN_SPAWN.set(true);
@@ -174,10 +183,14 @@ public abstract class VWorldActions extends VWorldRules {
     }
 
     static org.bukkit.entity.EntityType typeOf(Class<?> clazz) {
+        if (clazz == null) return null;
+        org.bukkit.entity.EntityType cached = TYPE_BY_CLASS.get(clazz);
+        if (cached != null) return cached;
         org.bukkit.entity.EntityType fallback = null;
         for (org.bukkit.entity.EntityType t : org.bukkit.entity.EntityType.values()) {
             Class<?> c = t.getEntityClass();
             if (c == clazz) {
+                TYPE_BY_CLASS.put(clazz, t);
                 return t;
             }
             if (fallback == null
@@ -189,6 +202,7 @@ public abstract class VWorldActions extends VWorldRules {
                 fallback = t;
             }
         }
+        if (fallback != null) TYPE_BY_CLASS.put(clazz, fallback);
         return fallback;
     }
 

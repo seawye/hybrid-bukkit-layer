@@ -1213,51 +1213,84 @@ public abstract class VServer extends VServerWorlds {
 
     @Override
     public boolean isGlobalTickThread() {
-        return isPrimaryThread();
+        MemorySegment ctx = Ctx.current();
+        if (ctx.equals(MemorySegment.NULL)) {
+            return isPrimaryThread();
+        }
+        MemorySegment owner = Native.scratchKept().alloc(SoulCore.Owner.SIZE);
+        if (SoulScheduler.current(ctx, owner) != SoulCore.status.OK) {
+            return false;
+        }
+        int kind = owner.get(JAVA_INT, SoulCore.Owner.kind);
+        return kind == SoulCore.owner.GLOBAL || kind == SoulCore.owner.EXCLUSIVE;
+    }
+
+    private boolean ownedByCurrentRegion(World world) {
+        if (world == null) {
+            return false;
+        }
+        MemorySegment ctx = Ctx.current();
+        if (ctx.equals(MemorySegment.NULL)) {
+            return isPrimaryThread();
+        }
+        MemorySegment owner = Native.scratchKept().alloc(SoulCore.Owner.SIZE);
+        if (SoulScheduler.current(ctx, owner) != SoulCore.status.OK) {
+            return false;
+        }
+        int kind = owner.get(JAVA_INT, SoulCore.Owner.kind);
+        if (kind == SoulCore.owner.EXCLUSIVE) {
+            return true;
+        }
+        if (kind == SoulCore.owner.WORLD || kind == SoulCore.owner.REGION || kind == SoulCore.owner.ENTITY) {
+            return world(owner.get(JAVA_INT, SoulCore.Owner.world + SoulCore.WorldHandle.index)) == world;
+        }
+        return false;
     }
 
     @Override
     public boolean isOwnedByCurrentRegion(World world, io.papermc.paper.math.Position position) {
-        return isPrimaryThread();
+        java.util.Objects.requireNonNull(position, "position");
+        return ownedByCurrentRegion(java.util.Objects.requireNonNull(world, "world"));
     }
 
     @Override
     public boolean isOwnedByCurrentRegion(
             World world, io.papermc.paper.math.Position position, int squareRadiusChunks) {
-        return isPrimaryThread();
+        java.util.Objects.requireNonNull(position, "position");
+        return ownedByCurrentRegion(java.util.Objects.requireNonNull(world, "world"));
     }
 
     @Override
     public boolean isOwnedByCurrentRegion(org.bukkit.Location location) {
-        return isPrimaryThread();
+        java.util.Objects.requireNonNull(location, "location");
+        return ownedByCurrentRegion(location.getWorld());
     }
 
     @Override
     public boolean isOwnedByCurrentRegion(org.bukkit.Location location, int squareRadiusChunks) {
-        return isPrimaryThread();
+        java.util.Objects.requireNonNull(location, "location");
+        return ownedByCurrentRegion(location.getWorld());
     }
 
     @Override
     public boolean isOwnedByCurrentRegion(World world, int chunkX, int chunkZ) {
-        java.util.Objects.requireNonNull(world, "world");
-        return isPrimaryThread();
+        return ownedByCurrentRegion(java.util.Objects.requireNonNull(world, "world"));
     }
 
     @Override
     public boolean isOwnedByCurrentRegion(World world, int chunkX, int chunkZ, int squareRadiusChunks) {
-        java.util.Objects.requireNonNull(world, "world");
-        return isPrimaryThread();
+        return ownedByCurrentRegion(java.util.Objects.requireNonNull(world, "world"));
     }
 
     @Override
     public boolean isOwnedByCurrentRegion(World world, int minChunkX, int minChunkZ, int maxChunkX, int maxChunkZ) {
-        java.util.Objects.requireNonNull(world, "world");
-        return isPrimaryThread();
+        return ownedByCurrentRegion(java.util.Objects.requireNonNull(world, "world"));
     }
 
     @Override
     public boolean isOwnedByCurrentRegion(org.bukkit.entity.Entity entity) {
-        return isPrimaryThread();
+        java.util.Objects.requireNonNull(entity, "entity");
+        return ownedByCurrentRegion(entity.getWorld());
     }
 
     @Override

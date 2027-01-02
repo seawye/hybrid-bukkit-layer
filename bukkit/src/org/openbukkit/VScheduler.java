@@ -310,9 +310,9 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
         async.shutdownNow();
     }
 
-    /** Runs {@code body} on the main thread (the global owner) at the start of the next tick. */
+    /** Runs {@code body} on the main thread (the global owner) as soon as the server is between ticks. */
     public void onMain(Runnable body) {
-        sync(null, body, 0, 0, GLOBAL);
+        scheduleSync(new Task(null, body, true, false), 0, 0, GLOBAL, true);
     }
 
     /** Runs {@code body} in the next tick of a world, on its owner. */
@@ -325,14 +325,16 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
     }
 
     Task sync(Plugin plugin, Runnable body, long delay, long period, int world) {
-        return scheduleSync(new Task(plugin, body, true, period > 0), delay, period, world);
+        boolean between = world == GLOBAL && delay <= 0 && period <= 0 && !Ctx.primary();
+        return scheduleSync(new Task(plugin, body, true, period > 0), delay, period, world, between);
     }
 
     private Task syncConsumer(Plugin plugin, Consumer<? super BukkitTask> body, long delay, long period) {
-        return scheduleSync(new Task(plugin, body, true, period > 0), delay, period, GLOBAL);
+        boolean between = delay <= 0 && period <= 0 && !Ctx.primary();
+        return scheduleSync(new Task(plugin, body, true, period > 0), delay, period, GLOBAL, between);
     }
 
-    private Task scheduleSync(Task task, long delay, long period, int world) {
+    private Task scheduleSync(Task task, long delay, long period, int world, boolean betweenTicks) {
         TASKS.put(task.id, task);
         var s = Native.scratch();
         MemorySegment spec = s.alloc(SoulScheduler.TaskSpec.SIZE);
@@ -351,10 +353,15 @@ public abstract class VScheduler extends org.bukkit.craftbukkit.scheduler.CraftS
                     SoulScheduler.TaskSpec.owner + SoulCore.Owner.world + SoulCore.WorldHandle.generation,
                     (int) (handle >>> 32));
         }
-        spec.set(JAVA_LONG, SoulScheduler.TaskSpec.delay_ticks, Math.max(delay, 0));
-        spec.set(JAVA_LONG, SoulScheduler.TaskSpec.period_ticks, Math.max(period, 0));
+        long d = Math.max(delay, 0);
+        long p = Math.max(period, 0);
+        spec.set(JAVA_LONG, SoulScheduler.TaskSpec.delay_ticks, d);
+        spec.set(JAVA_LONG, SoulScheduler.TaskSpec.period_ticks, p);
         spec.set(ADDRESS, SoulScheduler.TaskSpec.run, RUN);
         spec.set(ADDRESS, SoulScheduler.TaskSpec.user, MemorySegment.ofAddress(task.id));
+        if (betweenTicks && world == GLOBAL && d == 0 && p == 0 && SoulScheduler.hostMinor() >= 1) {
+            spec.set(JAVA_INT, SoulScheduler.TaskSpec.flags, SoulScheduler.task_flag.BETWEEN_TICKS);
+        }
         MemorySegment out = s.alloc(8);
         Ctx.check(SoulScheduler.schedule(Native.plugin, spec, out), "schedule");
         task.nativeId = out.get(JAVA_LONG, 0);

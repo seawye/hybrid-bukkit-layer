@@ -165,12 +165,13 @@ public final class VFolia {
     static FTask onWorld(FTask task, int world, Consumer<ScheduledTask> body, long delay, long period) {
         enabled(task.plugin);
         task.body = body;
+        boolean folia = task.plugin != null && task.plugin.getPluginMeta().isFoliaSupported();
         VScheduler.Task host = Layer.server.scheduler.sync(
                 task.plugin,
                 () -> task.runOnce(body),
                 delay,
                 period,
-                callbackOwner(world, org.openbukkit.abi.SoulMenuTargets.available()));
+                folia ? world : callbackOwner(world, org.openbukkit.abi.SoulMenuTargets.available()));
         task.cancel = host::cancel;
         return task;
     }
