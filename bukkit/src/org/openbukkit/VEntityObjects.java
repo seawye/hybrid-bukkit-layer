@@ -822,6 +822,10 @@ final class VEntityObjects {
     public interface KBlockDisplay extends BlockDisplay {
         @Override
         default BlockData getBlock() {
+            var draft = VWorldGaps.Unspawned.state(this);
+            if (draft != null && draft.blockStateId != 0) {
+                return VBlockData.of(draft.blockStateId);
+            }
             BlockData d = VEntityKinds.blockData(nbt(this).get("block_state"));
             return d == null ? Bukkit.createBlockData(Material.AIR) : d;
         }
@@ -832,6 +836,8 @@ final class VEntityObjects {
             var draft = VWorldGaps.Unspawned.state(this);
             if (draft != null && checked instanceof VBlockData vd) {
                 draft.blockStateId = vd.stateId();
+                draft.nbt.put("block_state", Boolean.TRUE);
+                return;
             }
             displayField(this, "block_state", VEntityKinds.blockDataNbt(checked));
         }

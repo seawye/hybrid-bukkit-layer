@@ -332,6 +332,9 @@ interface VWorldGaps extends World {
 
             Map<String, Object> spawnData() {
                 Map<String, Object> copy = new LinkedHashMap<>(nbt);
+                if (copy.get("block_state") == Boolean.TRUE && blockStateId != 0) {
+                    copy.put("block_state", VEntityKinds.blockDataNbt(VBlockData.of(blockStateId)));
+                }
                 if (data.isEmpty()) copy.remove("BukkitValues");
                 else copy.put("BukkitValues", data.toNbt());
                 return copy;
